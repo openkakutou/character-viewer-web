@@ -179,7 +179,8 @@ describe("loadCharacter", () => {
     expect(standing.moveType).toBe("I");
     expect(standing.physics).toBe("S");
     expect(standing.ctrl).toBe(true);
-    expect(standing.controllers).toEqual([
+    // toMatchObject: the library also sends fields this app does not read.
+    expect(standing.controllers).toMatchObject([
       {
         type: "ChangeState",
         triggers: ['Command = "holdback"', "StateType = S"],
