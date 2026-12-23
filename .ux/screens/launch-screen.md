@@ -16,9 +16,9 @@ Load the first character of the session: gather the 4 required files, in any ord
 
 Full-frame, on the page background, with one column (36rem at most) centred vertically and horizontally; the column scrolls inside the frame, never the page, when the window is too short. From top to bottom:
 - the app name as the page's `<h1>` and one sentence saying what the app does (so a first-time user knows where they are);
-- a `<wuik-file-drop-zone directory>`: one large target taking a click (keyboard: Enter/Space) or a dropped folder, with the prompt, the "…or drag and drop" hint and a primary `<wuik-button>` "Choose a folder…" inside it. The button needs no wiring of its own: its click bubbles to the zone, which opens its own picker (checked in Chromium: one file chooser for a mouse click, Enter and Space). The kit shows "Folder selected: name — files: N" in the zone once a folder is chosen;
+- a `<wuik-file-drop-zone directory>`: one large target taking a click (keyboard: Enter/Space) or a dropped folder, with the prompt, the "…or drag and drop" hint and, since kit 0.24, the zone's own "Choose a folder" action. A failed load puts the zone in its error look (`error` attribute, never the green accepted one) with the detail in the status line under it.
 - only when the folder holds several `.def` files: a card with the question, a `<wuik-radio-group>` listing the candidates and a primary `<wuik-button>` "Load selected file" (disabled until one is chosen);
-- the status line, then a ghost `<wuik-button>` "Choose a different folder" once something was chosen (it mounts a fresh drop zone, since the kit's zone cannot be cleared from outside).
+- the status line, then a ghost `<wuik-button>` "Choose a different folder" once something was chosen (it calls the zone's `reset()` and `focus()`).
 
 Under the card, one line per section of the viewer (its name, then what it shows once a character is loaded): the page tells a first-time user what they will get, in the same words as the section list.
 

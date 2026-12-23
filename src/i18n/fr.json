@@ -38,7 +38,7 @@
   "fileInput": {
     "label": "Sélectionnez un dossier de personnage (contenant son fichier .def, par ex. kfm.def)",
     "hint": "…ou glissez-déposez un dossier de personnage ici",
-    "chooseButton": "Choisir un dossier…",
+    "errorShort": "Ce dossier n'a pas pu être chargé.",
     "whichFileLegend": "Quel fichier correspond au personnage ?",
     "loadSelectedButton": "Charger le fichier sélectionné",
     "resetButton": "Choisir un autre dossier",

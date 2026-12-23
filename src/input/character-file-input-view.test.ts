@@ -125,13 +125,11 @@ describe("renderCharacterFileInput", () => {
     expect(status(root).getAttribute("aria-live")).toBe("polite");
   });
 
-  it("offers an evident primary button inside the drop zone for a user who does not know the zone is clickable", () => {
+  it("adds nothing of its own inside the drop zone's prompt: the kit zone has its own action", () => {
     const root = document.createElement("div");
     renderCharacterFileInput(root, { onLoaded: vi.fn() });
 
-    const button = dropZone(root).querySelector(".file-input__choose");
-    expect(button?.tagName.toLowerCase()).toBe("wuik-button");
-    expect(button?.textContent).toBe("Choose a folder…");
+    expect(dropZone(root).querySelector("wuik-button")).toBeNull();
   });
 
   it("auto-loads and calls onLoaded once a folder picked via the folder input resolves completely", async () => {
@@ -237,6 +235,35 @@ describe("renderCharacterFileInput", () => {
     );
   });
 
+  it("puts the drop zone in its error state, not its green accepted one, when the folder could not be loaded", async () => {
+    const root = document.createElement("div");
+    renderCharacterFileInput(root, {
+      onLoaded: vi.fn(),
+      bridgeOptions: testOptions,
+    });
+
+    await selectViaPicker(
+      root,
+      requiredFolderFiles().filter((f) => !f.name.endsWith(".sff")),
+    );
+
+    expect(dropZone(root).getAttribute("error")).toBe(
+      "This folder could not be loaded.",
+    );
+  });
+
+  it("leaves the drop zone without an error while loading and after a good load", async () => {
+    const root = document.createElement("div");
+    renderCharacterFileInput(root, {
+      onLoaded: vi.fn(),
+      bridgeOptions: testOptions,
+    });
+
+    await selectViaPicker(root, requiredFolderFiles());
+
+    expect(dropZone(root).hasAttribute("error")).toBe(false);
+  });
+
   it("reports no .def file found, without calling onLoaded, for a folder with none", async () => {
     const root = document.createElement("div");
     const onLoaded = vi.fn();
@@ -270,7 +297,7 @@ describe("renderCharacterFileInput", () => {
     expect(status(root).textContent).toContain("sprite");
   });
 
-  it("lets the user choose a different folder after an error, clearing the previous error and returning focus to a fresh drop zone", async () => {
+  it("lets the user choose a different folder after an error, clearing the previous error and returning focus to the zone", async () => {
     const root = document.createElement("div");
     document.body.appendChild(root);
     renderCharacterFileInput(root, {
@@ -286,16 +313,20 @@ describe("renderCharacterFileInput", () => {
     );
 
     const firstZone = dropZone(root);
+    const reset = vi.fn();
+    const focus = vi.fn();
+    Object.assign(firstZone, { reset, focus });
     root.querySelector<HTMLElement>('[data-action="reset"]')?.click();
 
     expect(status(root).textContent).toBe("");
     expect(status(root).classList.contains("file-input__status--error")).toBe(
       false,
     );
-    // A fresh drop zone replaces the one still showing the failed folder's
-    // "Selected: …" state, and takes focus.
-    expect(dropZone(root)).not.toBe(firstZone);
-    expect(document.activeElement).toBe(dropZone(root));
+    // The same zone is cleared with the kit's own reset(), and takes focus.
+    expect(dropZone(root)).toBe(firstZone);
+    expect(reset).toHaveBeenCalledTimes(1);
+    expect(focus).toHaveBeenCalledTimes(1);
+    expect(firstZone.hasAttribute("error")).toBe(false);
   });
 
   it("shows loading feedback while the folder is being read and the character loaded", async () => {

@@ -128,7 +128,7 @@ test.describe("palette picker", () => {
 
     await switchToSection(page, "Palette");
     await page
-      .locator(".palette-picker__upload-input")
+      .locator(".palette-picker__upload-button input[type=file]")
       .setInputFiles(overridePaletteFile);
     await expect(page.locator(".palette-picker__status")).toContainText(
       "cyclops-v1-palette1.act",

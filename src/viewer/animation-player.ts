@@ -364,6 +364,7 @@ export function renderAnimationPlayer(
   stage.className = "animation-player__stage";
   const canvas = document.createElement("canvas");
   canvas.className = "animation-player__canvas";
+  canvas.hidden = true; // until a first frame is drawn
   stage.appendChild(canvas);
   const viewportFit = createViewportFit(stage);
   currentDestroyViewportFit = viewportFit.destroy;
@@ -488,10 +489,14 @@ export function renderAnimationPlayer(
       return;
     }
 
-    canvas.hidden = true;
-    previewStatusKind = "loading";
-    status.textContent = t("animationPlayer.loading", "Loading…");
-    status.className = "animation-player__preview-status";
+    // The frame already on screen stays until the next one is drawn, so
+    // playback does not blink; "Loading…" is only for a stage showing
+    // nothing yet.
+    if (canvas.hidden) {
+      previewStatusKind = "loading";
+      status.textContent = t("animationPlayer.loading", "Loading…");
+      status.className = "animation-player__preview-status";
+    }
 
     resolvePixels(
       sffBytesNonNull,

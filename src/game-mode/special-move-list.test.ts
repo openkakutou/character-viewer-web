@@ -344,6 +344,41 @@ describe("renderSpecialMoveList", () => {
     expect(resetToFit).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the frame on screen, with no Loading text, while the next frame decodes", async () => {
+    const root = document.createElement("div");
+    const resolveSpritePixels = vi
+      .fn<() => Promise<SpritePixelResult[]>>()
+      .mockResolvedValueOnce([okResult(20, 20)])
+      .mockImplementation(() => new Promise(() => {}));
+    renderSpecialMoveList(
+      root,
+      characterWith(
+        [stateDef({ number: 3, anim: 7 })],
+        [
+          {
+            number: 7,
+            frames: [frame({ time: 1 }), frame({ time: 1, image: 1 })],
+            loopStart: 0,
+          },
+        ],
+      ),
+      sffBytes,
+      { resolveSpritePixels, drawPixels: vi.fn() },
+    );
+
+    root.querySelector<HTMLElement>(".special-move-list__trigger")?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(MS_PER_TICK);
+
+    expect(resolveSpritePixels).toHaveBeenCalledTimes(2);
+    expect(
+      root.querySelector<HTMLElement>(".special-move-list__canvas")?.hidden,
+    ).toBe(false);
+    expect(root.querySelector(".special-move-list__status")?.textContent).toBe(
+      "",
+    );
+  });
+
   it("clicking a state with no resolvable animation shows a clear status with no decode attempt, no Loading flash", async () => {
     const root = document.createElement("div");
     const drawPixels = vi.fn();

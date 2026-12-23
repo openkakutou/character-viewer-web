@@ -223,23 +223,14 @@ export function renderPalettePicker(
     referencedPanel.appendChild(list);
   }
 
-  // The file picker itself stays a native `<input type="file">` (the
-  // browser offers no other way to open one) but is never shown: a visible
-  // `<wuik-button>` opens it.
-  const uploadInput = document.createElement("input");
-  uploadInput.type = "file";
-  uploadInput.accept = ".act";
-  uploadInput.hidden = true;
-  uploadInput.className = "palette-picker__upload-input";
-
-  const uploadButton = document.createElement("wuik-button");
+  const uploadButton = document.createElement("wuik-file-button");
   uploadButton.className = "palette-picker__upload-button";
-  uploadButton.dataset.action = "upload-palette";
+  uploadButton.setAttribute("accept", ".act");
+  uploadButton.setAttribute("variant", "primary");
   uploadButton.textContent = t(
     "palettePicker.uploadLabel",
     "Load palette override (.act)",
   );
-  uploadButton.addEventListener("click", () => uploadInput.click());
 
   const status = document.createElement("p");
   status.className = "palette-picker__status";
@@ -256,7 +247,7 @@ export function renderPalettePicker(
 
   const actions = document.createElement("div");
   actions.className = "palette-picker__actions";
-  actions.append(uploadButton, resetButton, uploadInput);
+  actions.append(uploadButton, resetButton);
 
   // Live preview: the character's standing sprite, recoloured by whatever
   // palette is active, next to that palette's 256 colours.
@@ -441,11 +432,10 @@ export function renderPalettePicker(
     applyOverride(file.name, bytes);
   }
 
-  uploadInput.addEventListener("change", () => {
-    const file = uploadInput.files?.[0];
-    // Reset the input's own value so re-selecting the exact same file still
-    // fires a future "change" event instead of being a silent no-op.
-    uploadInput.value = "";
+  // `wuik-files-selected` carries the accepted files (at most one here, the
+  // button is not `multiple`), already checked against `accept`.
+  uploadButton.addEventListener("wuik-files-selected", (event) => {
+    const file = (event as CustomEvent<{ files: File[] }>).detail.files[0];
     if (!file) return;
     void handleUpload(file);
   });

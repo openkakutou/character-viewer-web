@@ -38,7 +38,7 @@
   "fileInput": {
     "label": "Select a character folder (containing its .def file, e.g. kfm.def)",
     "hint": "…or drag and drop a character folder here",
-    "chooseButton": "Choose a folder…",
+    "errorShort": "This folder could not be loaded.",
     "whichFileLegend": "Which file is the character?",
     "loadSelectedButton": "Load selected file",
     "resetButton": "Choose a different folder",

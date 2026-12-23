@@ -39,30 +39,10 @@ body {
   height: 100%;
 }
 
-/* `<wuik-button>`'s own `display` rule would otherwise win over the browser's
-   `[hidden] { display: none }` (same pitfall as `.workspace-shell__section`). */
-wuik-button[hidden] {
-  display: none;
-}
-
 /* Overrides the kit's own `min-height: 100%` (.vibe/decisions/003) with a
-   definite height, closing the height chain above. The kit's grid is
-   `auto 1fr` over the areas "toolbar toolbar" / "sidebar main"; the sidebar
-   slot stays empty here (the section list lives inside the main slot,
-   decision 011), so its column is fixed at nothing. As an `auto` column it
-   would grow to the toolbar's width (the toolbar spans both columns), and a
-   long character name would push the whole page sideways. */
+   definite height, closing the height chain above. */
 wuik-app-shell {
   height: 100%;
-  grid-template-columns: 0 minmax(0, 1fr);
-}
-
-/* Below 640px the kit restacks to a single column ("toolbar", "main",
-   "sidebar"); the override must follow. */
-@media (max-width: 640px) {
-  wuik-app-shell {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .app-title {
@@ -277,13 +257,6 @@ wuik-app-shell {
   width: min(36rem, 100%);
 }
 
-/* The slotted dialog heading otherwise renders as body text. */
-.workspace-shell__load-character-dialog [slot="heading"],
-.workspace-shell__preferences-dialog [slot="heading"] {
-  font-size: var(--wuik-font-size-lg);
-  font-weight: var(--wuik-font-weight-bold);
-}
-
 /*
  * Standard "visually hidden but still announced" technique (backlog item
  * 022's Preferences toolbar button: an icon-only `<wuik-button>` still
@@ -343,11 +316,6 @@ wuik-app-shell {
   display: block;
   margin-top: var(--wuik-space-1);
   font-size: var(--wuik-font-size-sm);
-}
-
-.file-input__choose {
-  display: inline-block;
-  margin-top: var(--wuik-space-3);
 }
 
 .file-input__selection {
@@ -452,10 +420,8 @@ wuik-app-shell {
   font-size: var(--wuik-font-size-sm);
 }
 
-.characteristics-panel__states-list li {
-  padding: var(--wuik-space-1) var(--wuik-space-2);
-  background-color: var(--wuik-color-surface-raised);
-  border-radius: var(--wuik-radius-control);
+.characteristics-panel__states-list wuik-tag {
+  display: block;
   text-align: center;
 }
 
@@ -547,7 +513,6 @@ wuik-app-shell {
 }
 
 .sprite-browser__viewport {
-  display: block;
   flex: 1;
   min-height: 16rem;
   background-color: var(--wuik-color-bg);
@@ -629,7 +594,6 @@ wuik-app-shell {
 .animation-player__stage,
 .animation-triggers__stage,
 .special-move-list__stage {
-  display: block;
   flex: 1;
   min-height: 18rem;
   background-color: var(--wuik-color-bg);
@@ -719,16 +683,10 @@ wuik-app-shell {
 }
 
 .palette-picker__preview {
-  display: block;
   min-height: 20rem;
   background-color: var(--wuik-color-bg);
   border: var(--wuik-border-width) solid var(--wuik-color-border);
   border-radius: var(--wuik-radius-control);
-}
-
-/* `display: block` above would defeat the `hidden` attribute (no sprite to show). */
-.palette-picker__preview[hidden] {
-  display: none;
 }
 
 .palette-picker__controls {
@@ -795,76 +753,7 @@ wuik-app-shell {
   }
 }
 
-/*
- * Beginner-mode info-icon + tooltip-bubble widget (backlog item 022, see
- * .vibe/decisions/022-beginner-mode-tooltip-widget-and-placement.md). The
- * bubble is `position: fixed` (top/left set inline in JS from the trigger's
- * own `getBoundingClientRect()`) rather than `absolute`, so it can never be
- * clipped by a section's own `overflow-y: auto` (see
- * .workspace-shell__section above) — it escapes that ancestor's clipping
- * box entirely. `visibility: hidden` (not `display: none`) by default so
- * its real size stays measurable for the positioning math even while not
- * shown.
- *
- * `.info-tooltip:not([hidden])` (not a bare `.info-tooltip` selector): an
- * unconditional `display: inline-flex` here would have the same (author >
- * UA) specificity as the browser's own `[hidden] { display: none }` rule
- * and silently win the cascade, defeating `wrapper.hidden = true` and
- * leaving the icon visible with beginner mode off — the exact
- * `workspace-shell__section` pitfall already documented in this
- * stylesheet, caught here only via real-browser verification, not jsdom
- * (which never computes cascaded styles).
- */
-.info-tooltip:not([hidden]) {
-  display: inline-flex;
+/* The beginner-mode info icon (a `<wuik-help-hint>`) beside the term it explains. */
+.info-tooltip {
   margin-left: var(--wuik-space-1);
-  vertical-align: middle;
-}
-
-.info-tooltip__trigger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.1em;
-  height: 1.1em;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: none;
-  color: var(--wuik-color-text-muted);
-  cursor: pointer;
-}
-
-.info-tooltip__trigger:hover,
-.info-tooltip__trigger:focus-visible {
-  color: var(--wuik-color-primary);
-}
-
-.info-tooltip__trigger:focus-visible {
-  outline: var(--wuik-focus-ring-width) solid var(--wuik-color-focus);
-  outline-offset: var(--wuik-focus-ring-offset);
-}
-
-.info-tooltip__trigger svg {
-  width: 100%;
-  height: 100%;
-}
-
-.info-tooltip__bubble {
-  position: fixed;
-  z-index: 10;
-  max-width: 20em;
-  padding: var(--wuik-space-1) var(--wuik-space-2);
-  border: var(--wuik-border-width) solid var(--wuik-color-border);
-  border-radius: var(--wuik-space-1);
-  background: var(--wuik-color-surface);
-  color: var(--wuik-color-text);
-  font-size: var(--wuik-font-size-sm);
-  visibility: hidden;
-  opacity: 0;
-}
-
-.info-tooltip__bubble--visible {
-  visibility: visible;
-  opacity: 1;
 }

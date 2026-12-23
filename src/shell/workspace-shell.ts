@@ -25,7 +25,10 @@
 // function on its *existing* container, which is what naturally resets that
 // section's own state to default while the sidebar's current selection,
 // being untouched, stays exactly where it was.
-import type { WuikLocaleSwitcherElement } from "@openkakutou/web-ui-kit";
+import type {
+  TabChangeDetail,
+  WuikLocaleSwitcherElement,
+} from "@openkakutou/web-ui-kit";
 import { renderAnimationTriggers } from "../game-mode/animation-triggers.ts";
 import type { AnimationTriggersHandle } from "../game-mode/animation-triggers.ts";
 import { renderSpecialMoveList } from "../game-mode/special-move-list.ts";
@@ -490,28 +493,12 @@ export function renderWorkspaceShell(
 
   // Focus: an arrow key (or Home/End) moves between sections without
   // leaving the section list, so it can be pressed again; activating an
-  // entry (a click, or Enter/Space, which a button turns into a click) moves
-  // focus to the section's heading, even for the entry already selected.
-  // `<wuik-tabs>` has already switched panels by the time this listener
-  // runs, and the content's own clicks bubble here too, hence the check on
-  // the event's path.
-  tabs.addEventListener("click", (event) => {
-    const onTabEntry = event
-      .composedPath()
-      .some(
-        (node) =>
-          node instanceof HTMLElement && node.getAttribute("role") === "tab",
-      );
-    if (!onTabEntry) return;
-    const visible = [
-      characteristics,
-      palette,
-      sprites,
-      animation,
-      inGamePreview,
-      specialMoves,
-    ].find((section) => !section.panel.hidden);
-    if (visible) focusSectionHeading(visible.panel);
+  // entry (a click, or Enter/Space) moves focus to the section's heading,
+  // even for the entry already selected. `<wuik-tabs>` says which of the two
+  // happened in `wuik-tab-change`'s `trigger` (kit 0.24).
+  tabs.addEventListener("wuik-tab-change", (event) => {
+    const detail = (event as CustomEvent<TabChangeDetail>).detail;
+    if (detail.trigger === "activation") focusSectionHeading(detail.panel);
   });
 
   // Characteristics starts selected (never transitions through a `hidden`

@@ -67,4 +67,22 @@ declare module "@openkakutou/web-ui-kit" {
   export class WuikLocaleSwitcherElement extends HTMLElement {
     i18n: I18nInstance | undefined;
   }
+
+  /** `<wuik-file-drop-zone>` (kit 0.24): the methods and attribute this app drives. */
+  export class WuikFileDropZoneElement extends HTMLElement {
+    /** Clears the "selected" or error state, back to the empty zone. */
+    reset(): void;
+    /** Moves focus to the zone's own action. */
+    focus(): void;
+    /** Opens the file or folder chooser. */
+    open(): void;
+  }
+
+  /** What `<wuik-tabs>` reports in a `wuik-tab-change` event (kit 0.24). */
+  export interface TabChangeDetail {
+    index: number;
+    panel: HTMLElement;
+    /** `"navigation"`: arrow keys, Home, End. `"activation"`: click, Enter, Space (also on the already selected tab). */
+    trigger: "navigation" | "activation";
+  }
 }

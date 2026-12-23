@@ -270,6 +270,38 @@ describe("renderAnimationTriggers", () => {
     expect(resetToFit).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the frame on screen, with no Loading text, while the next frame decodes", async () => {
+    const root = document.createElement("div");
+    const resolveSpritePixels = vi
+      .fn<() => Promise<SpritePixelResult[]>>()
+      .mockResolvedValueOnce([okResult(20, 20)])
+      .mockImplementation(() => new Promise(() => {}));
+    renderAnimationTriggers(
+      root,
+      characterWithAnimations([
+        {
+          number: 3,
+          frames: [frame({ time: 1 }), frame({ time: 1, image: 1 })],
+          loopStart: 0,
+        },
+      ]),
+      sffBytes,
+      { resolveSpritePixels, drawPixels: vi.fn() },
+    );
+
+    root.querySelector<HTMLElement>(".animation-triggers__trigger")?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(MS_PER_TICK);
+
+    expect(resolveSpritePixels).toHaveBeenCalledTimes(2);
+    expect(
+      root.querySelector<HTMLElement>(".animation-triggers__canvas")?.hidden,
+    ).toBe(false);
+    expect(root.querySelector(".animation-triggers__status")?.textContent).toBe(
+      "",
+    );
+  });
+
   it("loops the triggered animation continuously without a manual loop toggle", async () => {
     const root = document.createElement("div");
     const drawPixels = vi.fn();

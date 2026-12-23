@@ -1,3 +1,4 @@
+import type { WuikFileDropZoneElement } from "@openkakutou/web-ui-kit";
 // DOM component for backlog item 015 (folder selection as the sole
 // character file input): a `<wuik-file-drop-zone directory>` taking a folder
 // from its picker or a drag-and-drop (the kit walks a dropped folder itself),
@@ -201,30 +202,17 @@ export function renderCharacterFileInput(
     "…or drag and drop a character folder here",
   );
 
-  // Inside the zone, so a click on it bubbles to the zone's own click
-  // handler and opens the same folder picker: no second picker to wire.
-  const chooseButton = document.createElement("wuik-button");
-  chooseButton.className = "file-input__choose";
-  chooseButton.textContent = t("fileInput.chooseButton", "Choose a folder…");
-
-  /**
-   * The drop zone keeps its own "Selected: …" state with no way to clear it
-   * from outside, so "Choose a different folder" mounts a fresh one.
-   */
-  function createDropZone(): HTMLElement {
-    const zone = document.createElement("wuik-file-drop-zone");
-    zone.className = "file-input__dropzone";
-    zone.setAttribute("directory", "");
-    zone.append(label, hint, chooseButton);
-    zone.addEventListener("wuik-files-selected", (event) => {
-      const detail = (event as CustomEvent<{ files: File[]; paths?: string[] }>)
-        .detail;
-      handleGathered(gatheredFilesFrom(detail));
-    });
-    return zone;
-  }
-
-  let dropZone = createDropZone();
+  const dropZone = document.createElement(
+    "wuik-file-drop-zone",
+  ) as unknown as WuikFileDropZoneElement;
+  dropZone.className = "file-input__dropzone";
+  dropZone.setAttribute("directory", "");
+  dropZone.append(label, hint);
+  dropZone.addEventListener("wuik-files-selected", (event) => {
+    const detail = (event as CustomEvent<{ files: File[]; paths?: string[] }>)
+      .detail;
+    handleGathered(gatheredFilesFrom(detail));
+  });
 
   const selectionContainer = document.createElement("div");
   selectionContainer.className = "file-input__selection";
@@ -250,6 +238,16 @@ export function renderCharacterFileInput(
 
   function render(): void {
     dropZone.toggleAttribute("disabled", phase === "loading");
+    // The zone shows the error look, not its green accepted one, for a
+    // folder the app could not load; the detail stays in the status line.
+    if (isError) {
+      dropZone.setAttribute(
+        "error",
+        t("fileInput.errorShort", "This folder could not be loaded."),
+      );
+    } else {
+      dropZone.removeAttribute("error");
+    }
     dropZone.classList.toggle(
       "file-input__dropzone--loading",
       phase === "loading",
@@ -267,15 +265,9 @@ export function renderCharacterFileInput(
     selectedIndex = null;
     lastCandidates = null;
     selectionContainer.replaceChildren();
-    const freshDropZone = createDropZone();
-    dropZone.replaceWith(freshDropZone);
-    dropZone = freshDropZone;
+    dropZone.reset();
     render();
-    // The zone is a `role="button"` element inside the component's own
-    // shadow root; the host itself is not focusable.
-    freshDropZone.shadowRoot
-      ?.querySelector<HTMLElement>('[role="button"]')
-      ?.focus();
+    dropZone.focus();
   }
 
   function renderSelection(candidates: GatheredFile[]): void {
@@ -405,7 +397,6 @@ export function renderCharacterFileInput(
       "fileInput.hint",
       "…or drag and drop a character folder here",
     );
-    chooseButton.textContent = t("fileInput.chooseButton", "Choose a folder…");
     resetButton.textContent = t(
       "fileInput.resetButton",
       "Choose a different folder",

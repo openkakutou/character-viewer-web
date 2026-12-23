@@ -6,10 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-23
+
 ### Fixed
 
+- While an animation plays, the frame shown stays on screen until the next one is drawn, instead of blinking at every frame (Animation, In-game preview, Special moves). A late decode never overwrites a newer frame, and a frame whose sprite is missing still shows nothing.
 - An animation is now drawn at one scale, standing on its axis: the Animation, In-game preview and Special moves stages no longer fit each frame to the box on its own, so a character with a larger frame is no longer drawn smaller and no longer jumps about. The box is the union of all the animation's frames placed by their sprite axis and their offset (a flipped frame is mirrored about its axis, its offset is kept), plus the collision boxes while they are shown. The view is fitted once, when the animation changes (or the collision boxes are shown or hidden); a zoom or a pan you made stays through the frames and is only reset when you pick another animation.
 - The exported GIF follows the same rule: its frames keep their offsets and flips and share one scale.
+
+### Changed
+
+- Moved to web-ui-kit 0.24. The folder drop zone has its own "Choose a folder" action and shows an error look, not the green one, when the folder could not be loaded; "Choose a different folder" clears it. "Load palette override" is the kit's file button. State numbers are the kit's tags. The beginner-mode info icon is the kit's help hint, whose popover now stays inside the screen. The app's own workarounds for these are gone.
 
 ### Added
 
@@ -145,7 +152,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Added the internal bridge that loads a character's data (name, animations, sprites, combat states) from `.def`/`.air`/`.sff`/`.cns` files via the `character` WebAssembly module, laying the groundwork for the viewer's upcoming screens.
 - Adopted the org's shared `web-ui-kit` design system: the app now uses its standard layout frame (toolbar + main content area) and design tokens, so upcoming screens will look and behave consistently with the rest of the OpenKakutou tools.
 
-[Unreleased]: https://github.com/openkakutou/character-viewer-web/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/openkakutou/character-viewer-web/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.16.0...v0.17.0

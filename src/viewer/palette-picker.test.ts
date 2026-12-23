@@ -50,9 +50,14 @@ function fixtureCharacter(
 
 const sffBytes = new Uint8Array([1, 2, 3]);
 
-function pickFile(input: HTMLInputElement, file: File): void {
-  Object.defineProperty(input, "files", { value: [file], configurable: true });
-  input.dispatchEvent(new Event("change", { bubbles: true }));
+/** What `<wuik-file-button>` reports once the chooser returns an accepted file. */
+function pickFile(button: HTMLElement, file: File): void {
+  button.dispatchEvent(
+    new CustomEvent("wuik-files-selected", {
+      detail: { files: [file], rejected: [] },
+      bubbles: true,
+    }),
+  );
 }
 
 function actFile(name = "custom.act"): File {
@@ -82,10 +87,10 @@ function resetButton(root: HTMLElement): HTMLButtonElement {
   );
 }
 
-function uploadInput(root: HTMLElement): HTMLInputElement {
+function uploadInput(root: HTMLElement): HTMLElement {
   return need(
-    root.querySelector<HTMLInputElement>(".palette-picker__upload-input"),
-    "upload input",
+    root.querySelector<HTMLElement>(".palette-picker__upload-button"),
+    "upload button",
   );
 }
 
@@ -111,25 +116,17 @@ describe("renderPalettePicker", () => {
     expect(names).toEqual(["kfm1.act", "kfm2.act"]);
   });
 
-  it("opens the hidden file input from a visible wuik-button, so no bare native file control shows", () => {
+  it("offers the upload as a wuik-file-button taking only .act files, with no native file input of its own", () => {
     const root = document.createElement("div");
     renderPalettePicker(root, fixtureCharacter(), sffBytes, {
       onPaletteChange: vi.fn(),
     });
-    const input = uploadInput(root);
-    const openPicker = vi.spyOn(input, "click");
 
-    const button = need(
-      root.querySelector<HTMLElement>('[data-action="upload-palette"]'),
-      "upload button",
-    );
-    expect(button.tagName.toLowerCase()).toBe("wuik-button");
+    const button = uploadInput(root);
+    expect(button.tagName.toLowerCase()).toBe("wuik-file-button");
+    expect(button.getAttribute("accept")).toBe(".act");
     expect(button.textContent).toBe("Load palette override (.act)");
-    expect(input.hidden).toBe(true);
-
-    button.click();
-
-    expect(openPicker).toHaveBeenCalledTimes(1);
+    expect(root.querySelector('input[type="file"]')).toBeNull();
   });
 
   it("opens with a section header describing what a palette override does", () => {

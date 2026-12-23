@@ -102,6 +102,21 @@ describe("renderCharacteristicsPanel", () => {
     expect(stateItems).toEqual(["0", "52", "200"]);
   });
 
+  it("shows each state number as a wuik-tag", () => {
+    const root = document.createElement("div");
+    renderCharacteristicsPanel(
+      root,
+      characterWith({ stateDefs: [stateDef(5), stateDef(0)] }),
+    );
+
+    const tags = Array.from(
+      root.querySelectorAll(
+        ".characteristics-panel__states-list li > wuik-tag",
+      ),
+    ).map((el) => el.textContent);
+    expect(tags).toEqual(["0", "5"]);
+  });
+
   it("shows explicit zero counts and an empty-state message for a character with no animations, sprites, or states", () => {
     const root = document.createElement("div");
     const character = characterWith({ name: "Empty Character" });

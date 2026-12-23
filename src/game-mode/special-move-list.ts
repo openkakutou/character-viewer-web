@@ -257,10 +257,14 @@ export function renderSpecialMoveList(
       return;
     }
 
-    canvas.hidden = true;
-    previewStatusKind = "loading";
-    status.textContent = t("specialMoveList.loading", "Loading…");
-    status.className = "special-move-list__status";
+    // The frame already on screen stays until the next one is drawn, so
+    // playback does not blink; "Loading…" is only for a stage showing
+    // nothing yet.
+    if (canvas.hidden) {
+      previewStatusKind = "loading";
+      status.textContent = t("specialMoveList.loading", "Loading…");
+      status.className = "special-move-list__status";
+    }
 
     resolvePixels(
       sffBytesNonNull,

@@ -125,7 +125,9 @@ export function renderCharacteristicsPanel(
     list.className = "characteristics-panel__states-list";
     for (const number of sortedStateNumbers) {
       const item = document.createElement("li");
-      item.textContent = String(number);
+      const tag = document.createElement("wuik-tag");
+      tag.textContent = String(number);
+      item.appendChild(tag);
       list.appendChild(item);
     }
     statesSection.appendChild(list);

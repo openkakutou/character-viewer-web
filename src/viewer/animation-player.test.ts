@@ -1029,3 +1029,85 @@ describe("one box for the whole animation (backlog item 031)", () => {
     expect([axisX, axisY]).toEqual([25, 99]);
   });
 });
+
+describe("the frame shown while the next one decodes (item 031 follow-up)", () => {
+  const three: Animation = {
+    number: 0,
+    frames: [
+      frame({ group: 0, image: 0 }),
+      frame({ group: 0, image: 1 }),
+      frame({ group: 0, image: 0 }),
+    ],
+    loopStart: 0,
+  };
+
+  function mountWithDeferredDecodes() {
+    const root = document.createElement("div");
+    const drawPixels = vi.fn();
+    const pending: ReturnType<typeof deferred<SpritePixelResult[]>>[] = [];
+    const resolveSpritePixels = vi.fn(() => {
+      const next = deferred<SpritePixelResult[]>();
+      pending.push(next);
+      return next.promise;
+    });
+    renderAnimationPlayer(root, characterWithAnimations([three]), sffBytes, {
+      resolveSpritePixels,
+      drawPixels,
+    });
+    const canvas = root.querySelector<HTMLCanvasElement>(
+      ".animation-player__canvas",
+    );
+    const status = root.querySelector<HTMLElement>(
+      ".animation-player__preview-status",
+    );
+    if (!canvas || !status) throw new Error("stage not found");
+    return { root, drawPixels, pending, canvas, status };
+  }
+
+  it("keeps the frame on screen, and says nothing, while the next frame decodes", async () => {
+    const { root, drawPixels, pending, canvas, status } =
+      mountWithDeferredDecodes();
+    pending[0].resolve([okResult(57, 103)]);
+    await vi.waitFor(() => expect(drawPixels).toHaveBeenCalledTimes(1));
+    expect(canvas.hidden).toBe(false);
+
+    root.querySelector<HTMLElement>(".animation-player__step")?.click();
+
+    expect(pending).toHaveLength(2);
+    expect(canvas.hidden).toBe(false);
+    expect(status.textContent).toBe("");
+  });
+
+  it("still says Loading while the very first frame decodes, when nothing is shown yet", () => {
+    const { canvas, status } = mountWithDeferredDecodes();
+
+    expect(canvas.hidden).toBe(true);
+    expect(status.textContent).toBe("Loading…");
+  });
+
+  it("never lets a late decode overwrite a newer frame", async () => {
+    const { root, drawPixels, pending } = mountWithDeferredDecodes();
+    pending[0].resolve([okResult(57, 103)]);
+    await vi.waitFor(() => expect(drawPixels).toHaveBeenCalledTimes(1));
+
+    const step = root.querySelector<HTMLElement>(".animation-player__step");
+    step?.click(); // frame 2, decode pending
+    step?.click(); // frame 3, decode pending
+    pending[2].resolve([okResult(57, 103)]);
+    await vi.waitFor(() => expect(drawPixels).toHaveBeenCalledTimes(2));
+    pending[1].resolve([okResult(20, 20)]); // the late one
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(drawPixels).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows nothing for a frame whose sprite cannot be decoded, as before", async () => {
+    const { root, drawPixels, pending, canvas } = mountWithDeferredDecodes();
+    pending[0].resolve([okResult(57, 103)]);
+    await vi.waitFor(() => expect(drawPixels).toHaveBeenCalledTimes(1));
+
+    root.querySelector<HTMLElement>(".animation-player__step")?.click();
+    pending[1].resolve([{ ok: false, error: "no such sprite" }]);
+    await vi.waitFor(() => expect(canvas.hidden).toBe(true));
+  });
+});

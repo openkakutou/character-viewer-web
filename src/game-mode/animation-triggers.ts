@@ -235,10 +235,14 @@ export function renderAnimationTriggers(
       return;
     }
 
-    canvas.hidden = true;
-    previewStatusKind = "loading";
-    status.textContent = t("animationTriggers.loading", "Loading…");
-    status.className = "animation-triggers__status";
+    // The frame already on screen stays until the next one is drawn, so
+    // playback does not blink; "Loading…" is only for a stage showing
+    // nothing yet.
+    if (canvas.hidden) {
+      previewStatusKind = "loading";
+      status.textContent = t("animationTriggers.loading", "Loading…");
+      status.className = "animation-triggers__status";
+    }
 
     resolvePixels(
       sffBytesNonNull,

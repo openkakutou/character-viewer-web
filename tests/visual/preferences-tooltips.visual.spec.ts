@@ -64,12 +64,15 @@ test("Preferences popup toggles beginner-mode tooltips across sections, real bro
   await expect(statesTooltip).toBeVisible();
   await page.screenshot({ path: "test-results/022-02-icons-visible.png" });
 
-  // 3. Hover reveals the bubble, fully inside the viewport.
-  const trigger = statesTooltip.locator(".info-tooltip__trigger");
+  // 3. Hover reveals the popover, fully inside the viewport. The kit's
+  // `<wuik-help-hint>` keeps its native button and popover in its shadow root,
+  // which Playwright's CSS engine pierces.
+  const trigger = statesTooltip.locator("button");
   await trigger.hover();
-  const bubble = statesTooltip.locator(".info-tooltip__bubble");
-  await expect(bubble).toHaveClass(/info-tooltip__bubble--visible/);
-  await expect(bubble).toContainText("A named mode of the character");
+  const bubble = statesTooltip.locator(".pop");
+  await expect(bubble).toBeVisible();
+  // The explanation is the hint's own (slotted) text.
+  await expect(statesTooltip).toContainText("A named mode of the character");
   const box = await bubble.boundingBox();
   const viewport = page.viewportSize();
   expect(box).not.toBeNull();
@@ -82,13 +85,13 @@ test("Preferences popup toggles beginner-mode tooltips across sections, real bro
   await page.screenshot({ path: "test-results/022-03-tooltip-open.png" });
 
   await page.mouse.move(0, 0);
-  await expect(bubble).not.toHaveClass(/info-tooltip__bubble--visible/);
+  await expect(bubble).toBeHidden();
 
   // 4. Keyboard focus alone reveals it; Escape dismisses without losing focus.
   await trigger.focus();
-  await expect(bubble).toHaveClass(/info-tooltip__bubble--visible/);
+  await expect(bubble).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(bubble).not.toHaveClass(/info-tooltip__bubble--visible/);
+  await expect(bubble).toBeHidden();
   await expect(trigger).toBeFocused();
 
   // Verify the other three sections' icons too.
