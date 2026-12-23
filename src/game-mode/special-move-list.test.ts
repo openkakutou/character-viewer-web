@@ -271,6 +271,79 @@ describe("renderSpecialMoveList", () => {
     expect(button?.hasAttribute("selected")).toBe(true);
   });
 
+  it("draws every frame of the state's animation on one box and fits the viewport once (item 031)", async () => {
+    // 20x20 sprite, axis (10,10); frame 2 offset (6,4) and flipped H: its rectangle
+    // is left 6-10 = -4 .. 16, top 4-10 = -6 .. 14; frame 1: -10..10, -10..10.
+    // Union with the origin: left -10, right 16, top -10, bottom 14 -> 26 x 24, origin (10, 10).
+    // Frame 2's rectangle sits at (6, 4) in the box.
+    const root = document.createElement("div");
+    const drawPixels = vi.fn();
+    const character = {
+      ...characterWith(
+        [stateDef({ number: 3, anim: 7 })],
+        [
+          {
+            number: 7,
+            frames: [
+              frame({ group: 1, image: 2, time: 1 }),
+              frame({ group: 1, image: 2, time: 1, x: 6, y: 4, flip: "H" }),
+            ],
+            loopStart: 0,
+          },
+        ],
+      ),
+      sprites: [
+        {
+          index: 1,
+          sprites: [
+            {
+              group: 1,
+              image: 2,
+              width: 20,
+              height: 20,
+              axisX: 10,
+              axisY: 10,
+              palette: 0,
+            },
+          ],
+        },
+      ],
+    };
+    renderSpecialMoveList(root, character, sffBytes, {
+      resolveSpritePixels: vi.fn(
+        async (): Promise<SpritePixelResult[]> => [okResult(20, 20)],
+      ),
+      drawPixels,
+    });
+    const resetToFit = vi.fn();
+    Object.assign(
+      root.querySelector(".special-move-list__stage") as HTMLElement,
+      { resetToFit },
+    );
+
+    root.querySelector<HTMLElement>(".special-move-list__trigger")?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(MS_PER_TICK);
+
+    expect(drawPixels).toHaveBeenCalledTimes(2);
+    const [first, second] = drawPixels.mock.calls.map((call) => call[4]);
+    expect(first.box).toMatchObject({
+      width: 26,
+      height: 24,
+      originX: 10,
+      originY: 10,
+    });
+    expect(second.placement).toEqual({
+      x: 6,
+      y: 4,
+      width: 20,
+      height: 20,
+      flipH: true,
+      flipV: false,
+    });
+    expect(resetToFit).toHaveBeenCalledTimes(1);
+  });
+
   it("clicking a state with no resolvable animation shows a clear status with no decode attempt, no Loading flash", async () => {
     const root = document.createElement("div");
     const drawPixels = vi.fn();

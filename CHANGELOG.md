@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- An animation is now drawn at one scale, standing on its axis: the Animation, In-game preview and Special moves stages no longer fit each frame to the box on its own, so a character with a larger frame is no longer drawn smaller and no longer jumps about. The box is the union of all the animation's frames placed by their sprite axis and their offset (a flipped frame is mirrored about its axis, its offset is kept), plus the collision boxes while they are shown. The view is fitted once, when the animation changes (or the collision boxes are shown or hidden); a zoom or a pan you made stays through the frames and is only reset when you pick another animation.
+- The exported GIF follows the same rule: its frames keep their offsets and flips and share one scale.
+
+### Added
+
+- A small cross and a faint ground line mark the axis on the three stages, so movement can be judged. They are not in the exported GIF.
+
 ## [0.19.0] - 2026-12-23
 
 ### Changed

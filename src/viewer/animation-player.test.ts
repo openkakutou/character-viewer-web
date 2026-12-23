@@ -882,3 +882,150 @@ describe("renderAnimationPlayer", () => {
     });
   });
 });
+
+describe("one box for the whole animation (backlog item 031)", () => {
+  // Sprite (0,0): 57x103, axis (25,99). Sprite (0,1): 20x20, axis (10,10).
+  // Frame 1 draws sprite (0,0) at offset (0,0): left -25, top -99, right 32, bottom 4.
+  // Frame 2 draws sprite (0,1) at offset (30,-60): left 20, top -70, right 40, bottom -50.
+  // Union with the room kept for the axis mark (-4..5 around the origin): left -25, right 40,
+  // top -99, bottom 5 -> 65 x 104, origin (25, 99).
+  // Frame 2's rectangle sits at x = 20 + 25 = 45, y = -70 + 99 = 29 in the box.
+  const twoFrameAnimation: Animation = {
+    number: 0,
+    frames: [
+      frame({ group: 0, image: 0, x: 0, y: 0 }),
+      frame({ group: 0, image: 1, x: 30, y: -60 }),
+    ],
+    loopStart: 0,
+  };
+
+  function mount(animations: Animation[] = [twoFrameAnimation]) {
+    const root = document.createElement("div");
+    const drawPixels = vi.fn();
+    const resolveSpritePixels = vi.fn(
+      async (
+        _sff: Uint8Array,
+        requests: readonly (readonly [number, number])[],
+      ): Promise<SpritePixelResult[]> =>
+        requests.map(([, image]) =>
+          image === 0 ? okResult(57, 103) : okResult(20, 20),
+        ),
+    );
+    renderAnimationPlayer(root, characterWithAnimations(animations), sffBytes, {
+      resolveSpritePixels,
+      drawPixels,
+    });
+    const stage = root.querySelector<HTMLElement>(".animation-player__stage");
+    if (!stage) throw new Error("stage not found");
+    const resetToFit = vi.fn();
+    Object.assign(stage, { resetToFit });
+    return { root, drawPixels, resetToFit };
+  }
+
+  function step(root: HTMLElement): void {
+    root.querySelector<HTMLElement>(".animation-player__step")?.click();
+  }
+
+  it("draws every frame on the same box, each at its own place, whatever the sprite sizes", async () => {
+    const { root, drawPixels } = mount();
+    await vi.waitFor(() => expect(drawPixels).toHaveBeenCalledTimes(1));
+    step(root);
+    await vi.waitFor(() => expect(drawPixels).toHaveBeenCalledTimes(2));
+
+    const [first, second] = drawPixels.mock.calls.map((call) => call[4]);
+    const box = { width: 65, height: 104, originX: 25, originY: 99 };
+    expect(first.box).toMatchObject(box);
+    expect(second.box).toMatchObject(box);
+    expect(first.placement).toEqual({
+      x: 0,
+      y: 0,
+      width: 57,
+      height: 103,
+      flipH: false,
+      flipV: false,
+    });
+    expect(second.placement).toEqual({
+      x: 45,
+      y: 29,
+      width: 20,
+      height: 20,
+      flipH: false,
+      flipV: false,
+    });
+  });
+
+  it("fits the viewport once for the animation, not at every frame, so a zoom made by hand stays", async () => {
+    const { root, drawPixels, resetToFit } = mount();
+    await vi.waitFor(() => expect(drawPixels).toHaveBeenCalledTimes(1));
+    step(root);
+    await vi.waitFor(() => expect(drawPixels).toHaveBeenCalledTimes(2));
+
+    expect(resetToFit).toHaveBeenCalledTimes(1);
+  });
+
+  it("fits again, with the new animation's own box, when another animation is chosen", async () => {
+    const other: Animation = {
+      number: 1,
+      frames: [frame({ group: 0, image: 1, x: 0, y: 0 })],
+      loopStart: 0,
+    };
+    const { root, drawPixels, resetToFit } = mount([twoFrameAnimation, other]);
+    await vi.waitFor(() => expect(drawPixels).toHaveBeenCalledTimes(1));
+
+    selectAnimationNumber(root, "1");
+    await vi.waitFor(() => expect(drawPixels).toHaveBeenCalledTimes(2));
+
+    expect(resetToFit).toHaveBeenCalledTimes(2);
+    // 20x20, axis (10,10), with the origin: exactly the sprite.
+    expect(drawPixels.mock.calls[1][4].box).toMatchObject({
+      width: 20,
+      height: 20,
+      originX: 10,
+      originY: 10,
+    });
+  });
+
+  it("widens the box and fits again when the collision boxes are shown, so they fit the stage too", async () => {
+    const withClsn: Animation = {
+      number: 0,
+      frames: [
+        frame({
+          group: 0,
+          image: 0,
+          clsn1: [{ left: 0, top: -90, right: 80, bottom: -60 }],
+        }),
+      ],
+      loopStart: 0,
+    };
+    const { root, drawPixels, resetToFit } = mount([withClsn]);
+    await vi.waitFor(() => expect(drawPixels).toHaveBeenCalledTimes(1));
+    // sprite -25..32, clsn 0..80 -> 105 wide when shown, 57 when not
+    expect(drawPixels.mock.calls[0][4].box.width).toBe(57);
+
+    toggleSwitch(root, "animation-player__collision", true);
+    await vi.waitFor(() => expect(drawPixels).toHaveBeenCalledTimes(2));
+
+    expect(drawPixels.mock.calls[1][4].box.width).toBe(105);
+    expect(resetToFit).toHaveBeenCalledTimes(2);
+  });
+
+  it("hangs the collision boxes from the box's fixed origin, not from the frame's sprite", async () => {
+    const drawClsnOverlay = vi.fn();
+    const root = document.createElement("div");
+    renderAnimationPlayer(
+      root,
+      characterWithAnimations([twoFrameAnimation]),
+      sffBytes,
+      {
+        resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
+        drawPixels: vi.fn(),
+        drawClsnOverlay,
+      },
+    );
+    toggleSwitch(root, "animation-player__collision", true);
+    await vi.waitFor(() => expect(drawClsnOverlay).toHaveBeenCalled());
+
+    const [, , , axisX, axisY] = drawClsnOverlay.mock.calls[0];
+    expect([axisX, axisY]).toEqual([25, 99]);
+  });
+});

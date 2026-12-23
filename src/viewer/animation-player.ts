@@ -24,12 +24,14 @@ import type {
   Frame,
   Sprite,
 } from "../wasm/types.ts";
+import { composeAnimationBox } from "./animation-box.ts";
+import type { AnimationBox } from "./animation-box.ts";
 import {
   MS_PER_TICK,
   effectiveTickDuration,
   isBlankFrame,
 } from "./animation-timing.ts";
-import { defaultDrawPixels } from "./sprite-browser.ts";
+import { type StagePlacement, defaultDrawStagePixels } from "./stage-draw.ts";
 import { createViewportFit } from "./viewport-fit.ts";
 
 // Re-exported so every existing import site (game-mode/*, this file's own
@@ -162,6 +164,8 @@ export interface AnimationPlayerOptions {
     pixels: Uint8Array,
     width: number,
     height: number,
+    /** The frame's place in the whole animation's box; absent for a sprite that is not in the sprite list. */
+    placed?: StagePlacement,
   ) => void;
   /** Draws the collision box overlay onto the preview canvas. Defaults to the real canvas 2D draw; injectable for testing. */
   drawClsnOverlay?: (
@@ -237,7 +241,7 @@ export function renderAnimationPlayer(
 
   const resolvePixels =
     options.resolveSpritePixels ?? defaultResolveSpritePixels;
-  const drawPixels = options.drawPixels ?? defaultDrawPixels;
+  const drawPixels = options.drawPixels ?? defaultDrawStagePixels;
   const drawClsnOverlay = options.drawClsnOverlay ?? defaultDrawClsnOverlay;
 
   const spriteByKey = new Map<string, Sprite>();
@@ -379,11 +383,26 @@ export function renderAnimationPlayer(
   root.appendChild(panel);
 
   let currentAnimation: Animation = sortedAnimations[0];
+  // One box for the whole animation, so the character keeps one scale and
+  // stands on a fixed origin whatever each frame's sprite size or offset
+  // (item 031). Recomputed when the animation changes or the collision
+  // boxes are shown or hidden, never per frame; the viewport is fitted
+  // only then, so a zoom made by hand survives frame changes.
+  let box: AnimationBox;
+  let needsFit = true;
+  function rebuildBox(): void {
+    box = composeAnimationBox(currentAnimation.frames, spriteByKey, {
+      includeClsn: showClsn,
+      includeOrigin: true,
+    });
+    needsFit = true;
+  }
   let currentFrameIndex = 0;
   let playing = false;
   let looping = false;
   let showClsn = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
+  rebuildBox();
   // Guards against a slower, superseded decode overwriting a newer frame's
   // preview — same pattern as the sprite browser's own selectionToken.
   let selectionToken = 0;
@@ -488,22 +507,33 @@ export function renderAnimationPlayer(
           return;
         }
 
-        drawPixels(canvas, result.pixels, result.width, result.height);
+        const placement = box.placements[currentFrameIndex];
+        drawPixels(
+          canvas,
+          result.pixels,
+          result.width,
+          result.height,
+          placement === null ? undefined : { box, placement },
+        );
         canvas.hidden = false;
-        viewportFit.fit();
+        if (needsFit) {
+          needsFit = false;
+          viewportFit.fit();
+        }
         previewStatusKind = "shown";
         status.textContent = "";
         status.className = "animation-player__preview-status";
 
         if (showClsn) {
-          const sprite = spriteByKey.get(`${frame.group},${frame.image}`);
-          if (sprite) {
+          if (placement !== null) {
+            // Collision boxes hang from the fixed origin, not from the
+            // frame's sprite or offset (Ikemen GO char.go `DebugClsn.Add`).
             drawClsnOverlay(
               canvas,
               frame.clsn1,
               frame.clsn2,
-              sprite.axisX,
-              sprite.axisY,
+              box.originX,
+              box.originY,
             );
           }
         }
@@ -543,6 +573,7 @@ export function renderAnimationPlayer(
   function selectAnimation(animation: Animation): void {
     clearTimer();
     currentAnimation = animation;
+    rebuildBox();
     currentFrameIndex = 0;
     playing = false;
     updatePlayPauseButton();
@@ -587,6 +618,7 @@ export function renderAnimationPlayer(
 
   collisionSwitch.addEventListener("wuik-change", (event) => {
     showClsn = (event as CustomEvent<{ checked: boolean }>).detail.checked;
+    rebuildBox();
     showFrame();
   });
 

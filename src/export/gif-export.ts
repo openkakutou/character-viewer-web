@@ -12,94 +12,22 @@
 // whose sprites differ in size are composited onto one shared canvas, axis-
 // point-aligned — see
 // .vibe/decisions/015-gif-export-frame-compositing.md — before being
-// quantized and encoded.
+// quantized and encoded. Since item 031 the canvas and each frame's place on
+// it come from `viewer/animation-box.ts`, the one composition function the
+// three stages share: frame offsets and flips are honoured.
 import { GIFEncoder, applyPalette, quantize } from "gifenc";
 import { onLocaleChange, t } from "../i18n/i18n.ts";
+import { composeAnimationBox } from "../viewer/animation-box.ts";
 import {
   MS_PER_TICK,
   effectiveTickDuration,
-  isBlankFrame,
 } from "../viewer/animation-timing.ts";
 import {
   type SpritePixelResult,
   type WasmBridgeOptions,
   resolveSpritePixels as defaultResolveSpritePixels,
 } from "../wasm/bridge.ts";
-import type { Animation, CharacterData, Frame, Sprite } from "../wasm/types.ts";
-
-/** A frame's draw offset on the shared GIF canvas, or `null` for a frame with nothing to draw (blank, or an unresolvable sprite reference). */
-export interface GifFrameOffset {
-  x: number;
-  y: number;
-}
-
-/** The shared canvas every frame of one exported GIF is composited onto. */
-export interface GifCanvasLayout {
-  width: number;
-  height: number;
-  /** Same length and order as the source `frames` array. */
-  frameOffsets: (GifFrameOffset | null)[];
-}
-
-/**
- * Computes the shared canvas size and each frame's own draw offset, from
- * sprite *metadata* alone (`Sprite.width`/`height`/`axisX`/`axisY`) — no
- * pixel decode needed yet. The canvas is the union of every referenced
- * sprite's bounding box relative to its own axis point, so every frame's
- * axis point lands at the same canvas position (see the ADR referenced
- * above). A frame with nothing to draw (blank, or a `(group, image)` this
- * character's own sprite list doesn't contain — malformed/partial data)
- * contributes nothing to the bounding box and gets a `null` offset.
- */
-export function computeGifCanvasLayout(
-  frames: readonly Frame[],
-  spriteByKey: ReadonlyMap<string, Sprite>,
-): GifCanvasLayout {
-  let minLeft = 0;
-  let minTop = 0;
-  let maxRight = 0;
-  let maxBottom = 0;
-  let hasBounds = false;
-
-  function spriteFor(frame: Frame): Sprite | null {
-    if (isBlankFrame(frame)) return null;
-    return spriteByKey.get(`${frame.group},${frame.image}`) ?? null;
-  }
-
-  for (const frame of frames) {
-    const sprite = spriteFor(frame);
-    if (!sprite) continue;
-    const left = -sprite.axisX;
-    const top = -sprite.axisY;
-    const right = sprite.width - sprite.axisX;
-    const bottom = sprite.height - sprite.axisY;
-    if (!hasBounds) {
-      minLeft = left;
-      minTop = top;
-      maxRight = right;
-      maxBottom = bottom;
-      hasBounds = true;
-    } else {
-      minLeft = Math.min(minLeft, left);
-      minTop = Math.min(minTop, top);
-      maxRight = Math.max(maxRight, right);
-      maxBottom = Math.max(maxBottom, bottom);
-    }
-  }
-
-  const width = hasBounds ? Math.max(1, maxRight - minLeft) : 1;
-  const height = hasBounds ? Math.max(1, maxBottom - minTop) : 1;
-  const originX = hasBounds ? -minLeft : 0;
-  const originY = hasBounds ? -minTop : 0;
-
-  const frameOffsets = frames.map((frame) => {
-    const sprite = spriteFor(frame);
-    if (!sprite) return null;
-    return { x: originX - sprite.axisX, y: originY - sprite.axisY };
-  });
-
-  return { width, height, frameOffsets };
-}
+import type { Animation, CharacterData, Sprite } from "../wasm/types.ts";
 
 /**
  * Draws `pixels` (a flat, row-major, straight-alpha RGBA sprite buffer) onto
@@ -117,15 +45,19 @@ export function compositeFrameRgba(
   canvasHeight: number,
   offsetX: number,
   offsetY: number,
+  flipH = false,
+  flipV = false,
 ): Uint8Array {
   const canvas = new Uint8Array(canvasWidth * canvasHeight * 4);
   for (let y = 0; y < spriteHeight; y++) {
     const cy = y + offsetY;
     if (cy < 0 || cy >= canvasHeight) continue;
+    const sourceY = flipV ? spriteHeight - 1 - y : y;
     for (let x = 0; x < spriteWidth; x++) {
       const cx = x + offsetX;
       if (cx < 0 || cx >= canvasWidth) continue;
-      const srcIndex = (y * spriteWidth + x) * 4;
+      const sourceX = flipH ? spriteWidth - 1 - x : x;
+      const srcIndex = (sourceY * spriteWidth + sourceX) * 4;
       const dstIndex = (cy * canvasWidth + cx) * 4;
       const alpha = pixels[srcIndex + 3];
       // Zero out RGB on a fully transparent source pixel instead of
@@ -218,14 +150,18 @@ export async function encodeAnimationGif(
     }
   }
 
-  const layout = computeGifCanvasLayout(animation.frames, spriteByKey);
+  // The same box as the stages (without collision boxes or the axis mark): see animation-box.ts.
+  const layout = composeAnimationBox(animation.frames, spriteByKey, {
+    includeClsn: false,
+    includeOrigin: false,
+  });
   const resolvePixels =
     options.resolveSpritePixels ?? defaultResolveSpritePixels;
 
   const requestKeys: string[] = [];
   const requests: [number, number][] = [];
   animation.frames.forEach((frame, index) => {
-    if (layout.frameOffsets[index] === null) return;
+    if (layout.placements[index] === null) return;
     const key = `${frame.group},${frame.image}`;
     if (requestKeys.includes(key)) return; // already queued by an earlier frame
     requestKeys.push(key);
@@ -252,9 +188,9 @@ export async function encodeAnimationGif(
   const gif = GIFEncoder();
   animation.frames.forEach((frame, index) => {
     const delayMs = effectiveTickDuration(frame) * MS_PER_TICK;
-    const offset = layout.frameOffsets[index];
+    const placement = layout.placements[index];
 
-    if (offset === null) {
+    if (placement === null) {
       const blankIndex = new Uint8Array(layout.width * layout.height);
       gif.writeFrame(blankIndex, layout.width, layout.height, {
         palette: [[0, 0, 0, 0]],
@@ -286,8 +222,10 @@ export async function encodeAnimationGif(
       result.height,
       layout.width,
       layout.height,
-      offset.x,
-      offset.y,
+      placement.x,
+      placement.y,
+      placement.flipH,
+      placement.flipV,
     );
     const palette = quantize(rgba, 255, {
       format: "rgba4444",

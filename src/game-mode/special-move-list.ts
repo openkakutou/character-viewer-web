@@ -11,13 +11,18 @@
 // for why this is its own section with its own stage instead of a second
 // list feeding item 008's own state machine.
 import { onLocaleChange, t } from "../i18n/i18n.ts";
+import { composeAnimationBox } from "../viewer/animation-box.ts";
+import type { AnimationBox } from "../viewer/animation-box.ts";
 import {
   MS_PER_TICK,
   computeNextFrameIndex,
   effectiveTickDuration,
   isBlankFrame,
 } from "../viewer/animation-player.ts";
-import { defaultDrawPixels } from "../viewer/sprite-browser.ts";
+import {
+  type StagePlacement,
+  defaultDrawStagePixels,
+} from "../viewer/stage-draw.ts";
 import { createViewportFit } from "../viewer/viewport-fit.ts";
 import {
   type SpritePixelResult,
@@ -28,6 +33,7 @@ import type {
   Animation,
   CharacterData,
   Frame,
+  Sprite,
   StateDef,
 } from "../wasm/types.ts";
 
@@ -47,6 +53,8 @@ export interface SpecialMoveListOptions {
     pixels: Uint8Array,
     width: number,
     height: number,
+    /** The frame's place in the whole animation's box; absent for a sprite that is not in the sprite list. */
+    placed?: StagePlacement,
   ) => void;
 }
 
@@ -120,7 +128,7 @@ export function renderSpecialMoveList(
 
   const resolvePixels =
     options.resolveSpritePixels ?? defaultResolveSpritePixels;
-  const drawPixels = options.drawPixels ?? defaultDrawPixels;
+  const drawPixels = options.drawPixels ?? defaultDrawStagePixels;
 
   const panel = document.createElement("div");
   panel.className = "special-move-list";
@@ -185,6 +193,14 @@ export function renderSpecialMoveList(
   root.appendChild(panel);
 
   let currentAnimation: Animation | null = null;
+  const spriteByKey = new Map<string, Sprite>();
+  for (const group of character.sprites) {
+    for (const sprite of group.sprites) {
+      spriteByKey.set(`${sprite.group},${sprite.image}`, sprite);
+    }
+  }
+  let box: AnimationBox | null = null;
+  let needsFit = true;
   let currentFrameIndex = 0;
   let currentStateNumber: number | null = null;
   let playing = false;
@@ -260,9 +276,19 @@ export function renderSpecialMoveList(
           return;
         }
 
-        drawPixels(canvas, result.pixels, result.width, result.height);
+        const placement = box?.placements[currentFrameIndex] ?? null;
+        drawPixels(
+          canvas,
+          result.pixels,
+          result.width,
+          result.height,
+          box === null || placement === null ? undefined : { box, placement },
+        );
         canvas.hidden = false;
-        viewportFit.fit();
+        if (needsFit) {
+          needsFit = false;
+          viewportFit.fit();
+        }
         previewStatusKind = "shown";
         status.textContent = "";
         status.className = "special-move-list__status";
@@ -425,6 +451,13 @@ export function renderSpecialMoveList(
     }
 
     currentAnimation = resolvedAnimation;
+    // One box for the whole animation: one scale, a fixed origin; fitted
+    // once per animation, never per frame (item 031).
+    box = composeAnimationBox(resolvedAnimation.frames, spriteByKey, {
+      includeClsn: false,
+      includeOrigin: true,
+    });
+    needsFit = true;
     currentFrameIndex = 0;
     playing = true;
     nowPlayingState = {

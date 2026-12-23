@@ -190,6 +190,86 @@ describe("renderAnimationTriggers", () => {
     expect(button?.hasAttribute("selected")).toBe(true);
   });
 
+  it("draws every frame of the animation on one box and fits the viewport once, so the character keeps one scale (item 031)", async () => {
+    // Sprite (1,2): 57x103, axis (25,99), frame offset (0,0): left -25, top -99, right 32, bottom 4.
+    // Sprite (1,3): 20x20, axis (10,10), frame offset (30,-60): left 20, top -70, right 40, bottom -50.
+    // Union with the room kept for the axis mark (-4..5 around the origin): 65 x 104, origin (25, 99);
+    // the second rectangle sits at (45, 29).
+    const root = document.createElement("div");
+    const drawPixels = vi.fn();
+    const resolveSpritePixels = vi.fn(
+      async (
+        _sff: Uint8Array,
+        requests: readonly (readonly [number, number])[],
+      ): Promise<SpritePixelResult[]> =>
+        requests.map(([, image]) =>
+          image === 2 ? okResult(57, 103) : okResult(20, 20),
+        ),
+    );
+    const character = {
+      ...characterWithAnimations([
+        {
+          number: 3,
+          frames: [
+            frame({ group: 1, image: 2, time: 1 }),
+            frame({ group: 1, image: 3, time: 1, x: 30, y: -60 }),
+          ],
+          loopStart: 0,
+        },
+      ]),
+      sprites: [
+        {
+          index: 1,
+          sprites: [
+            {
+              group: 1,
+              image: 2,
+              width: 57,
+              height: 103,
+              axisX: 25,
+              axisY: 99,
+              palette: 0,
+            },
+            {
+              group: 1,
+              image: 3,
+              width: 20,
+              height: 20,
+              axisX: 10,
+              axisY: 10,
+              palette: 0,
+            },
+          ],
+        },
+      ],
+    };
+    renderAnimationTriggers(root, character, sffBytes, {
+      resolveSpritePixels,
+      drawPixels,
+    });
+    const resetToFit = vi.fn();
+    Object.assign(
+      root.querySelector(".animation-triggers__stage") as HTMLElement,
+      { resetToFit },
+    );
+
+    root.querySelector<HTMLElement>(".animation-triggers__trigger")?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(MS_PER_TICK);
+
+    expect(drawPixels).toHaveBeenCalledTimes(2);
+    const [first, second] = drawPixels.mock.calls.map((call) => call[4]);
+    expect(first.box).toMatchObject({
+      width: 65,
+      height: 104,
+      originX: 25,
+      originY: 99,
+    });
+    expect(second.box).toBe(first.box);
+    expect(second.placement).toMatchObject({ x: 45, y: 29 });
+    expect(resetToFit).toHaveBeenCalledTimes(1);
+  });
+
   it("loops the triggered animation continuously without a manual loop toggle", async () => {
     const root = document.createElement("div");
     const drawPixels = vi.fn();

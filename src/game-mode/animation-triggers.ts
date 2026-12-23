@@ -1,11 +1,16 @@
 import { onLocaleChange, t } from "../i18n/i18n.ts";
+import { composeAnimationBox } from "../viewer/animation-box.ts";
+import type { AnimationBox } from "../viewer/animation-box.ts";
 import {
   MS_PER_TICK,
   computeNextFrameIndex,
   effectiveTickDuration,
   isBlankFrame,
 } from "../viewer/animation-player.ts";
-import { defaultDrawPixels } from "../viewer/sprite-browser.ts";
+import {
+  type StagePlacement,
+  defaultDrawStagePixels,
+} from "../viewer/stage-draw.ts";
 import { createViewportFit } from "../viewer/viewport-fit.ts";
 // The in-game preview's animation trigger list (backlog item 008): a
 // scrollable list of one button per animation number; clicking one plays it
@@ -15,7 +20,7 @@ import { createViewportFit } from "../viewer/viewport-fit.ts";
 // "in-game", not "inspector" — but it reuses item 007's already-exported
 // pure timing helpers (effectiveTickDuration/isBlankFrame/
 // computeNextFrameIndex) and the sprite decode/draw helpers
-// (defaultDrawPixels) rather than re-implementing them.
+// (defaultDrawStagePixels) rather than re-implementing them.
 // See .vibe/decisions/012-in-game-preview-trigger-buttons-loop-and-stop-toggle.md
 // for why a triggered animation loops continuously by default (no opt-in
 // checkbox) and why the same button that started it also stops it.
@@ -24,7 +29,7 @@ import {
   type WasmBridgeOptions,
   resolveSpritePixels as defaultResolveSpritePixels,
 } from "../wasm/bridge.ts";
-import type { Animation, CharacterData, Frame } from "../wasm/types.ts";
+import type { Animation, CharacterData, Frame, Sprite } from "../wasm/types.ts";
 
 export interface AnimationTriggersOptions {
   /** Decodes sprite pixels. Defaults to the real WASM bridge; injectable for testing. */
@@ -42,6 +47,8 @@ export interface AnimationTriggersOptions {
     pixels: Uint8Array,
     width: number,
     height: number,
+    /** The frame's place in the whole animation's box; absent for a sprite that is not in the sprite list. */
+    placed?: StagePlacement,
   ) => void;
 }
 
@@ -96,7 +103,7 @@ export function renderAnimationTriggers(
 
   const resolvePixels =
     options.resolveSpritePixels ?? defaultResolveSpritePixels;
-  const drawPixels = options.drawPixels ?? defaultDrawPixels;
+  const drawPixels = options.drawPixels ?? defaultDrawStagePixels;
 
   const panel = document.createElement("div");
   panel.className = "animation-triggers";
@@ -167,6 +174,14 @@ export function renderAnimationTriggers(
   root.appendChild(panel);
 
   let currentAnimation: Animation | null = null;
+  const spriteByKey = new Map<string, Sprite>();
+  for (const group of character.sprites) {
+    for (const sprite of group.sprites) {
+      spriteByKey.set(`${sprite.group},${sprite.image}`, sprite);
+    }
+  }
+  let box: AnimationBox | null = null;
+  let needsFit = true;
   let currentFrameIndex = 0;
   let playing = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -239,9 +254,19 @@ export function renderAnimationTriggers(
           return;
         }
 
-        drawPixels(canvas, result.pixels, result.width, result.height);
+        const placement = box?.placements[currentFrameIndex] ?? null;
+        drawPixels(
+          canvas,
+          result.pixels,
+          result.width,
+          result.height,
+          box === null || placement === null ? undefined : { box, placement },
+        );
         canvas.hidden = false;
-        viewportFit.fit();
+        if (needsFit) {
+          needsFit = false;
+          viewportFit.fit();
+        }
         previewStatusKind = "shown";
         status.textContent = "";
         status.className = "animation-triggers__status";
@@ -326,6 +351,13 @@ export function renderAnimationTriggers(
       activeButton?.removeAttribute("selected");
     }
     currentAnimation = animation;
+    // One box for the whole animation: one scale, a fixed origin; fitted
+    // once per animation, never per frame (item 031).
+    box = composeAnimationBox(animation.frames, spriteByKey, {
+      includeClsn: false,
+      includeOrigin: true,
+    });
+    needsFit = true;
     currentFrameIndex = 0;
     playing = true;
     activeButton = button;

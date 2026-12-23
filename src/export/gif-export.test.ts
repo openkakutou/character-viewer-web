@@ -4,7 +4,6 @@ import type { Animation, CharacterData, Frame, Sprite } from "../wasm/types.ts";
 import {
   buildGifFilename,
   compositeFrameRgba,
-  computeGifCanvasLayout,
   encodeAnimationGif,
   renderGifExportControls,
   resolveStandAnimation,
@@ -98,95 +97,6 @@ describe("resolveStandAnimation", () => {
   });
 });
 
-describe("computeGifCanvasLayout", () => {
-  it("sizes the canvas to a single frame's sprite bounding box", () => {
-    const spriteByKey = new Map([
-      ["0,0", sprite({ width: 10, height: 10, axisX: 5, axisY: 8 })],
-    ]);
-    const layout = computeGifCanvasLayout(
-      [frame({ group: 0, image: 0 })],
-      spriteByKey,
-    );
-    // bbox: left=-5, top=-8, right=5, bottom=2 -> width=10, height=10
-    expect(layout.width).toBe(10);
-    expect(layout.height).toBe(10);
-    expect(layout.frameOffsets).toEqual([{ x: 0, y: 0 }]);
-  });
-
-  it("unions bounding boxes of differently sized sprites, axis-aligned", () => {
-    // Frame A: 10x10, axis (5,8) -> bbox [-5,-8,5,2]
-    // Frame B: 20x10, axis (10,8) -> bbox [-10,-8,10,2]
-    // Union: [-10,-8,10,2] -> width=20, height=10
-    const spriteByKey = new Map<string, Sprite>([
-      [
-        "0,0",
-        sprite({
-          group: 0,
-          image: 0,
-          width: 10,
-          height: 10,
-          axisX: 5,
-          axisY: 8,
-        }),
-      ],
-      [
-        "0,1",
-        sprite({
-          group: 0,
-          image: 1,
-          width: 20,
-          height: 10,
-          axisX: 10,
-          axisY: 8,
-        }),
-      ],
-    ]);
-    const layout = computeGifCanvasLayout(
-      [frame({ group: 0, image: 0 }), frame({ group: 0, image: 1 })],
-      spriteByKey,
-    );
-    expect(layout.width).toBe(20);
-    expect(layout.height).toBe(10);
-    // originX = 10 (=-minLeft), originY = 8 (=-minTop)
-    // Frame A offset: (10-5, 8-8) = (5, 0)
-    // Frame B offset: (10-10, 8-8) = (0, 0)
-    expect(layout.frameOffsets).toEqual([
-      { x: 5, y: 0 },
-      { x: 0, y: 0 },
-    ]);
-  });
-
-  it("gives a blank frame a null offset and excludes it from the bounding box", () => {
-    const spriteByKey = new Map([
-      ["0,0", sprite({ width: 10, height: 10, axisX: 5, axisY: 8 })],
-    ]);
-    const layout = computeGifCanvasLayout(
-      [frame({ group: 0, image: 0 }), frame({ group: -1, image: -1 })],
-      spriteByKey,
-    );
-    expect(layout.frameOffsets).toEqual([{ x: 0, y: 0 }, null]);
-    expect(layout.width).toBe(10); // unaffected by the blank frame
-  });
-
-  it("falls back to a 1x1 canvas when every frame is blank", () => {
-    const layout = computeGifCanvasLayout(
-      [frame({ group: -1, image: -1 })],
-      new Map(),
-    );
-    expect(layout.width).toBe(1);
-    expect(layout.height).toBe(1);
-    expect(layout.frameOffsets).toEqual([null]);
-  });
-
-  it("treats a frame referencing a sprite absent from the map as blank (malformed data)", () => {
-    const layout = computeGifCanvasLayout(
-      [frame({ group: 9, image: 9 })],
-      new Map(),
-    );
-    expect(layout.frameOffsets).toEqual([null]);
-  });
-});
-
 describe("compositeFrameRgba", () => {
   it("places the sprite's pixels at the given offset on a larger transparent canvas", () => {
     // 1x1 opaque red pixel, placed at (1,1) on a 3x3 canvas.
@@ -197,6 +107,20 @@ describe("compositeFrameRgba", () => {
     expect(Array.from(result.slice(16, 20))).toEqual([255, 0, 0, 255]);
     // A corner pixel (0,0) stays fully transparent.
     expect(Array.from(result.slice(0, 4))).toEqual([0, 0, 0, 0]);
+  });
+
+  it("mirrors the columns of a horizontally flipped sprite inside its rectangle", () => {
+    // 2x1: red, green. Mirrored: green, red.
+    const pixels = new Uint8Array([255, 0, 0, 255, 0, 255, 0, 255]);
+    const result = compositeFrameRgba(pixels, 2, 1, 2, 1, 0, 0, true, false);
+    expect(Array.from(result)).toEqual([0, 255, 0, 255, 255, 0, 0, 255]);
+  });
+
+  it("mirrors the rows of a vertically flipped sprite inside its rectangle", () => {
+    // 1x2: red over green. Mirrored: green over red.
+    const pixels = new Uint8Array([255, 0, 0, 255, 0, 255, 0, 255]);
+    const result = compositeFrameRgba(pixels, 1, 2, 1, 2, 0, 0, false, true);
+    expect(Array.from(result)).toEqual([0, 255, 0, 255, 255, 0, 0, 255]);
   });
 
   it("clips pixels that would land outside the canvas instead of throwing", () => {
@@ -279,6 +203,70 @@ describe("encodeAnimationGif", () => {
       expect(header).toBe("GIF89a");
       expect(result.bytes.at(-1)).toBe(0x3b); // GIF trailer byte
     }
+  });
+
+  /** The GIF's logical screen size, read from its header (bytes 6-9, little endian). */
+  function screenSize(bytes: Uint8Array): { width: number; height: number } {
+    return {
+      width: bytes[6] | (bytes[7] << 8),
+      height: bytes[8] | (bytes[9] << 8),
+    };
+  }
+
+  it("sizes the picture to the box of the whole animation, frame offsets included, like the stages do", async () => {
+    // 10x20 sprite, axis (4,18): alone 10x20; with a second frame offset by (5,-3)
+    // the union is left -4..11 and top -21..2, i.e. 15 x 23 (worked out by hand).
+    const anim: Animation = {
+      number: 0,
+      frames: [frame(), frame({ x: 5, y: -3 })],
+      loopStart: 0,
+    };
+    const result = await encodeAnimationGif(
+      sffBytes,
+      character({
+        sprites: [
+          {
+            index: 0,
+            sprites: [sprite({ width: 10, height: 20, axisX: 4, axisY: 18 })],
+          },
+        ],
+      }),
+      anim,
+      null,
+      { resolveSpritePixels: vi.fn(async () => [okResult(10, 20)]) },
+    );
+
+    expect(result.ok).toBe(true);
+    if (result.ok)
+      expect(screenSize(result.bytes)).toEqual({ width: 15, height: 23 });
+  });
+
+  it("does not grow the picture for collision boxes, which the GIF never shows", async () => {
+    const anim: Animation = {
+      number: 0,
+      frames: [
+        frame({ clsn1: [{ left: -100, top: -100, right: 100, bottom: 100 }] }),
+      ],
+      loopStart: 0,
+    };
+    const result = await encodeAnimationGif(
+      sffBytes,
+      character({
+        sprites: [
+          {
+            index: 0,
+            sprites: [sprite({ width: 10, height: 20, axisX: 4, axisY: 18 })],
+          },
+        ],
+      }),
+      anim,
+      null,
+      { resolveSpritePixels: vi.fn(async () => [okResult(10, 20)]) },
+    );
+
+    expect(result.ok).toBe(true);
+    if (result.ok)
+      expect(screenSize(result.bytes)).toEqual({ width: 10, height: 20 });
   });
 
   it("deduplicates repeated (group,image) sprite requests across frames", async () => {
