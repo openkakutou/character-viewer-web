@@ -641,6 +641,23 @@ describe("renderWorkspaceShell", () => {
     );
   });
 
+  it("renders a theme switch in the toolbar that changes the page's theme", () => {
+    const root = document.createElement("div");
+    document.body.append(root);
+    renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+
+    const toggle = root.querySelector<HTMLElement>(
+      '[slot="toolbar"] [data-action="theme-toggle"]',
+    );
+    expect(toggle).not.toBeNull();
+    document.documentElement.setAttribute("data-theme", "dark");
+    toggle?.click();
+    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+    document.documentElement.removeAttribute("data-theme");
+    window.localStorage.clear();
+    root.remove();
+  });
+
   describe("live locale switching", () => {
     afterEach(async () => {
       window.localStorage.clear();

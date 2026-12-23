@@ -208,13 +208,13 @@ function toggleSwitch(
   );
 }
 
-/** Picks an animation the way `<wuik-select>` reports it: a `wuik-change` event carrying the new value. */
+/** Picks an animation the way a user does: a click on its row in the list. */
 function selectAnimationNumber(root: HTMLElement, value: string): void {
-  const select = root.querySelector<HTMLElement>(".animation-player__select");
-  if (!select) throw new Error("select not found");
-  select.dispatchEvent(
-    new CustomEvent("wuik-change", { detail: { value }, bubbles: true }),
+  const row = root.querySelector<HTMLElement>(
+    `.animation-list__row[data-number="${value}"]`,
   );
+  if (!row) throw new Error(`row ${value} not found`);
+  row.click();
 }
 
 describe("renderAnimationPlayer", () => {
@@ -239,7 +239,7 @@ describe("renderAnimationPlayer", () => {
     expect(root.textContent).toContain("No animations");
   });
 
-  it("lists every animation number in the select", () => {
+  it("lists every animation as a row of a searchable list, in number order, instead of a select", () => {
     const root = document.createElement("div");
     const character = characterWithAnimations([
       { number: 200, frames: [frame()], loopStart: 0 },
@@ -247,13 +247,57 @@ describe("renderAnimationPlayer", () => {
     ]);
     renderAnimationPlayer(root, character, sffBytes);
 
-    const select = root.querySelector(".animation-player__select");
-    expect(select?.tagName.toLowerCase()).toBe("wuik-select");
-    expect(select?.getAttribute("label")).toBe("Animation");
-    const values = Array.from(select?.querySelectorAll("option") ?? []).map(
-      (o) => o.value,
-    );
-    expect(values).toEqual(["100", "200"]);
+    expect(root.querySelector("wuik-select")).toBeNull();
+    expect(root.querySelector(".animation-list__search")).not.toBeNull();
+    const numbers = Array.from(
+      root.querySelectorAll<HTMLElement>(".animation-list__row"),
+    ).map((row) => row.dataset.number);
+    expect(numbers).toEqual(["100", "200"]);
+  });
+
+  it("marks the animation being played in the list and moves the mark when another is chosen", () => {
+    const root = document.createElement("div");
+    const character = characterWithAnimations([
+      { number: 100, frames: [frame()], loopStart: 0 },
+      { number: 200, frames: [frame()], loopStart: 0 },
+    ]);
+    renderAnimationPlayer(root, character, sffBytes);
+    const selectedNumbers = (): (string | undefined)[] =>
+      Array.from(
+        root.querySelectorAll<HTMLElement>(".animation-list__row[selected]"),
+      ).map((row) => row.dataset.number);
+    expect(selectedNumbers()).toEqual(["100"]);
+    selectAnimationNumber(root, "200");
+    expect(selectedNumbers()).toEqual(["200"]);
+  });
+
+  it("names the states of the character that play an animation in its row", () => {
+    const root = document.createElement("div");
+    const character = characterWithAnimations([
+      { number: 200, frames: [frame()], loopStart: 0 },
+    ]);
+    character.stateDefs = [
+      {
+        number: 210,
+        type: "S",
+        moveType: "A",
+        physics: "S",
+        anim: 200,
+        ctrl: false,
+        powerAdd: 0,
+        juggle: 0,
+        faceP2: false,
+        hitDefPersist: false,
+        moveHitPersist: false,
+        hitCountPersist: false,
+        sprPriority: 0,
+        headerExprs: {},
+        controllers: [],
+      },
+    ];
+    renderAnimationPlayer(root, character, sffBytes);
+    const row = root.querySelector(".animation-list__row");
+    expect(row?.textContent).toContain("State 210");
   });
 
   it("shows the frame in a wuik-viewport stage and fits it once drawn, so a big or a small sprite fills it", async () => {
@@ -683,7 +727,7 @@ describe("renderAnimationPlayer", () => {
       expect(root.querySelector(".animation-player__export-stand")).toBeNull();
     });
 
-    it("exports the animation currently selected in the dropdown, not just the first one", async () => {
+    it("exports the animation currently selected in the list, not just the first one", async () => {
       const root = document.createElement("div");
       const encodeAnimationGif = vi
         .fn()

@@ -562,11 +562,76 @@ wuik-app-shell {
  * for the collision overlay's own color/coordinate-system decisions.
  */
 .animation-player__workbench {
-  display: flex;
+  display: grid;
   flex: 1;
+  grid-template-columns: minmax(14rem, 20rem) minmax(0, 1fr);
+  gap: var(--wuik-space-4);
+  min-height: 0;
+}
+
+.animation-player__main {
+  display: flex;
   flex-direction: column;
   gap: var(--wuik-space-3);
   min-height: 0;
+  min-width: 0;
+}
+
+/*
+ * The searchable animation list (backlog item 032): the search field and the
+ * count stay on top, the groups scroll under them. A row is its number (in
+ * the mono face of the other number lists), its usual name and, smaller and
+ * muted, the states that play it.
+ */
+.animation-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-2);
+  min-height: 0;
+  min-width: 0;
+}
+
+.animation-list__count,
+.animation-list__empty {
+  margin: 0;
+  font-size: var(--wuik-font-size-sm);
+  color: var(--wuik-color-text-muted);
+}
+
+.animation-list__groups {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--wuik-space-1);
+  overflow-y: auto;
+  background: var(--wuik-color-surface);
+  border: var(--wuik-border-width) solid var(--wuik-color-border);
+  border-radius: var(--wuik-radius-card);
+}
+
+.animation-list__group-toggle,
+.animation-list__row {
+  font-size: var(--wuik-font-size-sm);
+}
+
+.animation-list__group-count {
+  color: var(--wuik-color-text-muted);
+}
+
+.animation-list__group-items {
+  padding-left: var(--wuik-space-4);
+}
+
+.animation-list__number {
+  display: inline-block;
+  min-width: 5ch;
+  font-family: var(--wuik-font-family-mono);
+}
+
+.animation-list__states {
+  margin-left: var(--wuik-space-1);
+  color: var(--wuik-color-text-muted);
 }
 
 .animation-player__controls {
@@ -737,6 +802,14 @@ wuik-app-shell {
 
   .animation-player__frame-counter {
     margin-left: 0;
+  }
+
+  .animation-player__workbench {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .animation-list__groups {
+    max-height: 14rem;
   }
 
   .palette-picker__workbench {

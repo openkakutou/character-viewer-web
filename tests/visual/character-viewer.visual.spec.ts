@@ -113,6 +113,65 @@ test.describe("animation player", () => {
   });
 });
 
+test.describe("animation list", () => {
+  test("matches its baseline in the dark theme, with the group of the first animation open", async ({
+    page,
+  }) => {
+    await loadFixtureCharacter(page);
+    await switchToSection(page, "Animation");
+
+    const list = page.locator(".animation-list");
+    await expect(list.locator(".animation-list__row").first()).toBeVisible();
+
+    await waitForVisualReady(page);
+    await expect(list).toHaveScreenshot("animation-list-dark.png");
+  });
+
+  test.describe("with a system that prefers light", () => {
+    test.use({ colorScheme: "light" });
+
+    test("follows the system's theme, and matches its baseline in light", async ({
+      page,
+    }) => {
+      await loadFixtureCharacter(page);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+      await switchToSection(page, "Animation");
+
+      const list = page.locator(".animation-list");
+      await expect(list.locator(".animation-list__row").first()).toBeVisible();
+
+      await waitForVisualReady(page);
+      await expect(list).toHaveScreenshot("animation-list-light.png");
+    });
+
+    test("switches to dark with the toolbar switch and remembers it after a reload", async ({
+      page,
+    }) => {
+      await loadFixtureCharacter(page);
+      await page.locator('[data-action="theme-toggle"]').click();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+
+      await page.reload();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    });
+  });
+
+  test("filters the list as a number is typed and finds a row by it", async ({
+    page,
+  }) => {
+    await loadFixtureCharacter(page);
+    await switchToSection(page, "Animation");
+
+    const rows = page.locator(".animation-list__row:visible");
+    await page.locator(".animation-list__search input").fill("zzz");
+    await expect(rows).toHaveCount(0);
+    await expect(page.locator(".animation-list__empty")).toBeVisible();
+    await page.locator(".animation-list__search input").fill("201");
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText("201");
+  });
+});
+
 test.describe("palette picker", () => {
   test("recolors the sprite browser's preview live after applying a real .act override", async ({
     page,

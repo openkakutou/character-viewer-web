@@ -26,6 +26,7 @@ import type {
 } from "../wasm/types.ts";
 import { composeAnimationBox } from "./animation-box.ts";
 import type { AnimationBox } from "./animation-box.ts";
+import { createAnimationList } from "./animation-list.ts";
 import {
   MS_PER_TICK,
   effectiveTickDuration,
@@ -285,27 +286,18 @@ export function renderAnimationPlayer(
   const controls = document.createElement("div");
   controls.className = "animation-player__controls";
 
-  const select = document.createElement("wuik-select");
-  select.className = "animation-player__select";
-  select.setAttribute(
-    "label",
-    t("animationPlayer.animationSelectLabel", "Animation"),
-  );
-  const animationOptions: HTMLOptionElement[] = [];
-  for (const animation of sortedAnimations) {
-    const option = document.createElement("option");
-    option.value = String(animation.number);
-    option.textContent = t(
-      "animationPlayer.animationOption",
-      "Animation {{number}}",
-      {
-        number: String(animation.number),
-      },
-    );
-    select.appendChild(option);
-    animationOptions.push(option);
-  }
-  select.setAttribute("value", String(sortedAnimations[0].number));
+  // The list's own selection callback needs `selectAnimation`, declared
+  // further down (a function declaration, so already available here).
+  const animationList = createAnimationList({
+    animations: sortedAnimations,
+    stateDefs: character.stateDefs,
+    selected: sortedAnimations[0].number,
+    onSelect: (number) => {
+      const animation = sortedAnimations.find((a) => a.number === number);
+      if (animation) selectAnimation(animation);
+    },
+  });
+  animationList.element.classList.add("animation-player__list");
 
   const playPauseButton = document.createElement("wuik-button");
   playPauseButton.className = "animation-player__play-pause";
@@ -352,7 +344,6 @@ export function renderAnimationPlayer(
   frameCounter.className = "animation-player__frame-counter";
 
   controls.append(
-    select,
     playPauseButton,
     stepButton,
     loopWrapper,
@@ -379,7 +370,10 @@ export function renderAnimationPlayer(
   exportRow.slot = "actions";
   header.appendChild(exportRow);
 
-  workbench.append(controls, stage, status);
+  const main = document.createElement("div");
+  main.className = "animation-player__main";
+  main.append(controls, stage, status);
+  workbench.append(animationList.element, main);
   panel.appendChild(workbench);
   root.appendChild(panel);
 
@@ -627,17 +621,11 @@ export function renderAnimationPlayer(
     showFrame();
   });
 
-  select.addEventListener("wuik-change", (event) => {
-    const value = (event as CustomEvent<{ value: string }>).detail.value;
-    const animation = sortedAnimations.find((a) => String(a.number) === value);
-    if (animation) selectAnimation(animation);
-  });
-
   updatePlayPauseButton();
   showFrame();
 
-  // Live locale switching (backlog item 018): every static label, each
-  // animation option's text, the Play/Pause label and frame counter
+  // Live locale switching (backlog item 018): every static label, the
+  // animation list's names and groups, the Play/Pause label and frame counter
   // (recomputed from their own already-tracked state), and the preview
   // status (only while it's showing this module's own translatable
   // "blank"/"loading" text) retranslate in place — playback position,
@@ -651,17 +639,7 @@ export function renderAnimationPlayer(
         "Play, step and loop any animation frame by frame, with its collision boxes.",
       ),
     );
-    select.setAttribute(
-      "label",
-      t("animationPlayer.animationSelectLabel", "Animation"),
-    );
-    animationOptions.forEach((option, index) => {
-      option.textContent = t(
-        "animationPlayer.animationOption",
-        "Animation {{number}}",
-        { number: String(sortedAnimations[index].number) },
-      );
-    });
+    animationList.retranslate();
     stepButton.textContent = t("animationPlayer.stepButton", "Step");
     stepButton.title = t(
       "animationPlayer.stepButtonTitle",

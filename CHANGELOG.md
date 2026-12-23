@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-24
+
+### Added
+
+- The Animation section has a searchable list beside the stage instead of a plain select. Type a number (every number that starts with it), a usual name ("walk", "dizzy": the names MUGEN reserves its numbers for, in English and French) or a state ("state 200"); every word typed must match. The animations with a usual name are grouped by theme (stance and walking, jumping, guarding, being hit, falling...), the others by the hundred ("200 to 299"), each group with a count and opened or closed from its header. A row says which states play the animation when the data says so (a state header's literal `anim`, a `ChangeAnim` with a literal value; an expression is not evaluated). The list is one tab stop for the arrow keys, Home, End and typing; Down from the search field goes to the first match, Enter chooses it.
+- A theme switch in the toolbar. The page follows the system's light or dark preference until you switch, and remembers your choice.
+
+### Changed
+
+- The animation picker is no longer a `wuik-select`: its `animationPlayer.animationSelectLabel` text is gone.
+
 ## [0.20.0] - 2026-12-23
 
 ### Fixed
@@ -152,7 +163,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Added the internal bridge that loads a character's data (name, animations, sprites, combat states) from `.def`/`.air`/`.sff`/`.cns` files via the `character` WebAssembly module, laying the groundwork for the viewer's upcoming screens.
 - Adopted the org's shared `web-ui-kit` design system: the app now uses its standard layout frame (toolbar + main content area) and design tokens, so upcoming screens will look and behave consistently with the rest of the OpenKakutou tools.
 
-[Unreleased]: https://github.com/openkakutou/character-viewer-web/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/openkakutou/character-viewer-web/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.17.0...v0.18.0

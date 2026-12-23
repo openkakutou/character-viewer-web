@@ -1,0 +1,15 @@
+---
+date: 2026-12-24
+status: accepted
+---
+# The animation list: usual names, groups, states, and the theme switch
+
+**Context:** Item 032. The Animation section picked among 122 to 1593 animations in a plain select, by number only; the app was always dark although the kit has a light theme.
+
+**Decision, names:** `viewer/animation-names.ts` holds the 81 numbers the MUGEN 1.0 documentation reserves (docs/air.html, "Character Reserved Action Numbers", with its "Optional Hit Up animations" table), with the documentation's wording as the English name and a French one in the catalogs (`animationNames.*`). Ikemen GO follows the same numbers: its `data/common1.cns.zss` changes animation to 5050 in state 5050 and to 5110 + n in state 5110, its `data/common.air` defines 5300 (read at `~/.cache/ikemen-go-ref` @54d4148). Every other number (attacks, specials, helpers) has no usual name and goes in the group of its hundred. 181 to 189 (further wins) are not listed one by one.
+
+**Decision, states:** `viewer/animation-states.ts` names a state for an animation when the data says so: a state header's `anim` that is a literal other than 0, or a `ChangeAnim` controller whose `value` is a plain number. An expression (`headerExprs.anim`, `ifelse(...)`, a variable) is not evaluated, so it names nothing. A header `anim` of 0 names nothing: the `character` library's `StateDef` cannot tell 0 from "not set". This differs from the Special moves list (`resolveStateAnimation`, item 009), which takes 0 as "the state's own number"; this list never guesses. A character whose states are in `.zss` files (Ikemen GO) shows no state: the `character` library reads `.cns` only (checked on a real Ikemen GO character with `.zss` states: its animations list no state).
+
+**Decision, search and list:** every word typed must start the number, a word of the name (accents and case ignored, in the current language) or a state number; the word "state" (or "état") matches an animation that has states. A search opens the groups that have a match until 100 matching rows are showing (`SEARCH_ROWS_OPENED`); the others stay one click away. This keeps the time from a key to the filtered list low on a character with 1600 animations (measured in the item's report). `viewer/list-navigation.ts` is `character-editor` v0.21.0's `src/ui/list-navigation.ts`, copied, plus: a row hidden itself is skipped, the tab stop can start on a preferred row (the animation selected), a row can give its own `data-typeahead` text (a group header with a count).
+
+**Decision, theme:** `preferences/theme-toggle.ts`, after `character-editor`'s: the system's `prefers-color-scheme` by default (light only when the system asks for it, dark otherwise, which is the kit's default), a toolbar button that switches, the choice kept in `localStorage` (`character-viewer-web-theme-choice`; the beginner-mode flag stays session-only, decision 022). `data-theme` is set when `main.ts` runs, before the load event, so a light page never paints dark first. The visual suite pins `colorScheme: "dark"` so its baselines keep their theme.

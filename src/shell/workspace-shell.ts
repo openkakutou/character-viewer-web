@@ -38,6 +38,7 @@ import { renderCharacterFileInput } from "../input/character-file-input-view.ts"
 import type { CharacterFileInputOptions } from "../input/character-file-input.ts";
 import type { GatheredFile } from "../input/folder-entries.ts";
 import { renderBeginnerModeToggle } from "../preferences/beginner-mode-toggle.ts";
+import { createThemeToggle } from "../preferences/theme-toggle.ts";
 import { renderAnimationPlayer } from "../viewer/animation-player.ts";
 import type { AnimationPlayerHandle } from "../viewer/animation-player.ts";
 import { renderCharacteristicsPanel } from "../viewer/characteristics-panel.ts";
@@ -169,6 +170,8 @@ function followNarrowViewport(tabs: HTMLElement): () => void {
 let currentUnsubscribeLocaleChange: (() => void) | undefined;
 /** Same "torn down at the top of every call" shape, for the narrow-viewport listener. */
 let currentStopFollowingViewport: (() => void) | undefined;
+/** Same shape, for the theme switch's own listeners. */
+let currentDestroyThemeToggle: (() => void) | undefined;
 
 /**
  * Renders the workspace shell into `root`, replacing its previous content.
@@ -187,6 +190,8 @@ export function renderWorkspaceShell(
   currentUnsubscribeLocaleChange = undefined;
   currentStopFollowingViewport?.();
   currentStopFollowingViewport = undefined;
+  currentDestroyThemeToggle?.();
+  currentDestroyThemeToggle = undefined;
   root.replaceChildren();
 
   const shell = document.createElement("wuik-app-shell");
@@ -252,9 +257,12 @@ export function renderWorkspaceShell(
   );
   preferencesIcon.setAttribute("viewBox", "0 0 16 16");
   preferencesIcon.setAttribute("aria-hidden", "true");
+  // Three sliders, not a sun: a sun beside the theme switch reads as the theme.
   preferencesIcon.innerHTML =
-    '<circle cx="8" cy="8" r="2.5" fill="none" stroke="currentColor" stroke-width="1.5"></circle>' +
-    '<path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.5 3.5l1.4 1.4M11.1 11.1l1.4 1.4M12.5 3.5l-1.4 1.4M4.9 11.1l-1.4 1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>';
+    '<path d="M2 4h12M2 8h12M2 12h12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>' +
+    '<circle cx="5" cy="4" r="1.75" fill="currentColor"></circle>' +
+    '<circle cx="11" cy="8" r="1.75" fill="currentColor"></circle>' +
+    '<circle cx="7" cy="12" r="1.75" fill="currentColor"></circle>';
   const preferencesButtonLabel = document.createElement("span");
   preferencesButtonLabel.className = "visually-hidden";
   preferencesButtonLabel.textContent = t("shell.preferences", "Preferences");
@@ -293,11 +301,14 @@ export function renderWorkspaceShell(
   localeSwitcher.className = "locale-switcher";
   localeSwitcher.setAttribute("label", t("app.languageLabel", "Language"));
   localeSwitcher.i18n = getI18n();
+  const themeToggle = createThemeToggle();
+  currentDestroyThemeToggle = themeToggle.destroy;
   actions.append(
     loadCharacterButton,
     loadCharacterDialog,
     preferencesTooltip,
     preferencesDialog,
+    themeToggle.element,
     localeSwitcher,
   );
   toolbarRow.append(brand, characterName, actions);

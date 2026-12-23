@@ -19,7 +19,13 @@ export default defineConfig({
   ...createVisualProjectConfig({
     testDir: "./tests/visual",
     outputDir: "./test-results",
-    use: { baseURL: `http://localhost:${DEV_SERVER_PORT}` },
+    // The app follows the system's colour scheme; Playwright's default is
+    // light, so the baselines pin dark (the theme they were taken in) and
+    // a test that wants light says so with `test.use`.
+    use: {
+      baseURL: `http://localhost:${DEV_SERVER_PORT}`,
+      colorScheme: "dark",
+    },
   }),
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
