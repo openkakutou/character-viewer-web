@@ -14,7 +14,9 @@ Give the "in-game preview" mode described in the README's planned scope a real, 
 
 ## Layout
 
-Simple centered message within the main slot, same frame as every other section (no page scroll). No new components needed beyond what `<wuik-panel>` already provides.
+Note: the section has been built since this spec was written (items 008 and 009), so the "coming soon" states and content below are stale; only this layout describes what ships.
+
+A `<wuik-section-header>` ("In-game preview", one sentence: click an animation to play it in a loop, click again to stop), then two columns filling the remaining height: a bordered, independently scrolling list of `<wuik-list-row>`s, one per animation (the playing one is `selected`, with the accent bar), and a `<wuik-panel>` holding the "Now playing" line, the stage (a `<wuik-viewport>` fitting each frame) and its status. Below 640px the list sits above the stage, capped at 14rem. "Special moves" has the same layout, with one row per state and a muted "no animation" tag at the end of the rows that have none.
 
 ## States
 

@@ -33,6 +33,7 @@ import type { SpecialMoveListHandle } from "../game-mode/special-move-list.ts";
 import { getI18n, onLocaleChange, t } from "../i18n/i18n.ts";
 import { renderCharacterFileInput } from "../input/character-file-input-view.ts";
 import type { CharacterFileInputOptions } from "../input/character-file-input.ts";
+import type { GatheredFile } from "../input/folder-entries.ts";
 import { renderBeginnerModeToggle } from "../preferences/beginner-mode-toggle.ts";
 import { renderAnimationPlayer } from "../viewer/animation-player.ts";
 import type { AnimationPlayerHandle } from "../viewer/animation-player.ts";
@@ -45,6 +46,11 @@ import type { CharacterData } from "../wasm/types.ts";
 // The app's own brand name -- a proper noun, deliberately never translated
 // (see .vibe/decisions/019-i18n-integration-approach.md).
 const APP_TITLE = "Character Viewer";
+
+// The kit's own `<wuik-app-shell>` restacks at this width; the section list
+// turns into a horizontal strip at the same point (it is a media query for
+// `matchMedia`, so it cannot be a design token).
+const NARROW_VIEWPORT_QUERY = "(max-width: 640px)";
 
 /** One entry per section, in mount order — pairs each `<wuik-tab-panel>`
  * with the translation key/default driving both its `label` attribute and
@@ -61,7 +67,7 @@ const SECTION_LABELS: readonly SectionLabel[] = [
   { key: "shell.section.sprites", defaultValue: "Sprites" },
   { key: "shell.section.animation", defaultValue: "Animation" },
   { key: "shell.section.inGamePreview", defaultValue: "In-game preview" },
-  { key: "shell.section.specialMoves", defaultValue: "Special Moves" },
+  { key: "shell.section.specialMoves", defaultValue: "Special moves" },
 ];
 
 /**
@@ -94,6 +100,8 @@ function retranslateSectionTabs(
 export interface WorkspaceShellOptions {
   /** Forwarded to every section's own WASM bridge calls; injectable for testing. */
   bridgeOptions?: CharacterFileInputOptions;
+  /** Every file of the folder the character was loaded from; the palette page looks the palette files the character names up in it. */
+  folderFiles?: GatheredFile[];
 }
 
 interface Section {
@@ -117,19 +125,34 @@ function createSection(tabs: HTMLElement, label: string): Section {
 }
 
 /**
- * Moves focus to a newly visible section's own heading (an `<h1>`–`<h3>`
- * each section already renders), per every section spec's own "Focus after
- * each action" requirement. A heading isn't focusable by default, so a
- * `tabindex="-1"` is added the first time (never removed — the element
- * stays reusable across every future switch back to this section).
+ * Moves focus to a newly visible section's own heading, per every section
+ * spec's own "Focus after each action" requirement. Every section opens
+ * with a `<wuik-section-header>`, whose heading is programmatically
+ * focusable through its own `focusHeading()`.
  */
 function focusSectionHeading(panel: HTMLElement): void {
-  const heading = panel.querySelector<HTMLElement>("h1, h2, h3");
-  if (!heading) return;
-  if (!heading.hasAttribute("tabindex")) {
-    heading.tabIndex = -1;
-  }
-  heading.focus();
+  const header = panel.querySelector<
+    HTMLElement & { focusHeading?: () => void }
+  >("wuik-section-header");
+  header?.focusHeading?.();
+}
+
+/**
+ * Keeps `tabs` vertical on a wide viewport and horizontal on a narrow one,
+ * following the viewport live. Returns the function that stops following.
+ * `window.matchMedia` is absent in some test environments: the list then
+ * simply stays vertical.
+ */
+function followNarrowViewport(tabs: HTMLElement): () => void {
+  if (typeof window.matchMedia !== "function") return () => {};
+  const query = window.matchMedia(NARROW_VIEWPORT_QUERY);
+  const apply = (narrow: boolean): void => {
+    tabs.setAttribute("orientation", narrow ? "horizontal" : "vertical");
+  };
+  const onChange = (event: { matches: boolean }): void => apply(event.matches);
+  apply(query.matches);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
 }
 
 /**
@@ -141,6 +164,8 @@ function focusSectionHeading(panel: HTMLElement): void {
  * equivalent (`.vibe/decisions/019-i18n-integration-approach.md`).
  */
 let currentUnsubscribeLocaleChange: (() => void) | undefined;
+/** Same "torn down at the top of every call" shape, for the narrow-viewport listener. */
+let currentStopFollowingViewport: (() => void) | undefined;
 
 /**
  * Renders the workspace shell into `root`, replacing its previous content.
@@ -157,6 +182,8 @@ export function renderWorkspaceShell(
 ): void {
   currentUnsubscribeLocaleChange?.();
   currentUnsubscribeLocaleChange = undefined;
+  currentStopFollowingViewport?.();
+  currentStopFollowingViewport = undefined;
   root.replaceChildren();
 
   const shell = document.createElement("wuik-app-shell");
@@ -164,12 +191,26 @@ export function renderWorkspaceShell(
   const toolbar = document.createElement("wuik-toolbar");
   toolbar.slot = "toolbar";
   toolbar.setAttribute("role", "banner");
+  const toolbarRow = document.createElement("div");
+  toolbarRow.className = "workspace-shell__toolbar";
+
   const title = document.createElement("span");
   title.className = "app-title";
-  title.textContent = `${APP_TITLE} — v${version}`;
+  title.textContent = APP_TITLE;
+  const versionLabel = document.createElement("span");
+  versionLabel.className = "app-version";
+  versionLabel.textContent = `v${version}`;
+  const brand = document.createElement("div");
+  brand.className = "workspace-shell__brand";
+  brand.append(title, versionLabel);
+
   const characterName = document.createElement("span");
   characterName.className = "workspace-shell__character-name";
   characterName.textContent = character.name;
+  characterName.title = character.name;
+
+  const actions = document.createElement("div");
+  actions.className = "workspace-shell__actions";
 
   // "Load character…" (backlog item 021): opens a dialog hosting the same
   // folder-input widget the launch screen uses, over the still-visible,
@@ -200,7 +241,7 @@ export function renderWorkspaceShell(
   // to discard, so it's rendered once here rather than fresh on every open.
   const preferencesButton = document.createElement("wuik-button");
   preferencesButton.className = "workspace-shell__preferences-button";
-  preferencesButton.setAttribute("variant", "secondary");
+  preferencesButton.setAttribute("variant", "ghost");
   preferencesButton.dataset.action = "preferences";
   const preferencesIcon = document.createElementNS(
     "http://www.w3.org/2000/svg",
@@ -215,6 +256,14 @@ export function renderWorkspaceShell(
   preferencesButtonLabel.className = "visually-hidden";
   preferencesButtonLabel.textContent = t("shell.preferences", "Preferences");
   preferencesButton.append(preferencesIcon, preferencesButtonLabel);
+
+  const preferencesTooltip = document.createElement("wuik-tooltip");
+  preferencesTooltip.setAttribute(
+    "text",
+    t("shell.preferences", "Preferences"),
+  );
+  preferencesTooltip.setAttribute("placement", "bottom");
+  preferencesTooltip.appendChild(preferencesButton);
 
   const preferencesDialog = document.createElement("wuik-dialog");
   preferencesDialog.className = "workspace-shell__preferences-dialog";
@@ -241,20 +290,21 @@ export function renderWorkspaceShell(
   localeSwitcher.className = "locale-switcher";
   localeSwitcher.setAttribute("label", t("app.languageLabel", "Language"));
   localeSwitcher.i18n = getI18n();
-  toolbar.append(
-    title,
-    characterName,
+  actions.append(
     loadCharacterButton,
     loadCharacterDialog,
-    preferencesButton,
+    preferencesTooltip,
     preferencesDialog,
     localeSwitcher,
   );
+  toolbarRow.append(brand, characterName, actions);
+  toolbar.appendChild(toolbarRow);
   shell.appendChild(toolbar);
 
   const tabs = document.createElement("wuik-tabs");
   tabs.setAttribute("orientation", "vertical");
   tabs.className = "workspace-shell__nav";
+  currentStopFollowingViewport = followNarrowViewport(tabs);
 
   // Order matters: `<wuik-tabs>` selects index 0 by default with no
   // programmatic API to change it (see the ADR above), so Characteristics
@@ -324,6 +374,7 @@ export function renderWorkspaceShell(
   function loadCharacterIntoSections(
     nextCharacter: CharacterData,
     nextSffBytes: Uint8Array,
+    nextFolderFiles: GatheredFile[],
   ): void {
     handles?.animationPlayer.pause();
     handles?.animationTriggers.pause();
@@ -359,6 +410,7 @@ export function renderWorkspaceShell(
     );
     renderPalettePicker(palette.container, nextCharacter, nextSffBytes, {
       bridgeOptions: options.bridgeOptions,
+      folderFiles: nextFolderFiles,
       onPaletteChange: (overridePaletteBytes) => {
         spriteBrowser.setPaletteOverride(overridePaletteBytes);
         animationPlayer.setPaletteOverride(overridePaletteBytes);
@@ -373,7 +425,7 @@ export function renderWorkspaceShell(
     };
   }
 
-  loadCharacterIntoSections(character, sffBytes);
+  loadCharacterIntoSections(character, sffBytes, options.folderFiles ?? []);
 
   // "Load character…" (backlog item 021): the folder-input widget is
   // rendered fresh every time the dialog opens, so a cancelled or failed
@@ -393,10 +445,10 @@ export function renderWorkspaceShell(
   loadCharacterButton.addEventListener("click", () => {
     if (loadCharacterDialog.hasAttribute("open")) return;
     renderCharacterFileInput(loadCharacterInputContainer, {
-      onLoaded: (nextCharacter, nextSffBytes) => {
+      onLoaded: (nextCharacter, nextSffBytes, nextFolderFiles) => {
         if (!loadCharacterDialog.hasAttribute("open")) return;
         loadCharacterDialog.toggleAttribute("open", false);
-        loadCharacterIntoSections(nextCharacter, nextSffBytes);
+        loadCharacterIntoSections(nextCharacter, nextSffBytes, nextFolderFiles);
       },
       bridgeOptions: options.bridgeOptions,
     });
@@ -419,8 +471,6 @@ export function renderWorkspaceShell(
         if (panel === specialMoves.panel) {
           handles?.specialMoveList.pause();
         }
-      } else {
-        focusSectionHeading(panel);
       }
     }
   });
@@ -437,6 +487,32 @@ export function renderWorkspaceShell(
       attributeFilter: ["hidden"],
     });
   }
+
+  // Focus: an arrow key (or Home/End) moves between sections without
+  // leaving the section list, so it can be pressed again; activating an
+  // entry (a click, or Enter/Space, which a button turns into a click) moves
+  // focus to the section's heading, even for the entry already selected.
+  // `<wuik-tabs>` has already switched panels by the time this listener
+  // runs, and the content's own clicks bubble here too, hence the check on
+  // the event's path.
+  tabs.addEventListener("click", (event) => {
+    const onTabEntry = event
+      .composedPath()
+      .some(
+        (node) =>
+          node instanceof HTMLElement && node.getAttribute("role") === "tab",
+      );
+    if (!onTabEntry) return;
+    const visible = [
+      characteristics,
+      palette,
+      sprites,
+      animation,
+      inGamePreview,
+      specialMoves,
+    ].find((section) => !section.panel.hidden);
+    if (visible) focusSectionHeading(visible.panel);
+  });
 
   // Characteristics starts selected (never transitions through a `hidden`
   // mutation itself, so the observer above never fires for it on mount) —
@@ -471,6 +547,10 @@ export function renderWorkspaceShell(
       "Load a different character",
     );
     preferencesButtonLabel.textContent = t("shell.preferences", "Preferences");
+    preferencesTooltip.setAttribute(
+      "text",
+      t("shell.preferences", "Preferences"),
+    );
     preferencesHeading.textContent = t(
       "shell.preferencesDialog.heading",
       "Preferences",

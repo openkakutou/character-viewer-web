@@ -1,15 +1,13 @@
 // DOM component for backlog item 015 (folder selection as the sole
-// character file input): a native `<input webkitdirectory>` folder picker
-// plus a drag-and-drop zone accepting a dropped folder, replacing item
-// 003's 4-slot per-kind file picker/drop zone outright — see this backlog
-// item's own Notes for why folder selection is the only way to reach
-// sibling files in a browser. Every interactive control is a real native
-// element (folder input, radio inputs inside a `<fieldset>`, buttons)
-// rather than a custom `role="button"` div, so keyboard operability comes
-// for free from the browser. Structure/state-machine shape (Phase, the
-// multi-candidate radio-group picker, the "Choose a different folder"
-// reset control) is ported from the sibling `*-editor`/`*-viewer-web`
-// apps' own already-shipped folder input — see
+// character file input): a `<wuik-file-drop-zone directory>` taking a folder
+// from its picker or a drag-and-drop (the kit walks a dropped folder itself),
+// replacing item 003's 4-slot per-kind file picker/drop zone outright — see
+// this backlog item's own Notes for why folder selection is the only way to
+// reach sibling files in a browser. The multi-`.def` choice is a
+// `<wuik-radio-group>` with a `<wuik-button>` to confirm it. Structure/
+// state-machine shape (Phase, the multi-candidate picker, the "Choose a
+// different folder" reset control) is ported from the sibling `*-editor`/
+// `*-viewer-web` apps' own already-shipped folder input — see
 // .vibe/decisions/017-folder-only-input-def-files-parse-and-ported-resolution.md.
 import { onLocaleChange, t } from "../i18n/i18n.ts";
 import type { CharacterData } from "../wasm/types.ts";
@@ -21,11 +19,6 @@ import {
   loadCharacterFromFolderFiles,
 } from "./character-file-input.ts";
 import type { GatheredFile } from "./folder-entries.ts";
-import {
-  type DataTransferItemLike,
-  filesFromDataTransferItems,
-  filesFromWebkitDirectoryFiles,
-} from "./folder-entries.ts";
 
 export interface CharacterFileInputViewOptions {
   /**
@@ -33,9 +26,15 @@ export interface CharacterFileInputViewOptions {
    * character successfully loaded. `sffBytes` is the same raw `.sff` bytes
    * just read, threaded through for a caller that needs to decode a
    * specific sprite's pixels later (`resolveSpritePixels`) — `character`'s
-   * own metadata never carries pixel data.
+   * own metadata never carries pixel data. `folderFiles` is every file of
+   * the folder the character came from, so a palette file the `.def` names
+   * can be found in it later.
    */
-  onLoaded: (character: CharacterData, sffBytes: Uint8Array) => void;
+  onLoaded: (
+    character: CharacterData,
+    sffBytes: Uint8Array,
+    folderFiles: GatheredFile[],
+  ) => void;
   /** Forwarded to the file-reading/WASM bridge layer; injectable for testing. */
   bridgeOptions?: CharacterFileInputOptions;
 }
@@ -155,6 +154,17 @@ function formatStatus(descriptor: StatusDescriptor): string {
  */
 let currentUnsubscribeLocaleChange: (() => void) | undefined;
 
+/** Pairs each file the drop zone reports with its path relative to the picked folder's parent. */
+function gatheredFilesFrom(detail: {
+  files: File[];
+  paths?: string[];
+}): GatheredFile[] {
+  return detail.files.map((file, index) => ({
+    file,
+    relativePath: detail.paths?.[index] ?? file.name,
+  }));
+}
+
 /**
  * Renders the folder-based character input into `root`, replacing its
  * previous content.
@@ -174,34 +184,47 @@ export function renderCharacterFileInput(
   let lastGatheredFiles: GatheredFile[] = [];
   let lastCandidates: GatheredFile[] | null = null;
 
-  const panel = document.createElement("wuik-panel");
+  const panel = document.createElement("div");
   panel.className = "file-input";
 
-  const dropZone = document.createElement("div");
-  dropZone.className = "file-input__dropzone";
-
-  const label = document.createElement("label");
+  const label = document.createElement("span");
   label.className = "file-input__label";
-  label.htmlFor = "character-folder-picker";
   label.textContent = t(
     "fileInput.label",
     "Select a character folder (containing its .def file, e.g. kfm.def)",
   );
 
-  const picker = document.createElement("input");
-  picker.type = "file";
-  picker.id = "character-folder-picker";
-  picker.setAttribute("webkitdirectory", "");
-  picker.multiple = true;
-
-  const hint = document.createElement("p");
+  const hint = document.createElement("span");
   hint.className = "file-input__hint";
   hint.textContent = t(
     "fileInput.hint",
     "…or drag and drop a character folder here",
   );
 
-  dropZone.append(label, picker, hint);
+  // Inside the zone, so a click on it bubbles to the zone's own click
+  // handler and opens the same folder picker: no second picker to wire.
+  const chooseButton = document.createElement("wuik-button");
+  chooseButton.className = "file-input__choose";
+  chooseButton.textContent = t("fileInput.chooseButton", "Choose a folder…");
+
+  /**
+   * The drop zone keeps its own "Selected: …" state with no way to clear it
+   * from outside, so "Choose a different folder" mounts a fresh one.
+   */
+  function createDropZone(): HTMLElement {
+    const zone = document.createElement("wuik-file-drop-zone");
+    zone.className = "file-input__dropzone";
+    zone.setAttribute("directory", "");
+    zone.append(label, hint, chooseButton);
+    zone.addEventListener("wuik-files-selected", (event) => {
+      const detail = (event as CustomEvent<{ files: File[]; paths?: string[] }>)
+        .detail;
+      handleGathered(gatheredFilesFrom(detail));
+    });
+    return zone;
+  }
+
+  let dropZone = createDropZone();
 
   const selectionContainer = document.createElement("div");
   selectionContainer.className = "file-input__selection";
@@ -212,8 +235,8 @@ export function renderCharacterFileInput(
   status.setAttribute("role", "status");
   status.setAttribute("aria-live", "polite");
 
-  const resetButton = document.createElement("button");
-  resetButton.type = "button";
+  const resetButton = document.createElement("wuik-button");
+  resetButton.setAttribute("variant", "ghost");
   resetButton.className = "file-input__reset";
   resetButton.dataset.action = "reset";
   resetButton.textContent = t(
@@ -226,7 +249,7 @@ export function renderCharacterFileInput(
   root.appendChild(panel);
 
   function render(): void {
-    picker.disabled = phase === "loading";
+    dropZone.toggleAttribute("disabled", phase === "loading");
     dropZone.classList.toggle(
       "file-input__dropzone--loading",
       phase === "loading",
@@ -243,10 +266,16 @@ export function renderCharacterFileInput(
     isError = false;
     selectedIndex = null;
     lastCandidates = null;
-    picker.value = "";
     selectionContainer.replaceChildren();
+    const freshDropZone = createDropZone();
+    dropZone.replaceWith(freshDropZone);
+    dropZone = freshDropZone;
     render();
-    picker.focus();
+    // The zone is a `role="button"` element inside the component's own
+    // shadow root; the host itself is not focusable.
+    freshDropZone.shadowRoot
+      ?.querySelector<HTMLElement>('[role="button"]')
+      ?.focus();
   }
 
   function renderSelection(candidates: GatheredFile[]): void {
@@ -254,44 +283,40 @@ export function renderCharacterFileInput(
     selectionContainer.replaceChildren();
     selectedIndex = null;
 
-    const fieldset = document.createElement("fieldset");
-    const legend = document.createElement("legend");
+    const legend = document.createElement("p");
+    legend.className = "file-input__selection-legend";
     legend.textContent = t(
       "fileInput.whichFileLegend",
       "Which file is the character?",
     );
-    fieldset.appendChild(legend);
 
-    const confirmButton = document.createElement("button");
-    confirmButton.type = "button";
+    const group = document.createElement("wuik-radio-group");
+    group.className = "file-input__candidates";
+    group.setAttribute(
+      "label",
+      t("fileInput.whichFileLegend", "Which file is the character?"),
+    );
+
+    const confirmButton = document.createElement("wuik-button");
     confirmButton.dataset.action = "confirm-selection";
     confirmButton.textContent = t(
       "fileInput.loadSelectedButton",
       "Load selected file",
     );
-    confirmButton.disabled = true;
+    confirmButton.toggleAttribute("disabled", true);
 
     candidates.forEach((candidate, index) => {
-      const optionLabel = document.createElement("label");
-      const input = document.createElement("input");
-      input.type = "radio";
-      input.name = "character-def-candidate";
-      input.value = String(index);
-      // A jsdom quirk: `.click()` on a radio reliably toggles `.checked`
-      // but doesn't reliably synthesize a "change" event under this
-      // project's pinned jsdom — read the selection from "click" instead.
-      // Real browsers also fire "click" for keyboard (arrow-key roving)
-      // selection within a native radio group, so this stays fully
-      // keyboard-operable.
-      input.addEventListener("click", () => {
-        selectedIndex = index;
-        confirmButton.disabled = false;
-      });
-      optionLabel.append(
-        input,
-        document.createTextNode(` ${candidate.relativePath}`),
+      const option = document.createElement("wuik-radio-option");
+      option.setAttribute("value", String(index));
+      option.textContent = candidate.relativePath;
+      group.appendChild(option);
+    });
+
+    group.addEventListener("wuik-change", (event) => {
+      selectedIndex = Number(
+        (event as CustomEvent<{ value: string }>).detail.value,
       );
-      fieldset.appendChild(optionLabel);
+      confirmButton.toggleAttribute("disabled", false);
     });
 
     confirmButton.addEventListener("click", () => {
@@ -310,7 +335,7 @@ export function renderCharacterFileInput(
       );
     });
 
-    selectionContainer.append(fieldset, confirmButton);
+    selectionContainer.append(legend, group, confirmButton);
   }
 
   async function finishLoading(
@@ -326,7 +351,7 @@ export function renderCharacterFileInput(
         name: result.character.name,
       };
       render();
-      options.onLoaded(result.character, result.sffBytes);
+      options.onLoaded(result.character, result.sffBytes, lastGatheredFiles);
       return;
     }
 
@@ -359,34 +384,6 @@ export function renderCharacterFileInput(
     );
   }
 
-  picker.addEventListener("change", () => {
-    handleGathered(
-      filesFromWebkitDirectoryFiles(Array.from(picker.files ?? [])),
-    );
-  });
-
-  dropZone.addEventListener("dragenter", (event) => {
-    event.preventDefault();
-    dropZone.classList.add("file-input__dropzone--dragging");
-  });
-  dropZone.addEventListener("dragover", (event) => {
-    event.preventDefault();
-  });
-  dropZone.addEventListener("dragleave", () => {
-    dropZone.classList.remove("file-input__dropzone--dragging");
-  });
-  dropZone.addEventListener("drop", (event) => {
-    event.preventDefault();
-    dropZone.classList.remove("file-input__dropzone--dragging");
-    const dataTransfer = (event as DragEvent).dataTransfer as unknown as {
-      items: readonly DataTransferItemLike[];
-    } | null;
-    const items = dataTransfer ? Array.from(dataTransfer.items) : [];
-    void filesFromDataTransferItems(items).then((files) =>
-      handleGathered(files),
-    );
-  });
-
   resetButton.addEventListener("click", () => {
     resetToIdle();
   });
@@ -397,7 +394,7 @@ export function renderCharacterFileInput(
   // labels and the status line (from `statusDescriptor`, never a
   // pre-formatted string) retranslate in place; the multi-candidate
   // selection's own legend/button text is retranslated the same way,
-  // without rebuilding the radio inputs, so an in-progress selection
+  // without rebuilding the radio options, so an in-progress selection
   // survives a locale change untouched.
   currentUnsubscribeLocaleChange = onLocaleChange(() => {
     label.textContent = t(
@@ -408,19 +405,24 @@ export function renderCharacterFileInput(
       "fileInput.hint",
       "…or drag and drop a character folder here",
     );
+    chooseButton.textContent = t("fileInput.chooseButton", "Choose a folder…");
     resetButton.textContent = t(
       "fileInput.resetButton",
       "Choose a different folder",
     );
     if (lastCandidates !== null) {
-      const legend = selectionContainer.querySelector("legend");
-      if (legend) {
-        legend.textContent = t(
-          "fileInput.whichFileLegend",
-          "Which file is the character?",
-        );
-      }
-      const confirmButton = selectionContainer.querySelector<HTMLButtonElement>(
+      const legendText = t(
+        "fileInput.whichFileLegend",
+        "Which file is the character?",
+      );
+      const legend = selectionContainer.querySelector(
+        ".file-input__selection-legend",
+      );
+      if (legend) legend.textContent = legendText;
+      selectionContainer
+        .querySelector(".file-input__candidates")
+        ?.setAttribute("label", legendText);
+      const confirmButton = selectionContainer.querySelector(
         '[data-action="confirm-selection"]',
       );
       if (confirmButton) {

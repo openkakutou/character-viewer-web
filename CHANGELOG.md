@@ -6,9 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-23
+
 ### Changed
 
 - Moved to the redesigned shared look (web-ui-kit 0.17, "Studio": dark by default, new colour tokens, 14 px text and 34 px controls).
+- The first screen now names the app and says what it does, and takes the character folder through a drop zone you can click or drop a folder on, instead of the browser's bare "Choose Files" button. When a folder holds several .def files, you pick one from a radio list and confirm with a button.
+- Every section now opens with a heading card carrying one sentence of help, with the same wording as the section list ("Animation", "In-game preview", "Special moves"). The Characteristics heading is the character's name and author.
+- The sprite list, the animation, in-game preview and special moves screens now use the whole window: a scrolling list beside a large preview, instead of a short box and an empty page. The animation, in-game preview and special moves stages are zoom-and-pan viewports like the sprite browser, so a big character fits and a small one is not lost.
+- Sprite groups and sprites, and the in-game preview and special move lists, are rows from the shared kit (an arrow on groups, an accent bar on the selected or playing row).
+- Play, Step, Export GIF, Export Stand, "Load palette override", "Reset" and "Load selected file" are shared-kit buttons. The animation list is the kit's dropdown with a visible label. Loop, Show collision boxes and Beginner mode are switches. The palette file picker is a button instead of the browser's file control.
+- The sprite preview no longer ends up tiny in a corner after a palette is applied from the Palette page: it is fitted again as soon as its section is shown.
+- The first screen has a "Choose a folder…" button inside the drop zone, and lists what the viewer shows once a character is loaded.
+- The Palette page shows the character, recoloured live, beside the 256 colours of the active palette. The palette files the character names are buttons: one click applies a file found in the folder you already gave; a file that is not there, or that matches several files, is disabled and says why. "Load palette override" stays for a file from outside the folder.
+- In the section list, the arrow keys move between sections and stay on the list; Enter, Space or a click goes to the section's heading.
+- On a narrow screen (a phone) the toolbar wraps, the section list becomes a strip above the content, and nothing scrolls sideways any more. A long character name is cut with an ellipsis in the toolbar and shows in full on hover. The Preferences icon now shows its name on hover.
 
 ## [0.18.0] - 2026-09-23
 
@@ -124,7 +136,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Added the internal bridge that loads a character's data (name, animations, sprites, combat states) from `.def`/`.air`/`.sff`/`.cns` files via the `character` WebAssembly module, laying the groundwork for the viewer's upcoming screens.
 - Adopted the org's shared `web-ui-kit` design system: the app now uses its standard layout frame (toolbar + main content area) and design tokens, so upcoming screens will look and behave consistently with the rest of the OpenKakutou tools.
 
-[Unreleased]: https://github.com/openkakutou/character-viewer-web/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/openkakutou/character-viewer-web/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.15.0...v0.16.0

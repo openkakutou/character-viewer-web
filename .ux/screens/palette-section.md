@@ -14,7 +14,11 @@ See which `.act` palette files a character references, and preview an uploaded o
 
 ## Layout
 
-Unchanged content from `palette-picker.ts` (referenced-files list → upload control → status → reset), hosted as the workspace's main-slot content. Fits within the section's available height without its own internal scroll under normal data volumes (a character rarely references more than a handful of `.act` files); if a future character references an unusually long list, it gets the same capped-height `overflow-y: auto` treatment as the Statedef/sprite lists rather than growing past the frame. Beginner-mode info icon next to "Palette override" explaining `.act`/palette-bank vocabulary.
+A `<wuik-section-header>` ("Palette", one sentence saying what an override does, with the beginner-mode info icon in its help slot), then two `<wuik-panel>`s:
+- the palette files the character names: one sentence with the count, then one `<wuik-button>` per file (monospace). A file found in the folder the user already gave is enabled and one click applies it (the active one is pressed). A file not in the folder, or whose name matches several files in it, is disabled with the reason written under it ("not found in the selected folder", "several files with this name in the folder");
+- the workbench: on the left a `<wuik-viewport>` showing the standing sprite (0, 0), else the first sprite of the sheet, recoloured live by the active palette; on the right the actions (a primary "Load palette override (.act)" for a file from outside the folder, which opens a hidden native file input; a secondary "Reset to character's own palette", disabled until an override is active), the status line, and the active palette's 256 colours as a 16 by 16 grid of swatches in palette-index order (hover title: index and hex). While no override is active the grid is replaced by a line saying each sprite uses its own palette (the WASM bridge does not expose a sprite's own palette, so its colours cannot be listed). Below 640px the preview sits above the controls.
+
+The sprite viewer and animation player pick the same override up (`onPaletteChange`). See `.vibe/decisions/024-palette-page-live-preview-and-folder-palette-files.md`.
 
 ## States
 

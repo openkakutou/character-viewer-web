@@ -14,7 +14,7 @@ Show the loaded character's identity and overall shape at a glance: name, animat
 
 ## Layout
 
-Unchanged content from the current `characteristics-panel.ts` (name → stat cluster → scrollable Statedef grid), now hosted as the workspace's main-slot content instead of a page-stacked panel. Fills the available height; the Statedef grid keeps its own capped-height `overflow-y: auto` (already true today) so it never needs the page to scroll. When beginner mode is on (`preferences-popup`), MUGEN terms this section uses ("Statedef", state numbers) get an info icon next to the heading revealing a short explanation on hover/focus — not inline text, so expert users see no added clutter.
+A `<wuik-section-header>` whose heading is the character's name and whose description is its author (omitted when the `.def` has none), then three `<wuik-panel>`s: the counts (animations, sprites, big numbers over small labels), "States (n)" as a grid of chips (a character can have 100+; the section scrolls, there is no inner scroll box), and "Files" as a two-column list (label, file name in monospace). When beginner mode is on (`preferences-popup`), MUGEN terms this section uses ("Statedef") get an info icon next to the panel heading revealing a short explanation on hover/focus — not inline text, so expert users see no added clutter.
 
 ## States
 

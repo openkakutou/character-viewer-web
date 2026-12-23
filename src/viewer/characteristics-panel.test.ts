@@ -68,6 +68,11 @@ function characterWith(overrides: Partial<CharacterData>): CharacterData {
   };
 }
 
+/** The section's `<wuik-section-header>`: its heading is the character's name. */
+function headerOf(root: HTMLElement): Element | null {
+  return root.querySelector("wuik-section-header");
+}
+
 describe("renderCharacteristicsPanel", () => {
   it("displays the name, animation count, total sprite count, and sorted state numbers for a real character", () => {
     const root = document.createElement("div");
@@ -80,7 +85,7 @@ describe("renderCharacteristicsPanel", () => {
 
     renderCharacteristicsPanel(root, character);
 
-    expect(root.textContent).toContain("Bardock");
+    expect(headerOf(root)?.getAttribute("heading")).toBe("Bardock");
     const animCount = root.querySelector(
       ".characteristics-panel__stat--animations dd",
     );
@@ -165,8 +170,8 @@ describe("renderCharacteristicsPanel", () => {
     renderCharacteristicsPanel(root, first);
     renderCharacteristicsPanel(root, second);
 
-    expect(root.textContent).toContain("Ken");
-    expect(root.textContent).not.toContain("Ryu");
+    expect(headerOf(root)?.getAttribute("heading")).toBe("Ken");
+    expect(root.querySelectorAll("wuik-section-header")).toHaveLength(1);
     const stateItems = Array.from(
       root.querySelectorAll(".characteristics-panel__states-list li"),
     ).map((el) => el.textContent);
@@ -187,8 +192,9 @@ describe("renderCharacteristicsPanel", () => {
 
     renderCharacteristicsPanel(root, character);
 
-    const author = root.querySelector(".characteristics-panel__author");
-    expect(author?.textContent).toContain("Jane Doe");
+    expect(headerOf(root)?.getAttribute("description")).toBe(
+      "Author: Jane Doe",
+    );
   });
 
   it("does not render an author line when the author is empty", () => {
@@ -197,8 +203,7 @@ describe("renderCharacteristicsPanel", () => {
 
     renderCharacteristicsPanel(root, character);
 
-    expect(root.querySelector(".characteristics-panel__author")).toBeNull();
-    expect(root.textContent).not.toContain("undefined");
+    expect(headerOf(root)?.hasAttribute("description")).toBe(false);
   });
 
   it("does not render an author line when the author is whitespace only", () => {
@@ -207,7 +212,7 @@ describe("renderCharacteristicsPanel", () => {
 
     renderCharacteristicsPanel(root, character);
 
-    expect(root.querySelector(".characteristics-panel__author")).toBeNull();
+    expect(headerOf(root)?.hasAttribute("description")).toBe(false);
   });
 
   it("displays referenced file metadata as labeled, basename-only entries", () => {

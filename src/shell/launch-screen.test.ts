@@ -7,6 +7,8 @@ import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetWasmBridgeForTests } from "../wasm/bridge.ts";
 import type { WasmBridgeOptions } from "../wasm/bridge.ts";
+// Registers the `wuik-*` custom elements the launch screen is made of.
+import "@openkakutou/web-ui-kit";
 import { renderLaunchScreen } from "./launch-screen.ts";
 
 describe("renderLaunchScreen", () => {
@@ -16,9 +18,7 @@ describe("renderLaunchScreen", () => {
     renderLaunchScreen(root, { onLoaded: vi.fn() });
 
     expect(root.querySelector(".launch-screen")).not.toBeNull();
-    expect(
-      root.querySelector<HTMLInputElement>("#character-folder-picker"),
-    ).not.toBeNull();
+    expect(root.querySelector("wuik-file-drop-zone")).not.toBeNull();
     expect(root.querySelector("wuik-app-shell")).toBeNull();
     expect(root.querySelector("wuik-toolbar")).toBeNull();
   });
@@ -30,7 +30,39 @@ describe("renderLaunchScreen", () => {
     renderLaunchScreen(root, { onLoaded: vi.fn() });
 
     expect(root.querySelectorAll(".launch-screen")).toHaveLength(1);
-    expect(root.querySelectorAll('input[type="file"]')).toHaveLength(1);
+    expect(root.querySelectorAll("wuik-file-drop-zone")).toHaveLength(1);
+  });
+
+  it("lists, one line per section, what the viewer shows once a character is loaded", () => {
+    const root = document.createElement("div");
+
+    renderLaunchScreen(root, { onLoaded: vi.fn() });
+
+    const items = Array.from(
+      root.querySelectorAll(".launch-screen__feature"),
+    ).map((item) => item.textContent);
+    expect(items).toEqual([
+      "Characteristics: name, author, animation and sprite counts, states and referenced files.",
+      "Palette: preview an external .act palette on every sprite and frame.",
+      "Sprites: browse the whole .sff sheet, group by group, with zoom and pan.",
+      "Animation: play any animation frame by frame, show its collision boxes, export a GIF.",
+      "In-game preview: trigger animations as in a match.",
+      "Special moves: play the animation each state uses.",
+    ]);
+  });
+
+  it("names the app and says what it does above the folder input, so a first-time user knows where they are", () => {
+    const root = document.createElement("div");
+
+    renderLaunchScreen(root, { onLoaded: vi.fn() });
+
+    expect(root.querySelector(".launch-screen__title")?.textContent).toBe(
+      "Character Viewer",
+    );
+    expect(root.querySelector(".launch-screen__title")?.tagName).toBe("H1");
+    expect(root.querySelector(".launch-screen__intro")?.textContent).toBe(
+      "Inspect the sprites, palettes, animations and states of any MUGEN or Ikemen GO character.",
+    );
   });
 
   it("does not call onLoaded before all 4 files are provided", () => {
@@ -67,10 +99,8 @@ describe("renderLaunchScreen — end-to-end character load", () => {
     const onLoaded = vi.fn();
     renderLaunchScreen(root, { onLoaded, bridgeOptions: testOptions });
 
-    const picker = root.querySelector<HTMLInputElement>(
-      "#character-folder-picker",
-    );
-    if (!picker) throw new Error("picker not found");
+    const zone = root.querySelector("wuik-file-drop-zone");
+    if (!zone) throw new Error("drop zone not found");
 
     const testdataDir = path.resolve(
       import.meta.dirname,
@@ -113,11 +143,15 @@ describe("renderLaunchScreen — end-to-end character load", () => {
       "ryu/ryu.cns",
     );
 
-    Object.defineProperty(picker, "files", {
-      value: [def, air, sff, cns],
-      configurable: true,
-    });
-    picker.dispatchEvent(new Event("change", { bubbles: true }));
+    // What the drop zone reports once its picker (or a dropped folder)
+    // resolves: the files, with each path relative to the folder's parent.
+    const files = [def, air, sff, cns];
+    zone.dispatchEvent(
+      new CustomEvent("wuik-files-selected", {
+        detail: { files, paths: files.map((f) => f.webkitRelativePath) },
+        bubbles: true,
+      }),
+    );
 
     await vi.waitFor(() => expect(onLoaded).toHaveBeenCalledTimes(1));
 

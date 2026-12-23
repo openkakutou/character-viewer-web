@@ -232,7 +232,7 @@ roadmap's
   (`@openkakutou/web-ui-kit/testing/visual-preset`): fixed viewport, forced
   animations/fonts settled, the shared diff threshold.
 - Every baseline is driven through the app's real folder-picker input
-  (`#character-folder-picker`, via `Playwright.setInputFiles` given a
+  (the drop zone's `input[type=file]`, via `Playwright.setInputFiles` given a
   directory path) against a vendored fixture folder
   (`tests/visual/fixtures/character-pack/`): a small hand-authored `.def`
   paired with byte-for-byte copies of this repo's own existing,

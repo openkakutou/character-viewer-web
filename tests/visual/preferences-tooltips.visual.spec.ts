@@ -17,7 +17,9 @@ async function loadFixtureCharacter(
   page: import("@playwright/test").Page,
 ): Promise<void> {
   await page.goto("/");
-  await page.setInputFiles("#character-folder-picker", characterPackDir);
+  await page
+    .locator("wuik-file-drop-zone input[type=file]")
+    .setInputFiles(characterPackDir);
   await expect(page.locator(".characteristics-panel")).toBeVisible();
 }
 
@@ -35,7 +37,9 @@ test("Preferences popup toggles beginner-mode tooltips across sections, real bro
 
   const preferencesButton = page.locator('[data-action="preferences"]');
   const dialog = page.locator(".workspace-shell__preferences-dialog");
-  const checkbox = dialog.locator('input[type="checkbox"]');
+  // The kit's `<wuik-switch>` keeps its native checkbox in its own shadow
+  // root, which Playwright's CSS engine pierces.
+  const checkbox = dialog.locator('wuik-switch input[type="checkbox"]');
 
   // 1. Popup opens, off by default. `<wuik-dialog>`'s host has no visible
   // box of its own once open -- its shadow-internal native `<dialog>`
@@ -89,9 +93,7 @@ test("Preferences popup toggles beginner-mode tooltips across sections, real bro
 
   // Verify the other three sections' icons too.
   await switchToSection(page, "Palette");
-  await expect(
-    page.locator(".palette-picker__upload-row .info-tooltip"),
-  ).toBeVisible();
+  await expect(page.locator(".palette-picker .info-tooltip")).toBeVisible();
 
   await switchToSection(page, "Sprites");
   await expect(page.locator(".sprite-browser .info-tooltip")).toBeVisible();
@@ -113,9 +115,7 @@ test("Preferences popup toggles beginner-mode tooltips across sections, real bro
 
   await expect(statesTooltip).toBeHidden();
   await switchToSection(page, "Palette");
-  await expect(
-    page.locator(".palette-picker__upload-row .info-tooltip"),
-  ).toBeHidden();
+  await expect(page.locator(".palette-picker .info-tooltip")).toBeHidden();
   await switchToSection(page, "Sprites");
   await expect(page.locator(".sprite-browser .info-tooltip")).toBeHidden();
   await switchToSection(page, "Animation");
@@ -137,7 +137,7 @@ test("Preferences popup toggles beginner-mode tooltips across sections, real bro
   await page.locator('[data-action="load-character"]').click();
   const loadDialog = page.locator(".workspace-shell__load-character-dialog");
   await loadDialog
-    .locator("#character-folder-picker")
+    .locator("wuik-file-drop-zone input[type=file]")
     .setInputFiles(characterPackDir);
   await expect(loadDialog).toBeHidden();
 

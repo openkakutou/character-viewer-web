@@ -17,10 +17,8 @@ import {
   effectiveTickDuration,
   isBlankFrame,
 } from "../viewer/animation-player.ts";
-import {
-  computeScaleToFit,
-  defaultDrawPixels,
-} from "../viewer/sprite-browser.ts";
+import { defaultDrawPixels } from "../viewer/sprite-browser.ts";
+import { createViewportFit } from "../viewer/viewport-fit.ts";
 import {
   type SpritePixelResult,
   type WasmBridgeOptions,
@@ -75,6 +73,8 @@ const noopHandle: SpecialMoveListHandle = {
  * .vibe/decisions/019-i18n-integration-approach.md.
  */
 let currentUnsubscribeLocaleChange: (() => void) | undefined;
+/** Same shape, for the stage viewport's size watcher. */
+let currentDestroyViewportFit: (() => void) | undefined;
 
 /**
  * Resolves the Animation a Statedef's "anim" header field points at, or
@@ -109,6 +109,8 @@ export function renderSpecialMoveList(
 ): SpecialMoveListHandle {
   currentUnsubscribeLocaleChange?.();
   currentUnsubscribeLocaleChange = undefined;
+  currentDestroyViewportFit?.();
+  currentDestroyViewportFit = undefined;
   root.replaceChildren();
   if (character === null || sffBytes === null) return noopHandle;
   // Narrowed into a fresh binding: TS does not carry a parameter's narrowed
@@ -120,12 +122,20 @@ export function renderSpecialMoveList(
     options.resolveSpritePixels ?? defaultResolveSpritePixels;
   const drawPixels = options.drawPixels ?? defaultDrawPixels;
 
-  const panel = document.createElement("wuik-panel");
+  const panel = document.createElement("div");
   panel.className = "special-move-list";
 
-  const heading = document.createElement("h3");
-  heading.textContent = t("specialMoveList.heading", "Special Moves");
-  panel.appendChild(heading);
+  const header = document.createElement("wuik-section-header");
+  header.className = "special-move-list__header";
+  header.setAttribute("heading", t("specialMoveList.heading", "Special moves"));
+  header.setAttribute(
+    "description",
+    t(
+      "specialMoveList.description",
+      "Click a state to play the animation it uses; states with no animation are marked.",
+    ),
+  );
+  panel.appendChild(header);
 
   if (character.stateDefs.length === 0) {
     const empty = document.createElement("p");
@@ -147,7 +157,7 @@ export function renderSpecialMoveList(
   list.className = "special-move-list__list";
   list.setAttribute("aria-label", t("specialMoveList.listLabel", "States"));
 
-  const preview = document.createElement("div");
+  const preview = document.createElement("wuik-panel");
   preview.className = "special-move-list__preview";
 
   const nowPlaying = document.createElement("p");
@@ -157,12 +167,14 @@ export function renderSpecialMoveList(
     "No state selected.",
   );
 
-  const stage = document.createElement("div");
+  const stage = document.createElement("wuik-viewport");
   stage.className = "special-move-list__stage";
   const canvas = document.createElement("canvas");
   canvas.className = "special-move-list__canvas";
   canvas.hidden = true;
   stage.appendChild(canvas);
+  const viewportFit = createViewportFit(stage);
+  currentDestroyViewportFit = viewportFit.destroy;
 
   const status = document.createElement("p");
   status.className = "special-move-list__status";
@@ -177,7 +189,7 @@ export function renderSpecialMoveList(
   let currentStateNumber: number | null = null;
   let playing = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
-  let activeButton: HTMLButtonElement | null = null;
+  let activeButton: HTMLElement | null = null;
   // Guards against a slower, superseded decode overwriting a newer state's
   // preview — same pattern as the sprite browser, animation player, and
   // item 008's animation-triggers.
@@ -248,11 +260,9 @@ export function renderSpecialMoveList(
           return;
         }
 
-        const scale = computeScaleToFit(result.width, result.height);
-        canvas.style.width = `${result.width * scale}px`;
-        canvas.style.height = `${result.height * scale}px`;
         drawPixels(canvas, result.pixels, result.width, result.height);
         canvas.hidden = false;
+        viewportFit.fit();
         previewStatusKind = "shown";
         status.textContent = "";
         status.className = "special-move-list__status";
@@ -351,7 +361,7 @@ export function renderSpecialMoveList(
     clearTimer();
     playing = false;
     if (activeButton) {
-      activeButton.setAttribute("aria-pressed", "false");
+      activeButton.removeAttribute("selected");
     }
     nowPlayingState =
       currentStateNumber !== null
@@ -365,7 +375,7 @@ export function renderSpecialMoveList(
   /** Clears an unresolvable state's own selection back to full idle — there is nothing to freeze. */
   function clearSelection(): void {
     if (activeButton) {
-      activeButton.setAttribute("aria-pressed", "false");
+      activeButton.removeAttribute("selected");
     }
     activeButton = null;
     currentStateNumber = null;
@@ -380,7 +390,7 @@ export function renderSpecialMoveList(
   function triggerState(
     stateDef: StateDef,
     resolvedAnimation: Animation | null,
-    button: HTMLButtonElement,
+    button: HTMLElement,
   ): void {
     // Re-clicking the currently selected row stops it in place instead of
     // restarting it — the only "stop" affordance this section has, same as
@@ -396,11 +406,11 @@ export function renderSpecialMoveList(
 
     clearTimer();
     if (activeButton && activeButton !== button) {
-      activeButton.setAttribute("aria-pressed", "false");
+      activeButton.removeAttribute("selected");
     }
     activeButton = button;
     currentStateNumber = stateDef.number;
-    button.setAttribute("aria-pressed", "true");
+    button.setAttribute("selected", "");
 
     if (resolvedAnimation === null) {
       playing = false;
@@ -428,7 +438,7 @@ export function renderSpecialMoveList(
   }
 
   const triggerButtons: Array<{
-    button: HTMLButtonElement;
+    button: HTMLElement;
     label: HTMLElement;
     hint: HTMLElement | null;
     number: number;
@@ -442,10 +452,8 @@ export function renderSpecialMoveList(
 
     const item = document.createElement("li");
     item.className = "special-move-list__item";
-    const button = document.createElement("button");
-    button.type = "button";
+    const button = document.createElement("wuik-list-row");
     button.className = "special-move-list__trigger";
-    button.setAttribute("aria-pressed", "false");
 
     const label = document.createElement("span");
     label.className = "special-move-list__label";
@@ -458,6 +466,7 @@ export function renderSpecialMoveList(
     if (resolvedAnimation === null) {
       hint = document.createElement("span");
       hint.className = "special-move-list__hint";
+      hint.slot = "end";
       hint.textContent = t("specialMoveList.hintNoAnimation", "no animation");
       button.appendChild(hint);
     }
@@ -480,7 +489,17 @@ export function renderSpecialMoveList(
   // currently selected row's own state, since it isn't tracked by
   // `previewStatusKind` (it skips the decode pipeline entirely).
   currentUnsubscribeLocaleChange = onLocaleChange(() => {
-    heading.textContent = t("specialMoveList.heading", "Special Moves");
+    header.setAttribute(
+      "heading",
+      t("specialMoveList.heading", "Special moves"),
+    );
+    header.setAttribute(
+      "description",
+      t(
+        "specialMoveList.description",
+        "Click a state to play the animation it uses; states with no animation are marked.",
+      ),
+    );
     list.setAttribute("aria-label", t("specialMoveList.listLabel", "States"));
     for (const entry of triggerButtons) {
       entry.label.textContent = t(

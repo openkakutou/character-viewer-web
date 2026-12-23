@@ -1,12 +1,14 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// Registers the `wuik-*` custom elements, so the drop zone and the radio
+// group are the real components, not inert unknown elements.
+import "@openkakutou/web-ui-kit";
 import { initAppI18n } from "../i18n/i18n.ts";
 import { resetWasmBridgeForTests } from "../wasm/bridge.ts";
 import type { WasmBridgeOptions } from "../wasm/bridge.ts";
 import type { CharacterData } from "../wasm/types.ts";
 import { renderCharacterFileInput } from "./character-file-input-view.ts";
-import type { EntryLike, FileEntryLike } from "./folder-entries.ts";
 
 const publicWasmDir = path.resolve(
   import.meta.dirname,
@@ -40,45 +42,32 @@ function withRelativePath(file: File, relativePath: string): File {
   return file;
 }
 
-function fakeFileEntry(fullPath: string, file: File): FileEntryLike {
-  return {
-    isFile: true,
-    isDirectory: false,
-    fullPath,
-    file: (success) => success(file),
-  };
-}
-
-/** jsdom's DragEvent does not implement DataTransfer, so it is stubbed directly. */
-function dispatchDrop(target: Element, entries: (EntryLike | null)[]): void {
-  const event = new Event("drop", { bubbles: true, cancelable: true });
-  Object.defineProperty(event, "dataTransfer", {
-    value: {
-      items: entries.map((entry) => ({ webkitGetAsEntry: () => entry })),
-    },
-  });
-  target.dispatchEvent(event);
-}
-
-function picker(root: HTMLElement): HTMLInputElement {
-  return root.querySelector('input[type="file"]') as HTMLInputElement;
-}
-
 function status(root: HTMLElement): HTMLElement {
   return root.querySelector('[role="status"]') as HTMLElement;
 }
 
 function dropZone(root: HTMLElement): HTMLElement {
-  return root.querySelector(".file-input__dropzone") as HTMLElement;
+  return root.querySelector("wuik-file-drop-zone") as HTMLElement;
 }
 
+/**
+ * Plays the part of the drop zone's own picker/drop handling: reports the
+ * folder through the same `wuik-files-selected` event (files plus each
+ * path relative to the folder's parent) the real component fires.
+ */
 async function selectViaPicker(
   root: HTMLElement,
   files: File[],
 ): Promise<void> {
-  const input = picker(root);
-  Object.defineProperty(input, "files", { value: files, configurable: true });
-  input.dispatchEvent(new Event("change", { bubbles: true }));
+  dropZone(root).dispatchEvent(
+    new CustomEvent("wuik-files-selected", {
+      detail: {
+        files,
+        paths: files.map((file) => file.webkitRelativePath),
+      },
+      bubbles: true,
+    }),
+  );
   await vi.waitFor(() => {
     if (status(root).textContent?.toLowerCase().includes("reading")) {
       throw new Error("still loading");
@@ -123,17 +112,26 @@ describe("renderCharacterFileInput", () => {
     expect(root.querySelectorAll(".file-input__slot")).toHaveLength(0);
   });
 
-  it("exposes a keyboard-operable, labeled native folder input", () => {
+  it("takes the folder through a wuik-file-drop-zone in folder mode, announcing its status politely", () => {
     const root = document.createElement("div");
     renderCharacterFileInput(root, { onLoaded: vi.fn() });
 
-    const input = picker(root);
-    const label = root.querySelector<HTMLLabelElement>(".file-input__label");
-
-    expect(input.type).toBe("file");
-    expect(input.hasAttribute("webkitdirectory")).toBe(true);
-    expect(label?.htmlFor).toBe(input.id);
+    const zone = dropZone(root);
+    expect(zone.hasAttribute("directory")).toBe(true);
+    expect(zone.querySelector(".file-input__label")?.textContent).toContain(
+      "folder",
+    );
+    expect(root.querySelector('input[type="file"]')).toBeNull();
     expect(status(root).getAttribute("aria-live")).toBe("polite");
+  });
+
+  it("offers an evident primary button inside the drop zone for a user who does not know the zone is clickable", () => {
+    const root = document.createElement("div");
+    renderCharacterFileInput(root, { onLoaded: vi.fn() });
+
+    const button = dropZone(root).querySelector(".file-input__choose");
+    expect(button?.tagName.toLowerCase()).toBe("wuik-button");
+    expect(button?.textContent).toBe("Choose a folder…");
   });
 
   it("auto-loads and calls onLoaded once a folder picked via the folder input resolves completely", async () => {
@@ -150,34 +148,15 @@ describe("renderCharacterFileInput", () => {
     ];
     expect(character.name).toBe("Picker Test Character");
     expect(sffBytes).toEqual(fixtureBytes("v1-basic.sff"));
-    expect(status(root).textContent).toContain("Picker Test Character");
-  });
-
-  it("gathers a dropped folder's contents and loads the character the same way as the picker", async () => {
-    const root = document.createElement("div");
-    const onLoaded = vi.fn();
-    renderCharacterFileInput(root, { onLoaded, bridgeOptions: testOptions });
-
-    dispatchDrop(dropZone(root), [
-      fakeFileEntry(
-        "/ryu/ryu.def",
-        makeFile("ryu.def", defText("Dropped Character")),
-      ),
-      fakeFileEntry(
-        "/ryu/ryu.air",
-        makeFile("ryu.air", fixtureBytes("sample.air")),
-      ),
-      fakeFileEntry(
-        "/ryu/ryu.sff",
-        makeFile("ryu.sff", fixtureBytes("v1-basic.sff")),
-      ),
-      fakeFileEntry(
-        "/ryu/ryu.cns",
-        makeFile("ryu.cns", fixtureBytes("sample.cns")),
-      ),
+    // The gathered folder travels with the character, so the palette page can look its named files up.
+    const folderFiles = onLoaded.mock.calls[0][2] as { relativePath: string }[];
+    expect(folderFiles.map((entry) => entry.relativePath)).toEqual([
+      "ryu/ryu.def",
+      "ryu/ryu.air",
+      "ryu/ryu.sff",
+      "ryu/ryu.cns",
     ]);
-
-    await vi.waitFor(() => expect(onLoaded).toHaveBeenCalledTimes(1));
+    expect(status(root).textContent).toContain("Picker Test Character");
   });
 
   it("shows a picker naming both candidates when the folder has two .def files, and loads the one confirmed", async () => {
@@ -211,25 +190,32 @@ describe("renderCharacterFileInput", () => {
       ),
     ]);
 
-    const options = Array.from(
-      root.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
-    );
-    expect(options).toHaveLength(2);
-    expect(root.querySelector("fieldset")).not.toBeNull();
-    expect(root.querySelector("legend")).not.toBeNull();
-    expect(root.textContent).toContain("ryu/ryu.def");
-    expect(root.textContent).toContain("ken/ken.def");
+    const group = root.querySelector("wuik-radio-group");
+    const options = Array.from(root.querySelectorAll("wuik-radio-option"));
+    expect(options.map((option) => option.textContent)).toEqual([
+      "ryu/ryu.def",
+      "ken/ken.def",
+    ]);
+    expect(
+      root.querySelector(".file-input__selection-legend")?.textContent,
+    ).toBe("Which file is the character?");
 
-    const confirmButton = root.querySelector<HTMLButtonElement>(
+    const confirmButton = root.querySelector<HTMLElement>(
       '[data-action="confirm-selection"]',
     );
-    expect(confirmButton?.disabled).toBe(true);
+    expect(confirmButton?.tagName.toLowerCase()).toBe("wuik-button");
+    expect(confirmButton?.hasAttribute("disabled")).toBe(true);
 
-    options[0].checked = true;
-    options[0].dispatchEvent(new Event("click", { bubbles: true }));
-    expect(confirmButton?.disabled).toBe(false);
+    // Confirming before anything is chosen loads nothing.
+    confirmButton?.click();
+    expect(onLoaded).not.toHaveBeenCalled();
 
-    confirmButton?.dispatchEvent(new Event("click", { bubbles: true }));
+    group?.dispatchEvent(
+      new CustomEvent("wuik-change", { detail: { value: "0" } }),
+    );
+    expect(confirmButton?.hasAttribute("disabled")).toBe(false);
+
+    confirmButton?.click();
 
     await vi.waitFor(() => expect(onLoaded).toHaveBeenCalledTimes(1));
     const [character] = onLoaded.mock.calls[0] as [CharacterData, unknown];
@@ -284,7 +270,7 @@ describe("renderCharacterFileInput", () => {
     expect(status(root).textContent).toContain("sprite");
   });
 
-  it("lets the user choose a different folder after an error, clearing the previous error and returning focus to the folder input", async () => {
+  it("lets the user choose a different folder after an error, clearing the previous error and returning focus to a fresh drop zone", async () => {
     const root = document.createElement("div");
     document.body.appendChild(root);
     renderCharacterFileInput(root, {
@@ -299,16 +285,17 @@ describe("renderCharacterFileInput", () => {
       true,
     );
 
-    const resetButton = root.querySelector<HTMLButtonElement>(
-      '[data-action="reset"]',
-    );
-    resetButton?.dispatchEvent(new Event("click", { bubbles: true }));
+    const firstZone = dropZone(root);
+    root.querySelector<HTMLElement>('[data-action="reset"]')?.click();
 
     expect(status(root).textContent).toBe("");
     expect(status(root).classList.contains("file-input__status--error")).toBe(
       false,
     );
-    expect(document.activeElement).toBe(picker(root));
+    // A fresh drop zone replaces the one still showing the failed folder's
+    // "Selected: …" state, and takes focus.
+    expect(dropZone(root)).not.toBe(firstZone);
+    expect(document.activeElement).toBe(dropZone(root));
   });
 
   it("shows loading feedback while the folder is being read and the character loaded", async () => {
@@ -316,36 +303,18 @@ describe("renderCharacterFileInput", () => {
     const onLoaded = vi.fn();
     renderCharacterFileInput(root, { onLoaded, bridgeOptions: testOptions });
 
-    const input = picker(root);
-    Object.defineProperty(input, "files", {
-      value: requiredFolderFiles(),
-      configurable: true,
-    });
-    input.dispatchEvent(new Event("change", { bubbles: true }));
+    const files = requiredFolderFiles();
+    dropZone(root).dispatchEvent(
+      new CustomEvent("wuik-files-selected", {
+        detail: { files, paths: files.map((f) => f.webkitRelativePath) },
+        bubbles: true,
+      }),
+    );
 
     expect(status(root).textContent).toContain("Reading");
+    expect(dropZone(root).hasAttribute("disabled")).toBe(true);
 
     await vi.waitFor(() => expect(onLoaded).toHaveBeenCalledTimes(1));
-  });
-
-  it("toggles a dragging state on drag-over feedback and clears it on drag-leave", () => {
-    const root = document.createElement("div");
-    renderCharacterFileInput(root, { onLoaded: vi.fn() });
-    const zone = dropZone(root);
-
-    zone.dispatchEvent(
-      new Event("dragenter", { bubbles: true, cancelable: true }),
-    );
-    expect(zone.classList.contains("file-input__dropzone--dragging")).toBe(
-      true,
-    );
-
-    zone.dispatchEvent(
-      new Event("dragleave", { bubbles: true, cancelable: true }),
-    );
-    expect(zone.classList.contains("file-input__dropzone--dragging")).toBe(
-      false,
-    );
   });
 
   it("replaces previous content instead of appending on repeated renders", () => {
@@ -354,7 +323,7 @@ describe("renderCharacterFileInput", () => {
     renderCharacterFileInput(root, { onLoaded: vi.fn() });
     renderCharacterFileInput(root, { onLoaded: vi.fn() });
 
-    expect(root.querySelectorAll('input[type="file"]')).toHaveLength(1);
+    expect(root.querySelectorAll("wuik-file-drop-zone")).toHaveLength(1);
   });
 
   describe("live locale switching", () => {
@@ -377,13 +346,12 @@ describe("renderCharacterFileInput", () => {
 
       await instance.changeLanguage("fr");
 
-      expect(
-        root.querySelector<HTMLLabelElement>(".file-input__label")?.textContent,
-      ).toContain("dossier");
-      expect(
-        root.querySelector<HTMLButtonElement>('[data-action="reset"]')
-          ?.textContent,
-      ).toBe("Choisir un autre dossier");
+      expect(root.querySelector(".file-input__label")?.textContent).toContain(
+        "dossier",
+      );
+      expect(root.querySelector('[data-action="reset"]')?.textContent).toBe(
+        "Choisir un autre dossier",
+      );
       // The error status retranslates too, in the new locale, without
       // losing its error styling.
       expect(status(root).textContent).toContain(".def");

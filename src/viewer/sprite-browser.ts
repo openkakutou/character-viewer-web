@@ -7,10 +7,8 @@
 // wrapped in web-ui-kit's `<wuik-viewport>` for zoom/pan/reset-to-fit
 // (backlog item 016, .vibe/decisions/018) — that control was not
 // installable when this screen first shipped, so it used a local
-// scale-to-fit instead (.vibe/decisions/007, now superseded). That local
-// scale-to-fit, `computeScaleToFit`, stays exported here for the animation
-// player (animation-player.ts, item 007), which still uses it for its own
-// preview and is out of item 016's scope.
+// scale-to-fit instead (.vibe/decisions/007, now superseded). The animation
+// player and the two game-mode stages use the same viewport.
 import { onLocaleChange, t } from "../i18n/i18n.ts";
 import { createInfoTooltip } from "../preferences/info-tooltip.ts";
 import {
@@ -19,25 +17,7 @@ import {
   resolveSpritePixels as defaultResolveSpritePixels,
 } from "../wasm/bridge.ts";
 import type { CharacterData, Sprite, SpriteGroup } from "../wasm/types.ts";
-
-/** Preview stage size (px) the scale-to-fit math targets — see computeScaleToFit. */
-const PREVIEW_TARGET_PX = 240;
-/** Never upscale a tiny sprite past this factor — an 8x-blown-up 1px sprite is still not "readable", just blocky. */
-const MAX_UPSCALE = 8;
-
-/**
- * Scale factor (applied via CSS, never touching the pixel buffer) that fits
- * a `width`x`height` sprite into the preview stage: downscales a sprite
- * larger than the stage to fit it, upscales one smaller than it — capped at
- * `MAX_UPSCALE` — so a handful-of-pixels icon isn't visually
- * indistinguishable from nothing having loaded. `width`/`height` of 0 (a
- * degenerate/corrupt sprite) returns 1 rather than a non-finite scale.
- */
-export function computeScaleToFit(width: number, height: number): number {
-  const largestSide = Math.max(width, height);
-  if (largestSide <= 0) return 1;
-  return Math.min(PREVIEW_TARGET_PX / largestSide, MAX_UPSCALE);
-}
+import { createViewportFit } from "./viewport-fit.ts";
 
 /**
  * Draws `pixels` (a flat, row-major RGBA buffer, straight alpha) onto
@@ -62,17 +42,6 @@ export function defaultDrawPixels(
     0,
     0,
   );
-}
-
-/**
- * Calls a `<wuik-viewport>` element's `resetToFit()` if it's actually the
- * real, registered custom element — a plain jsdom `HTMLElement` (this
- * project's test environment never registers `@openkakutou/web-ui-kit`'s
- * custom elements) has no such method, so this is a silent no-op there;
- * the real behavior is verified by a real-browser runtime pass instead.
- */
-function resetViewportToFit(viewport: HTMLElement): void {
-  (viewport as unknown as { resetToFit?: () => void }).resetToFit?.();
 }
 
 export interface SpriteBrowserOptions {
@@ -112,6 +81,8 @@ const noopHandle: SpriteBrowserHandle = { setPaletteOverride() {} };
 let currentUnsubscribeLocaleChange: (() => void) | undefined;
 /** Same "torn down at top of every call" shape, for the beginner-mode tooltip's own subscription (backlog item 022). */
 let currentDestroyGroupTooltip: (() => void) | undefined;
+/** Same shape, for the preview viewport's size watcher. */
+let currentDestroyViewportFit: (() => void) | undefined;
 
 /**
  * Renders the sprite browser into `root`, replacing its previous content
@@ -129,6 +100,8 @@ export function renderSpriteBrowser(
   currentUnsubscribeLocaleChange = undefined;
   currentDestroyGroupTooltip?.();
   currentDestroyGroupTooltip = undefined;
+  currentDestroyViewportFit?.();
+  currentDestroyViewportFit = undefined;
   root.replaceChildren();
   if (character === null || sffBytes === null) return noopHandle;
   // Narrowed into a fresh binding: TS does not carry a parameter's narrowed
@@ -145,24 +118,29 @@ export function renderSpriteBrowser(
     0,
   );
 
-  const panel = document.createElement("wuik-panel");
+  const panel = document.createElement("div");
   panel.className = "sprite-browser";
 
-  const heading = document.createElement("h3");
-  heading.textContent = t("spriteBrowser.heading", "Sprites ({{count}})", {
-    count: String(totalSpriteCount),
-  });
-  panel.appendChild(heading);
+  const header = document.createElement("wuik-section-header");
+  header.className = "sprite-browser__header";
+  header.setAttribute(
+    "heading",
+    t("spriteBrowser.heading", "Sprites ({{count}})", {
+      count: String(totalSpriteCount),
+    }),
+  );
+  header.setAttribute(
+    "description",
+    t(
+      "spriteBrowser.description",
+      "Browse every sprite of the .sff sheet, one group at a time.",
+    ),
+  );
+  panel.appendChild(header);
 
   // Beginner-mode tooltip (backlog item 022): exactly one icon explaining
-  // "group" near the heading, not one repeated on every group toggle below.
-  // A direct child of the heading rather than a new wrapping element, so
-  // there is no extra block box for the browser's real flex layout to round
-  // differently (an earlier wrapping-`<div>` version shifted this panel's
-  // overall height by a real, if sub-pixel, amount, caught only via
-  // real-browser visual-regression verification, never jsdom — it shifted
-  // the decoded sprite preview below by 1px). `heading` itself becomes the
-  // flex row (`.sprite-browser h3` in style.css). See
+  // "group", in the header's help slot beside the heading, not one repeated
+  // on every group row below. See
   // .vibe/decisions/022-beginner-mode-tooltip-widget-and-placement.md.
   const groupTooltip = createInfoTooltip(
     t(
@@ -172,7 +150,8 @@ export function renderSpriteBrowser(
     t("spriteBrowser.tooltipGroupLabel", "What is a sprite group?"),
   );
   currentDestroyGroupTooltip = groupTooltip.destroy;
-  heading.appendChild(groupTooltip.element);
+  groupTooltip.element.slot = "help";
+  header.appendChild(groupTooltip.element);
 
   if (totalSpriteCount === 0) {
     const empty = document.createElement("p");
@@ -189,7 +168,7 @@ export function renderSpriteBrowser(
   const list = document.createElement("div");
   list.className = "sprite-browser__list";
 
-  const preview = document.createElement("div");
+  const preview = document.createElement("wuik-panel");
   preview.className = "sprite-browser__preview";
 
   const viewport = document.createElement("wuik-viewport");
@@ -198,9 +177,16 @@ export function renderSpriteBrowser(
   canvas.className = "sprite-browser__canvas";
   canvas.hidden = true;
   viewport.appendChild(canvas);
+  const viewportFit = createViewportFit(viewport);
+  currentDestroyViewportFit = viewportFit.destroy;
 
   const status = document.createElement("p");
   status.className = "sprite-browser__preview-status";
+  status.setAttribute("role", "status");
+  status.textContent = t(
+    "spriteBrowser.selectHint",
+    "Select a sprite to preview it.",
+  );
 
   preview.append(viewport, status);
 
@@ -208,23 +194,23 @@ export function renderSpriteBrowser(
   // selection's preview: only the response matching the *current* token is
   // ever applied.
   let selectionToken = 0;
-  let selectedButton: HTMLButtonElement | null = null;
+  let selectedRow: HTMLElement | null = null;
   // The palette picker's active override, if any — applied to every
   // resolve from here on. Re-resolving the last selection (rather than a
   // full re-render) is how `setPaletteOverride` reflects a palette change
   // without losing which group is expanded or which sprite is selected.
   let activeOverride: Uint8Array | null = null;
-  let lastSelected: { sprite: Sprite; button: HTMLButtonElement } | null = null;
+  let lastSelected: { sprite: Sprite; row: HTMLElement } | null = null;
   // Whether `status` is currently showing this module's own translatable
   // "Loading…" text — retranslated on a locale change; an error (raw, from
   // the WASM bridge) or the empty "shown" state is left untouched.
   let previewStatusKind: "idle" | "loading" | "error" | "shown" = "idle";
 
-  function selectSprite(sprite: Sprite, button: HTMLButtonElement): void {
-    selectedButton?.removeAttribute("aria-current");
-    selectedButton = button;
-    button.setAttribute("aria-current", "true");
-    lastSelected = { sprite, button };
+  function selectSprite(sprite: Sprite, row: HTMLElement): void {
+    selectedRow?.removeAttribute("selected");
+    selectedRow = row;
+    row.setAttribute("selected", "");
+    lastSelected = { sprite, row };
 
     const token = ++selectionToken;
     canvas.hidden = true;
@@ -252,12 +238,12 @@ export function renderSpriteBrowser(
       canvas.hidden = false;
       previewStatusKind = "shown";
       status.textContent = "";
-      resetViewportToFit(viewport);
+      viewportFit.fit();
     });
   }
 
   const groupToggles: Array<{
-    toggle: HTMLButtonElement;
+    toggle: HTMLElement;
     index: number;
     count: number;
   }> = [];
@@ -266,10 +252,9 @@ export function renderSpriteBrowser(
     const groupEl = document.createElement("div");
     groupEl.className = "sprite-browser__group";
 
-    const toggle = document.createElement("button");
-    toggle.type = "button";
+    const toggle = document.createElement("wuik-list-row");
     toggle.className = "sprite-browser__group-toggle";
-    toggle.setAttribute("aria-expanded", "false");
+    toggle.setAttribute("expandable", "");
     toggle.textContent = t(
       "spriteBrowser.groupToggle",
       "Group {{index}} ({{count}})",
@@ -285,11 +270,10 @@ export function renderSpriteBrowser(
     spriteList.className = "sprite-browser__sprites";
     spriteList.hidden = true;
 
-    let expanded = false;
     let mounted = false;
-    toggle.addEventListener("click", () => {
-      expanded = !expanded;
-      toggle.setAttribute("aria-expanded", String(expanded));
+    toggle.addEventListener("wuik-toggle", (event) => {
+      const expanded = (event as CustomEvent<{ expanded: boolean }>).detail
+        .expanded;
       spriteList.hidden = !expanded;
       if (expanded && !mounted) {
         mounted = true;
@@ -310,13 +294,19 @@ export function renderSpriteBrowser(
   // module's own translatable "Loading…" text) retranslate in place —
   // expanded/selected state and an in-flight decode are untouched.
   currentUnsubscribeLocaleChange = onLocaleChange(() => {
-    heading.textContent = t("spriteBrowser.heading", "Sprites ({{count}})", {
-      count: String(totalSpriteCount),
-    });
-    // `textContent =` above just wiped every child, including the tooltip
-    // (a direct child of `heading`, see the ADR-referencing comment above)
-    // -- re-append it before retranslating its own text/label in place.
-    heading.appendChild(groupTooltip.element);
+    header.setAttribute(
+      "heading",
+      t("spriteBrowser.heading", "Sprites ({{count}})", {
+        count: String(totalSpriteCount),
+      }),
+    );
+    header.setAttribute(
+      "description",
+      t(
+        "spriteBrowser.description",
+        "Browse every sprite of the .sff sheet, one group at a time.",
+      ),
+    );
     groupTooltip.setText(
       t(
         "spriteBrowser.tooltipGroupText",
@@ -331,6 +321,12 @@ export function renderSpriteBrowser(
         { index: String(entry.index), count: String(entry.count) },
       );
     }
+    if (previewStatusKind === "idle") {
+      status.textContent = t(
+        "spriteBrowser.selectHint",
+        "Select a sprite to preview it.",
+      );
+    }
     if (previewStatusKind === "loading") {
       status.textContent = t("spriteBrowser.loading", "Loading…");
     }
@@ -339,7 +335,7 @@ export function renderSpriteBrowser(
   return {
     setPaletteOverride(overridePaletteBytes) {
       activeOverride = overridePaletteBytes;
-      if (lastSelected) selectSprite(lastSelected.sprite, lastSelected.button);
+      if (lastSelected) selectSprite(lastSelected.sprite, lastSelected.row);
     },
   };
 }
@@ -347,14 +343,13 @@ export function renderSpriteBrowser(
 function mountSprites(
   group: SpriteGroup,
   container: HTMLElement,
-  onSelect: (sprite: Sprite, button: HTMLButtonElement) => void,
+  onSelect: (sprite: Sprite, row: HTMLElement) => void,
 ): void {
   for (const sprite of group.sprites) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "sprite-browser__sprite";
-    button.textContent = `${sprite.group}, ${sprite.image} — ${sprite.width}×${sprite.height}`;
-    button.addEventListener("click", () => onSelect(sprite, button));
-    container.appendChild(button);
+    const row = document.createElement("wuik-list-row");
+    row.className = "sprite-browser__sprite";
+    row.textContent = `${sprite.group}, ${sprite.image} — ${sprite.width}×${sprite.height}`;
+    row.addEventListener("click", () => onSelect(sprite, row));
+    container.appendChild(row);
   }
 }

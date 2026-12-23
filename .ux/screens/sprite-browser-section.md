@@ -14,7 +14,7 @@ Browse every sprite in the character's sheet, group by group, with an on-demand 
 
 ## Layout
 
-Unchanged content from `sprite-browser.ts` (collapsible group list + preview stage), hosted as the workspace's main-slot content. The group/sprite list keeps its existing capped-height `overflow-y: auto`; the preview stage keeps its fixed height — together they already fit within a bounded frame without page scroll, so this section needs no new scroll handling, only a new container.
+A `<wuik-section-header>` ("Sprites (n)", one sentence, the beginner-mode info icon in its help slot), then two columns filling the remaining height: on the left a bordered, independently scrolling list of `<wuik-list-row>`s (a group is an expandable row with a chevron, its sprites indented below it, the selected sprite carries the accent bar); on the right a `<wuik-panel>` whose `<wuik-viewport>` (zoom/pan, fit on selection) takes all the room, with the status line under it ("Select a sprite to preview it." until one is chosen). Below 640px the list sits above the preview, capped at 14rem.
 
 ## States
 

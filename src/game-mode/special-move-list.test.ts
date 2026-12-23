@@ -158,13 +158,43 @@ describe("renderSpecialMoveList", () => {
     renderSpecialMoveList(root, character, sffBytes);
 
     const buttons = Array.from(
-      root.querySelectorAll<HTMLButtonElement>(".special-move-list__trigger"),
+      root.querySelectorAll<HTMLElement>(".special-move-list__trigger"),
     );
     expect(buttons.map((b) => b.textContent)).toEqual([
       "State 5no animation",
       "State 100no animation",
       "State 200no animation",
     ]);
+  });
+
+  it("opens with a section header and offers each state as a wuik-list-row", () => {
+    const root = document.createElement("div");
+    renderSpecialMoveList(
+      root,
+      characterWith([stateDef({ number: 5 })]),
+      sffBytes,
+    );
+
+    const header = root.querySelector("wuik-section-header");
+    expect(header?.getAttribute("heading")).toBe("Special moves");
+    expect(header?.getAttribute("description")).toBe(
+      "Click a state to play the animation it uses; states with no animation are marked.",
+    );
+    expect(
+      root.querySelector(".special-move-list__trigger")?.tagName.toLowerCase(),
+    ).toBe("wuik-list-row");
+  });
+
+  it("shows the playing frame in a wuik-viewport stage", () => {
+    const root = document.createElement("div");
+    renderSpecialMoveList(
+      root,
+      characterWith([stateDef({ number: 5 })]),
+      sffBytes,
+    );
+    expect(
+      root.querySelector(".special-move-list__stage")?.tagName.toLowerCase(),
+    ).toBe("wuik-viewport");
   });
 
   it("marks only states with no resolvable animation with a visible hint", () => {
@@ -224,9 +254,7 @@ describe("renderSpecialMoveList", () => {
       drawPixels,
     });
 
-    root
-      .querySelector<HTMLButtonElement>(".special-move-list__trigger")
-      ?.click();
+    root.querySelector<HTMLElement>(".special-move-list__trigger")?.click();
 
     await vi.advanceTimersByTimeAsync(0);
     expect(drawPixels).toHaveBeenCalledTimes(1);
@@ -237,10 +265,10 @@ describe("renderSpecialMoveList", () => {
       undefined,
     );
     expect(root.textContent).toContain("Now playing: State 3 — Animation 7");
-    const button = root.querySelector<HTMLButtonElement>(
+    const button = root.querySelector<HTMLElement>(
       ".special-move-list__trigger",
     );
-    expect(button?.getAttribute("aria-pressed")).toBe("true");
+    expect(button?.hasAttribute("selected")).toBe(true);
   });
 
   it("clicking a state with no resolvable animation shows a clear status with no decode attempt, no Loading flash", async () => {
@@ -255,9 +283,7 @@ describe("renderSpecialMoveList", () => {
       drawPixels,
     });
 
-    root
-      .querySelector<HTMLButtonElement>(".special-move-list__trigger")
-      ?.click();
+    root.querySelector<HTMLElement>(".special-move-list__trigger")?.click();
     await vi.advanceTimersByTimeAsync(0);
 
     expect(resolveSpritePixels).not.toHaveBeenCalled();
@@ -293,9 +319,7 @@ describe("renderSpecialMoveList", () => {
     );
     renderSpecialMoveList(root, character, sffBytes, { resolveSpritePixels });
 
-    root
-      .querySelector<HTMLButtonElement>(".special-move-list__trigger")
-      ?.click();
+    root.querySelector<HTMLElement>(".special-move-list__trigger")?.click();
     await vi.advanceTimersByTimeAsync(0);
 
     expect(resolveSpritePixels).not.toHaveBeenCalled();
@@ -330,7 +354,7 @@ describe("renderSpecialMoveList", () => {
     });
 
     const [firstButton, secondButton] = Array.from(
-      root.querySelectorAll<HTMLButtonElement>(".special-move-list__trigger"),
+      root.querySelectorAll<HTMLElement>(".special-move-list__trigger"),
     );
     firstButton.click();
     await vi.advanceTimersByTimeAsync(0);
@@ -341,8 +365,8 @@ describe("renderSpecialMoveList", () => {
     expect(drawPixels).toHaveBeenCalledTimes(2);
 
     expect(root.textContent).toContain("Now playing: State 1 — Animation 1");
-    expect(firstButton.getAttribute("aria-pressed")).toBe("false");
-    expect(secondButton.getAttribute("aria-pressed")).toBe("true");
+    expect(firstButton.hasAttribute("selected")).toBe(false);
+    expect(secondButton.hasAttribute("selected")).toBe(true);
 
     await vi.advanceTimersByTimeAsync(50 * MS_PER_TICK);
     expect(drawPixels).toHaveBeenCalledTimes(2);
@@ -370,7 +394,7 @@ describe("renderSpecialMoveList", () => {
     });
 
     const [firstButton, secondButton] = Array.from(
-      root.querySelectorAll<HTMLButtonElement>(".special-move-list__trigger"),
+      root.querySelectorAll<HTMLElement>(".special-move-list__trigger"),
     );
     firstButton.click();
     await vi.advanceTimersByTimeAsync(0);
@@ -380,7 +404,7 @@ describe("renderSpecialMoveList", () => {
     await vi.advanceTimersByTimeAsync(0);
 
     expect(root.textContent).toContain("State 1 selected — no animation");
-    expect(firstButton.getAttribute("aria-pressed")).toBe("false");
+    expect(firstButton.hasAttribute("selected")).toBe(false);
     const canvas = root.querySelector<HTMLCanvasElement>(
       ".special-move-list__canvas",
     );
@@ -412,7 +436,7 @@ describe("renderSpecialMoveList", () => {
       drawPixels,
     });
 
-    const button = root.querySelector<HTMLButtonElement>(
+    const button = root.querySelector<HTMLElement>(
       ".special-move-list__trigger",
     );
     button?.click();
@@ -420,7 +444,7 @@ describe("renderSpecialMoveList", () => {
     expect(drawPixels).toHaveBeenCalledTimes(1);
 
     button?.click(); // toggle off
-    expect(button?.getAttribute("aria-pressed")).toBe("false");
+    expect(button?.hasAttribute("selected")).toBe(false);
     expect(root.textContent).toContain("State 7 (stopped)");
 
     await vi.advanceTimersByTimeAsync(50 * MS_PER_TICK);
@@ -432,7 +456,7 @@ describe("renderSpecialMoveList", () => {
     const character = characterWith([stateDef({ number: 9, anim: 500 })], []);
     renderSpecialMoveList(root, character, sffBytes);
 
-    const button = root.querySelector<HTMLButtonElement>(
+    const button = root.querySelector<HTMLElement>(
       ".special-move-list__trigger",
     );
     button?.click();
@@ -440,7 +464,7 @@ describe("renderSpecialMoveList", () => {
     expect(root.textContent).toContain("State 9 selected — no animation");
 
     button?.click(); // toggle off
-    expect(button?.getAttribute("aria-pressed")).toBe("false");
+    expect(button?.hasAttribute("selected")).toBe(false);
     expect(root.textContent).toContain("No state selected.");
     expect(root.textContent).not.toContain(
       "No animation associated with this state.",
@@ -462,9 +486,7 @@ describe("renderSpecialMoveList", () => {
       drawPixels,
     });
 
-    root
-      .querySelector<HTMLButtonElement>(".special-move-list__trigger")
-      ?.click();
+    root.querySelector<HTMLElement>(".special-move-list__trigger")?.click();
     await Promise.resolve();
 
     expect(resolveSpritePixels).not.toHaveBeenCalled();
@@ -488,9 +510,7 @@ describe("renderSpecialMoveList", () => {
       drawPixels: vi.fn(),
     });
 
-    root
-      .querySelector<HTMLButtonElement>(".special-move-list__trigger")
-      ?.click();
+    root.querySelector<HTMLElement>(".special-move-list__trigger")?.click();
 
     await vi.waitFor(() => {
       expect(root.textContent).toContain("unsupported pixel format");
@@ -513,9 +533,7 @@ describe("renderSpecialMoveList", () => {
       drawPixels: vi.fn(),
     });
 
-    root
-      .querySelector<HTMLButtonElement>(".special-move-list__trigger")
-      ?.click();
+    root.querySelector<HTMLElement>(".special-move-list__trigger")?.click();
 
     await vi.waitFor(() => {
       expect(root.textContent).toContain("bridge unavailable");
@@ -543,7 +561,7 @@ describe("renderSpecialMoveList", () => {
         resolveSpritePixels,
         drawPixels,
       });
-      const button = root.querySelector<HTMLButtonElement>(
+      const button = root.querySelector<HTMLElement>(
         ".special-move-list__trigger",
       );
       button?.click();
@@ -552,7 +570,7 @@ describe("renderSpecialMoveList", () => {
 
       handle.pause();
 
-      expect(button?.getAttribute("aria-pressed")).toBe("false");
+      expect(button?.hasAttribute("selected")).toBe(false);
       expect(root.textContent).toContain("State 4 (stopped)");
 
       await vi.advanceTimersByTimeAsync(50 * MS_PER_TICK);

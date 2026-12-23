@@ -402,7 +402,7 @@ describe("renderGifExportControls", () => {
       { encodeAnimationGif, triggerDownload },
     );
 
-    const exportButton = root.querySelector<HTMLButtonElement>(
+    const exportButton = root.querySelector<HTMLElement>(
       ".animation-player__export-gif",
     );
     exportButton?.click();
@@ -437,7 +437,7 @@ describe("renderGifExportControls", () => {
       { encodeAnimationGif, triggerDownload },
     );
 
-    const standButton = root.querySelector<HTMLButtonElement>(
+    const standButton = root.querySelector<HTMLElement>(
       ".animation-player__export-stand",
     );
     standButton?.click();
@@ -470,7 +470,7 @@ describe("renderGifExportControls", () => {
       { encodeAnimationGif, triggerDownload },
     );
 
-    const standButton = root.querySelector<HTMLButtonElement>(
+    const standButton = root.querySelector<HTMLElement>(
       ".animation-player__export-stand",
     );
     standButton?.click();
@@ -498,9 +498,7 @@ describe("renderGifExportControls", () => {
       { encodeAnimationGif, triggerDownload },
     );
 
-    root
-      .querySelector<HTMLButtonElement>(".animation-player__export-gif")
-      ?.click();
+    root.querySelector<HTMLElement>(".animation-player__export-gif")?.click();
     await vi.advanceTimersByTimeAsync(0);
 
     expect(triggerDownload).not.toHaveBeenCalled();
@@ -530,22 +528,42 @@ describe("renderGifExportControls", () => {
       { encodeAnimationGif, triggerDownload },
     );
 
-    const exportButton = root.querySelector<HTMLButtonElement>(
+    const exportButton = root.querySelector<HTMLElement>(
       ".animation-player__export-gif",
     );
-    const standButton = root.querySelector<HTMLButtonElement>(
+    const standButton = root.querySelector<HTMLElement>(
       ".animation-player__export-stand",
     );
     exportButton?.click();
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(exportButton?.disabled).toBe(true);
-    expect(standButton?.disabled).toBe(true);
+    expect(exportButton?.hasAttribute("disabled")).toBe(true);
+    expect(standButton?.hasAttribute("disabled")).toBe(true);
 
     resolveEncode({ ok: true, bytes: new Uint8Array([1]) });
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(exportButton?.disabled).toBe(false);
-    expect(standButton?.disabled).toBe(false);
+    expect(exportButton?.hasAttribute("disabled")).toBe(false);
+    expect(standButton?.hasAttribute("disabled")).toBe(false);
+  });
+
+  it("offers both exports as wuik-button elements", () => {
+    const root = document.createElement("div");
+    renderGifExportControls(
+      root,
+      character({ name: "Ryu" }),
+      sffBytes,
+      () => anim3,
+      () => null,
+    );
+
+    for (const selector of [
+      ".animation-player__export-gif",
+      ".animation-player__export-stand",
+    ]) {
+      expect(root.querySelector(selector)?.tagName.toLowerCase()).toBe(
+        "wuik-button",
+      );
+    }
   });
 });

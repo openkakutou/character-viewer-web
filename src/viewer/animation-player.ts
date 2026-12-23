@@ -29,7 +29,8 @@ import {
   effectiveTickDuration,
   isBlankFrame,
 } from "./animation-timing.ts";
-import { computeScaleToFit, defaultDrawPixels } from "./sprite-browser.ts";
+import { defaultDrawPixels } from "./sprite-browser.ts";
+import { createViewportFit } from "./viewport-fit.ts";
 
 // Re-exported so every existing import site (game-mode/*, this file's own
 // tests) keeps working unchanged — see animation-timing.ts's own header for
@@ -204,6 +205,8 @@ const noopHandle: AnimationPlayerHandle = {
  * .vibe/decisions/019-i18n-integration-approach.md.
  */
 let currentUnsubscribeLocaleChange: (() => void) | undefined;
+/** Same shape, for the stage viewport's size watcher. */
+let currentDestroyViewportFit: (() => void) | undefined;
 /** Same "torn down at top of every call" shape, for the beginner-mode tooltip's own subscription (backlog item 022). */
 let currentDestroyClsnTooltip: (() => void) | undefined;
 
@@ -223,6 +226,8 @@ export function renderAnimationPlayer(
   currentUnsubscribeLocaleChange = undefined;
   currentDestroyClsnTooltip?.();
   currentDestroyClsnTooltip = undefined;
+  currentDestroyViewportFit?.();
+  currentDestroyViewportFit = undefined;
   root.replaceChildren();
   if (character === null || sffBytes === null) return noopHandle;
   // Narrowed into a fresh binding: TS does not carry a parameter's narrowed
@@ -242,12 +247,20 @@ export function renderAnimationPlayer(
     }
   }
 
-  const panel = document.createElement("wuik-panel");
+  const panel = document.createElement("div");
   panel.className = "animation-player";
 
-  const heading = document.createElement("h3");
-  heading.textContent = t("animationPlayer.heading", "Animation Player");
-  panel.appendChild(heading);
+  const header = document.createElement("wuik-section-header");
+  header.className = "animation-player__header";
+  header.setAttribute("heading", t("animationPlayer.heading", "Animation"));
+  header.setAttribute(
+    "description",
+    t(
+      "animationPlayer.description",
+      "Play, step and loop any animation frame by frame, with its collision boxes.",
+    ),
+  );
+  panel.appendChild(header);
 
   if (character.animations.length === 0) {
     const empty = document.createElement("p");
@@ -262,13 +275,16 @@ export function renderAnimationPlayer(
     (a, b) => a.number - b.number,
   );
 
+  const workbench = document.createElement("wuik-panel");
+  workbench.className = "animation-player__workbench";
+
   const controls = document.createElement("div");
   controls.className = "animation-player__controls";
 
-  const select = document.createElement("select");
+  const select = document.createElement("wuik-select");
   select.className = "animation-player__select";
   select.setAttribute(
-    "aria-label",
+    "label",
     t("animationPlayer.animationSelectLabel", "Animation"),
   );
   const animationOptions: HTMLOptionElement[] = [];
@@ -285,13 +301,16 @@ export function renderAnimationPlayer(
     select.appendChild(option);
     animationOptions.push(option);
   }
+  select.setAttribute("value", String(sortedAnimations[0].number));
 
-  const playPauseButton = document.createElement("button");
-  playPauseButton.type = "button";
+  const playPauseButton = document.createElement("wuik-button");
   playPauseButton.className = "animation-player__play-pause";
+  // Labelled before it is attached: the kit warns about a button that
+  // connects with no content (`updatePlayPauseButton` keeps it up to date).
+  playPauseButton.textContent = t("animationPlayer.play", "Play");
 
-  const stepButton = document.createElement("button");
-  stepButton.type = "button";
+  const stepButton = document.createElement("wuik-button");
+  stepButton.setAttribute("variant", "secondary");
   stepButton.className = "animation-player__step";
   stepButton.textContent = t("animationPlayer.stepButton", "Step");
   stepButton.title = t(
@@ -299,30 +318,20 @@ export function renderAnimationPlayer(
     "Step to the next frame (pause playback to enable)",
   );
 
-  const loopId = `animation-player-loop-${Math.random().toString(36).slice(2)}`;
   const loopWrapper = document.createElement("div");
   loopWrapper.className = "animation-player__toggle";
-  const loopInput = document.createElement("input");
-  loopInput.type = "checkbox";
-  loopInput.className = "animation-player__loop";
-  loopInput.id = loopId;
-  const loopLabel = document.createElement("label");
-  loopLabel.htmlFor = loopId;
-  loopLabel.textContent = t("animationPlayer.loopLabel", "Loop");
-  loopWrapper.append(loopInput, loopLabel);
+  const loopSwitch = document.createElement("wuik-switch");
+  loopSwitch.className = "animation-player__loop";
+  loopSwitch.setAttribute("label", t("animationPlayer.loopLabel", "Loop"));
+  loopWrapper.appendChild(loopSwitch);
 
-  const collisionId = `animation-player-collision-${Math.random().toString(36).slice(2)}`;
   const collisionWrapper = document.createElement("div");
   collisionWrapper.className = "animation-player__toggle";
-  const collisionInput = document.createElement("input");
-  collisionInput.type = "checkbox";
-  collisionInput.className = "animation-player__collision";
-  collisionInput.id = collisionId;
-  const collisionLabel = document.createElement("label");
-  collisionLabel.htmlFor = collisionId;
-  collisionLabel.textContent = t(
-    "animationPlayer.collisionLabel",
-    "Show collision boxes",
+  const collisionSwitch = document.createElement("wuik-switch");
+  collisionSwitch.className = "animation-player__collision";
+  collisionSwitch.setAttribute(
+    "label",
+    t("animationPlayer.collisionLabel", "Show collision boxes"),
   );
   // Beginner-mode tooltip (backlog item 022): explains Clsn1/Clsn2.
   const clsnTooltip = createInfoTooltip(
@@ -333,7 +342,7 @@ export function renderAnimationPlayer(
     t("animationPlayer.tooltipClsnLabel", "What are collision boxes?"),
   );
   currentDestroyClsnTooltip = clsnTooltip.destroy;
-  collisionWrapper.append(collisionInput, collisionLabel, clsnTooltip.element);
+  collisionWrapper.append(collisionSwitch, clsnTooltip.element);
 
   const frameCounter = document.createElement("p");
   frameCounter.className = "animation-player__frame-counter";
@@ -347,19 +356,26 @@ export function renderAnimationPlayer(
     frameCounter,
   );
 
-  const stage = document.createElement("div");
+  const stage = document.createElement("wuik-viewport");
   stage.className = "animation-player__stage";
   const canvas = document.createElement("canvas");
   canvas.className = "animation-player__canvas";
   stage.appendChild(canvas);
+  const viewportFit = createViewportFit(stage);
+  currentDestroyViewportFit = viewportFit.destroy;
 
   const status = document.createElement("p");
   status.className = "animation-player__preview-status";
 
+  // The GIF exports are this section's main actions: they sit in the
+  // header's actions slot, with their own status line under the buttons.
   const exportRow = document.createElement("div");
   exportRow.className = "animation-player__export";
+  exportRow.slot = "actions";
+  header.appendChild(exportRow);
 
-  panel.append(controls, stage, status, exportRow);
+  workbench.append(controls, stage, status);
+  panel.appendChild(workbench);
   root.appendChild(panel);
 
   let currentAnimation: Animation = sortedAnimations[0];
@@ -406,8 +422,8 @@ export function renderAnimationPlayer(
     playPauseButton.textContent = playing
       ? t("animationPlayer.pause", "Pause")
       : t("animationPlayer.play", "Play");
-    playPauseButton.setAttribute("aria-pressed", String(playing));
-    stepButton.disabled = playing;
+    playPauseButton.toggleAttribute("pressed", playing);
+    stepButton.toggleAttribute("disabled", playing);
   }
 
   function updateFrameCounter(): void {
@@ -472,11 +488,9 @@ export function renderAnimationPlayer(
           return;
         }
 
-        const scale = computeScaleToFit(result.width, result.height);
-        canvas.style.width = `${result.width * scale}px`;
-        canvas.style.height = `${result.height * scale}px`;
         drawPixels(canvas, result.pixels, result.width, result.height);
         canvas.hidden = false;
+        viewportFit.fit();
         previewStatusKind = "shown";
         status.textContent = "";
         status.className = "animation-player__preview-status";
@@ -565,27 +579,23 @@ export function renderAnimationPlayer(
     showFrame();
   });
 
-  // "click" rather than "change": .click() in this project's jsdom test
-  // environment does not reliably synthesize a "change" event for a
-  // checkbox, while "click"'s default action (toggling .checked) has
-  // already run by the time this listener fires.
-  loopInput.addEventListener("click", () => {
-    looping = loopInput.checked;
+  // A `<wuik-switch>` reports a user toggle through its own `wuik-change`
+  // event, with the new state in `detail.checked`.
+  loopSwitch.addEventListener("wuik-change", (event) => {
+    looping = (event as CustomEvent<{ checked: boolean }>).detail.checked;
   });
 
-  collisionInput.addEventListener("click", () => {
-    showClsn = collisionInput.checked;
+  collisionSwitch.addEventListener("wuik-change", (event) => {
+    showClsn = (event as CustomEvent<{ checked: boolean }>).detail.checked;
     showFrame();
   });
 
-  select.addEventListener("change", () => {
-    const animation = sortedAnimations.find(
-      (a) => String(a.number) === select.value,
-    );
+  select.addEventListener("wuik-change", (event) => {
+    const value = (event as CustomEvent<{ value: string }>).detail.value;
+    const animation = sortedAnimations.find((a) => String(a.number) === value);
     if (animation) selectAnimation(animation);
   });
 
-  select.value = String(sortedAnimations[0].number);
   updatePlayPauseButton();
   showFrame();
 
@@ -596,9 +606,16 @@ export function renderAnimationPlayer(
   // "blank"/"loading" text) retranslate in place — playback position,
   // loop/collision-overlay state, and an in-flight decode are untouched.
   currentUnsubscribeLocaleChange = onLocaleChange(() => {
-    heading.textContent = t("animationPlayer.heading", "Animation Player");
+    header.setAttribute("heading", t("animationPlayer.heading", "Animation"));
+    header.setAttribute(
+      "description",
+      t(
+        "animationPlayer.description",
+        "Play, step and loop any animation frame by frame, with its collision boxes.",
+      ),
+    );
     select.setAttribute(
-      "aria-label",
+      "label",
       t("animationPlayer.animationSelectLabel", "Animation"),
     );
     animationOptions.forEach((option, index) => {
@@ -613,10 +630,10 @@ export function renderAnimationPlayer(
       "animationPlayer.stepButtonTitle",
       "Step to the next frame (pause playback to enable)",
     );
-    loopLabel.textContent = t("animationPlayer.loopLabel", "Loop");
-    collisionLabel.textContent = t(
-      "animationPlayer.collisionLabel",
-      "Show collision boxes",
+    loopSwitch.setAttribute("label", t("animationPlayer.loopLabel", "Loop"));
+    collisionSwitch.setAttribute(
+      "label",
+      t("animationPlayer.collisionLabel", "Show collision boxes"),
     );
     clsnTooltip.setText(
       t(

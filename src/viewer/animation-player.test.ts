@@ -185,6 +185,38 @@ describe("computeClsnRect", () => {
   });
 });
 
+/**
+ * A `<wuik-switch>` reports a user toggle through its own `wuik-change`
+ * event (never for a programmatic change), so a test plays the part of the
+ * switch's inner checkbox: it sets the state, then fires the same event.
+ */
+function toggleSwitch(
+  root: HTMLElement,
+  className: string,
+  checked: boolean,
+): void {
+  const toggle = root.querySelector<HTMLElement & { checked?: boolean }>(
+    `.${className}`,
+  );
+  if (!toggle) throw new Error(`${className} not found`);
+  toggle.checked = checked;
+  toggle.dispatchEvent(
+    new CustomEvent("wuik-change", {
+      detail: { checked, indeterminate: false },
+      bubbles: true,
+    }),
+  );
+}
+
+/** Picks an animation the way `<wuik-select>` reports it: a `wuik-change` event carrying the new value. */
+function selectAnimationNumber(root: HTMLElement, value: string): void {
+  const select = root.querySelector<HTMLElement>(".animation-player__select");
+  if (!select) throw new Error("select not found");
+  select.dispatchEvent(
+    new CustomEvent("wuik-change", { detail: { value }, bubbles: true }),
+  );
+}
+
 describe("renderAnimationPlayer", () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -215,11 +247,64 @@ describe("renderAnimationPlayer", () => {
     ]);
     renderAnimationPlayer(root, character, sffBytes);
 
-    const select = root.querySelector<HTMLSelectElement>(
-      ".animation-player__select",
+    const select = root.querySelector(".animation-player__select");
+    expect(select?.tagName.toLowerCase()).toBe("wuik-select");
+    expect(select?.getAttribute("label")).toBe("Animation");
+    const values = Array.from(select?.querySelectorAll("option") ?? []).map(
+      (o) => o.value,
     );
-    const values = Array.from(select?.options ?? []).map((o) => o.value);
     expect(values).toEqual(["100", "200"]);
+  });
+
+  it("shows the frame in a wuik-viewport stage and fits it once drawn, so a big or a small sprite fills it", async () => {
+    const root = document.createElement("div");
+    renderAnimationPlayer(
+      root,
+      characterWithAnimations([{ number: 0, frames: [frame()], loopStart: 0 }]),
+      sffBytes,
+      {
+        resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
+        drawPixels: vi.fn(),
+      },
+    );
+    const stage = root.querySelector<HTMLElement>(".animation-player__stage");
+    expect(stage?.tagName.toLowerCase()).toBe("wuik-viewport");
+    const resetToFit = vi.fn();
+    Object.assign(stage as HTMLElement, { resetToFit });
+    // the first frame was already requested at render: select again to draw with the stub in place
+    selectAnimationNumber(root, "0");
+    await vi.waitFor(() => expect(resetToFit).toHaveBeenCalled());
+    expect(stage?.querySelector("canvas")?.style.width).toBe("");
+  });
+
+  it("opens with a section header whose heading matches the sidebar entry", () => {
+    const root = document.createElement("div");
+    renderAnimationPlayer(
+      root,
+      characterWithAnimations([{ number: 0, frames: [frame()], loopStart: 0 }]),
+      sffBytes,
+    );
+
+    const header = root.querySelector("wuik-section-header");
+    expect(header?.getAttribute("heading")).toBe("Animation");
+    expect(header?.getAttribute("description")).toBe(
+      "Play, step and loop any animation frame by frame, with its collision boxes.",
+    );
+  });
+
+  it("offers the GIF exports in the section header's actions slot", () => {
+    const root = document.createElement("div");
+    renderAnimationPlayer(
+      root,
+      characterWithAnimations([{ number: 0, frames: [frame()], loopStart: 0 }]),
+      sffBytes,
+    );
+
+    const actions = root.querySelector('wuik-section-header [slot="actions"]');
+    expect(actions).not.toBeNull();
+    expect(
+      actions?.querySelector(".animation-player__export-gif"),
+    ).toBeInstanceOf(HTMLElement);
   });
 
   it("decodes and draws the first frame of the first animation by default", async () => {
@@ -315,7 +400,7 @@ describe("renderAnimationPlayer", () => {
     });
     await vi.waitFor(() => expect(drawPixels).toHaveBeenCalledTimes(1));
 
-    const stepButton = root.querySelector<HTMLButtonElement>(
+    const stepButton = root.querySelector<HTMLElement>(
       ".animation-player__step",
     );
     stepButton?.click();
@@ -346,16 +431,16 @@ describe("renderAnimationPlayer", () => {
       expect(resolveSpritePixels).toHaveBeenCalledTimes(1),
     );
 
-    const playButton = root.querySelector<HTMLButtonElement>(
+    const playButton = root.querySelector<HTMLElement>(
       ".animation-player__play-pause",
     );
-    const stepButton = root.querySelector<HTMLButtonElement>(
+    const stepButton = root.querySelector<HTMLElement>(
       ".animation-player__step",
     );
-    expect(stepButton?.disabled).toBe(false);
+    expect(stepButton?.hasAttribute("disabled")).toBe(false);
     playButton?.click();
-    expect(stepButton?.disabled).toBe(true);
-    expect(playButton?.getAttribute("aria-pressed")).toBe("true");
+    expect(stepButton?.hasAttribute("disabled")).toBe(true);
+    expect(playButton?.hasAttribute("pressed")).toBe(true);
     expect(playButton?.textContent).toContain("Pause");
   });
 
@@ -381,9 +466,7 @@ describe("renderAnimationPlayer", () => {
     });
     await vi.waitFor(() => expect(drawPixels).toHaveBeenCalledTimes(1));
 
-    root
-      .querySelector<HTMLButtonElement>(".animation-player__play-pause")
-      ?.click();
+    root.querySelector<HTMLElement>(".animation-player__play-pause")?.click();
 
     // Not yet elapsed: still on frame 1.
     await vi.advanceTimersByTimeAsync(3 * MS_PER_TICK - 1);
@@ -397,10 +480,10 @@ describe("renderAnimationPlayer", () => {
     // Frame 2's hold elapses, not looping -> stops on the last frame.
     await vi.advanceTimersByTimeAsync(5 * MS_PER_TICK);
     expect(drawPixels).toHaveBeenCalledTimes(2);
-    const playButton = root.querySelector<HTMLButtonElement>(
+    const playButton = root.querySelector<HTMLElement>(
       ".animation-player__play-pause",
     );
-    expect(playButton?.getAttribute("aria-pressed")).toBe("false");
+    expect(playButton?.hasAttribute("pressed")).toBe(false);
     expect(playButton?.textContent).toContain("Play");
   });
 
@@ -426,19 +509,17 @@ describe("renderAnimationPlayer", () => {
     });
     await vi.waitFor(() => expect(drawPixels).toHaveBeenCalledTimes(1));
 
-    root.querySelector<HTMLInputElement>(".animation-player__loop")?.click();
-    root
-      .querySelector<HTMLButtonElement>(".animation-player__play-pause")
-      ?.click();
+    toggleSwitch(root, "animation-player__loop", true);
+    root.querySelector<HTMLElement>(".animation-player__play-pause")?.click();
 
     await vi.advanceTimersByTimeAsync(MS_PER_TICK); // -> frame 2
     await vi.advanceTimersByTimeAsync(MS_PER_TICK); // -> wraps to loopStart (frame 2, index 1)
 
     expect(root.textContent).toContain("Frame 2 / 2");
-    const playButton = root.querySelector<HTMLButtonElement>(
+    const playButton = root.querySelector<HTMLElement>(
       ".animation-player__play-pause",
     );
-    expect(playButton?.getAttribute("aria-pressed")).toBe("true");
+    expect(playButton?.hasAttribute("pressed")).toBe(true);
   });
 
   it("resets to frame 1, paused, when a different animation is selected mid-playback", async () => {
@@ -461,23 +542,16 @@ describe("renderAnimationPlayer", () => {
     });
     await vi.waitFor(() => expect(drawPixels).toHaveBeenCalledTimes(1));
 
-    root
-      .querySelector<HTMLButtonElement>(".animation-player__play-pause")
-      ?.click();
+    root.querySelector<HTMLElement>(".animation-player__play-pause")?.click();
 
-    const select = root.querySelector<HTMLSelectElement>(
-      ".animation-player__select",
-    );
-    if (!select) throw new Error("select not found");
-    select.value = "1";
-    select.dispatchEvent(new Event("change"));
+    selectAnimationNumber(root, "1");
 
     await vi.waitFor(() => expect(drawPixels).toHaveBeenCalledTimes(2));
     expect(root.textContent).toContain("Frame 1 / 1");
-    const playButton = root.querySelector<HTMLButtonElement>(
+    const playButton = root.querySelector<HTMLElement>(
       ".animation-player__play-pause",
     );
-    expect(playButton?.getAttribute("aria-pressed")).toBe("false");
+    expect(playButton?.hasAttribute("pressed")).toBe(false);
 
     // No further advance scheduled from the old animation's timer.
     await vi.advanceTimersByTimeAsync(10_000);
@@ -506,7 +580,7 @@ describe("renderAnimationPlayer", () => {
       drawPixels,
     });
 
-    root.querySelector<HTMLButtonElement>(".animation-player__step")?.click();
+    root.querySelector<HTMLElement>(".animation-player__step")?.click();
 
     second.resolve([okResult(20, 20)]);
     await vi.waitFor(() => expect(drawPixels).toHaveBeenCalledTimes(1));
@@ -543,9 +617,7 @@ describe("renderAnimationPlayer", () => {
     await vi.waitFor(() => expect(drawPixels).toHaveBeenCalledTimes(1));
     expect(drawClsnOverlay).not.toHaveBeenCalled();
 
-    root
-      .querySelector<HTMLInputElement>(".animation-player__collision")
-      ?.click();
+    toggleSwitch(root, "animation-player__collision", true);
 
     await vi.waitFor(() => expect(drawClsnOverlay).toHaveBeenCalledTimes(1));
     const [canvasArg, clsn1Arg, clsn2Arg, axisXArg, axisYArg] =
@@ -557,23 +629,21 @@ describe("renderAnimationPlayer", () => {
     expect(axisYArg).toBe(10);
   });
 
-  it("associates the loop and collision checkboxes with a visible label", () => {
+  it("builds the loop and collision toggles as wuik-switch elements carrying their own visible label", () => {
     const root = document.createElement("div");
     const character = characterWithAnimations([
       { number: 0, frames: [frame()], loopStart: 0 },
     ]);
     renderAnimationPlayer(root, character, sffBytes);
 
-    for (const className of [
-      "animation-player__loop",
-      "animation-player__collision",
-    ]) {
-      const input = root.querySelector<HTMLInputElement>(`.${className}`);
-      expect(input?.id).toBeTruthy();
-      const label = root.querySelector<HTMLLabelElement>(
-        `label[for="${input?.id}"]`,
-      );
-      expect(label?.textContent?.trim().length).toBeGreaterThan(0);
+    const labels = new Map([
+      ["animation-player__loop", "Loop"],
+      ["animation-player__collision", "Show collision boxes"],
+    ]);
+    for (const [className, label] of labels) {
+      const toggle = root.querySelector(`.${className}`);
+      expect(toggle?.tagName.toLowerCase()).toBe("wuik-switch");
+      expect(toggle?.getAttribute("label")).toBe(label);
     }
   });
 
@@ -627,15 +697,9 @@ describe("renderAnimationPlayer", () => {
         triggerDownload: vi.fn(),
       });
 
-      const select = root.querySelector<HTMLSelectElement>(
-        ".animation-player__select",
-      );
-      if (select) select.value = "5";
-      select?.dispatchEvent(new Event("change"));
+      selectAnimationNumber(root, "5");
 
-      root
-        .querySelector<HTMLButtonElement>(".animation-player__export-gif")
-        ?.click();
+      root.querySelector<HTMLElement>(".animation-player__export-gif")?.click();
       await vi.advanceTimersByTimeAsync(0);
 
       expect(encodeAnimationGif).toHaveBeenCalledWith(
@@ -663,9 +727,7 @@ describe("renderAnimationPlayer", () => {
       const override = new Uint8Array([7, 7, 7]);
       handle.setPaletteOverride(override);
 
-      root
-        .querySelector<HTMLButtonElement>(".animation-player__export-gif")
-        ?.click();
+      root.querySelector<HTMLElement>(".animation-player__export-gif")?.click();
       await vi.advanceTimersByTimeAsync(0);
 
       expect(encodeAnimationGif).toHaveBeenCalledWith(
@@ -701,18 +763,16 @@ describe("renderAnimationPlayer", () => {
       });
       await vi.waitFor(() => expect(drawPixels).toHaveBeenCalledTimes(1));
 
-      root
-        .querySelector<HTMLButtonElement>(".animation-player__play-pause")
-        ?.click();
+      root.querySelector<HTMLElement>(".animation-player__play-pause")?.click();
       await vi.advanceTimersByTimeAsync(3 * MS_PER_TICK);
       expect(root.textContent).toContain("Frame 2 / 2");
 
       handle.pause();
 
-      const playButton = root.querySelector<HTMLButtonElement>(
+      const playButton = root.querySelector<HTMLElement>(
         ".animation-player__play-pause",
       );
-      expect(playButton?.getAttribute("aria-pressed")).toBe("false");
+      expect(playButton?.hasAttribute("pressed")).toBe(false);
       expect(playButton?.textContent).toContain("Play");
 
       // The pending tick for frame 2's own 5-tick hold must not fire and
@@ -739,7 +799,7 @@ describe("renderAnimationPlayer", () => {
 
       expect(() => handle.pause()).not.toThrow();
       expect(root.textContent).toContain("Frame 1 / 2");
-      const playButton = root.querySelector<HTMLButtonElement>(
+      const playButton = root.querySelector<HTMLElement>(
         ".animation-player__play-pause",
       );
       expect(playButton?.textContent).toContain("Play");
@@ -764,9 +824,7 @@ describe("renderAnimationPlayer", () => {
       });
       await vi.waitFor(() => expect(drawPixels).toHaveBeenCalledTimes(1));
 
-      root
-        .querySelector<HTMLButtonElement>(".animation-player__play-pause")
-        ?.click();
+      root.querySelector<HTMLElement>(".animation-player__play-pause")?.click();
       handle.pause();
 
       expect(drawPixels).toHaveBeenCalledTimes(1);

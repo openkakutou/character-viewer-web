@@ -5,10 +5,8 @@ import {
   effectiveTickDuration,
   isBlankFrame,
 } from "../viewer/animation-player.ts";
-import {
-  computeScaleToFit,
-  defaultDrawPixels,
-} from "../viewer/sprite-browser.ts";
+import { defaultDrawPixels } from "../viewer/sprite-browser.ts";
+import { createViewportFit } from "../viewer/viewport-fit.ts";
 // The in-game preview's animation trigger list (backlog item 008): a
 // scrollable list of one button per animation number; clicking one plays it
 // live in a shared preview stage immediately, replacing whatever was
@@ -17,7 +15,7 @@ import {
 // "in-game", not "inspector" — but it reuses item 007's already-exported
 // pure timing helpers (effectiveTickDuration/isBlankFrame/
 // computeNextFrameIndex) and the sprite decode/draw helpers
-// (computeScaleToFit/defaultDrawPixels) rather than re-implementing them.
+// (defaultDrawPixels) rather than re-implementing them.
 // See .vibe/decisions/012-in-game-preview-trigger-buttons-loop-and-stop-toggle.md
 // for why a triggered animation loops continuously by default (no opt-in
 // checkbox) and why the same button that started it also stops it.
@@ -69,6 +67,8 @@ const noopHandle: AnimationTriggersHandle = {
  * .vibe/decisions/019-i18n-integration-approach.md.
  */
 let currentUnsubscribeLocaleChange: (() => void) | undefined;
+/** Same shape, for the stage viewport's size watcher. */
+let currentDestroyViewportFit: (() => void) | undefined;
 
 /**
  * Renders the in-game preview's animation trigger list into `root`,
@@ -85,6 +85,8 @@ export function renderAnimationTriggers(
 ): AnimationTriggersHandle {
   currentUnsubscribeLocaleChange?.();
   currentUnsubscribeLocaleChange = undefined;
+  currentDestroyViewportFit?.();
+  currentDestroyViewportFit = undefined;
   root.replaceChildren();
   if (character === null || sffBytes === null) return noopHandle;
   // Narrowed into a fresh binding: TS does not carry a parameter's narrowed
@@ -96,12 +98,23 @@ export function renderAnimationTriggers(
     options.resolveSpritePixels ?? defaultResolveSpritePixels;
   const drawPixels = options.drawPixels ?? defaultDrawPixels;
 
-  const panel = document.createElement("wuik-panel");
+  const panel = document.createElement("div");
   panel.className = "animation-triggers";
 
-  const heading = document.createElement("h3");
-  heading.textContent = t("animationTriggers.heading", "In-game Preview");
-  panel.appendChild(heading);
+  const header = document.createElement("wuik-section-header");
+  header.className = "animation-triggers__header";
+  header.setAttribute(
+    "heading",
+    t("animationTriggers.heading", "In-game preview"),
+  );
+  header.setAttribute(
+    "description",
+    t(
+      "animationTriggers.description",
+      "Click an animation to play it in a loop, click it again to stop.",
+    ),
+  );
+  panel.appendChild(header);
 
   if (character.animations.length === 0) {
     const empty = document.createElement("p");
@@ -126,7 +139,7 @@ export function renderAnimationTriggers(
     t("animationTriggers.listLabel", "Animations"),
   );
 
-  const preview = document.createElement("div");
+  const preview = document.createElement("wuik-panel");
   preview.className = "animation-triggers__preview";
 
   const nowPlaying = document.createElement("p");
@@ -136,12 +149,14 @@ export function renderAnimationTriggers(
     "No animation selected.",
   );
 
-  const stage = document.createElement("div");
+  const stage = document.createElement("wuik-viewport");
   stage.className = "animation-triggers__stage";
   const canvas = document.createElement("canvas");
   canvas.className = "animation-triggers__canvas";
   canvas.hidden = true;
   stage.appendChild(canvas);
+  const viewportFit = createViewportFit(stage);
+  currentDestroyViewportFit = viewportFit.destroy;
 
   const status = document.createElement("p");
   status.className = "animation-triggers__status";
@@ -155,7 +170,7 @@ export function renderAnimationTriggers(
   let currentFrameIndex = 0;
   let playing = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
-  let activeButton: HTMLButtonElement | null = null;
+  let activeButton: HTMLElement | null = null;
   // Guards against a slower, superseded decode overwriting a newer
   // animation's preview — same pattern as the sprite browser and animation
   // player.
@@ -224,11 +239,9 @@ export function renderAnimationTriggers(
           return;
         }
 
-        const scale = computeScaleToFit(result.width, result.height);
-        canvas.style.width = `${result.width * scale}px`;
-        canvas.style.height = `${result.height * scale}px`;
         drawPixels(canvas, result.pixels, result.width, result.height);
         canvas.hidden = false;
+        viewportFit.fit();
         previewStatusKind = "shown";
         status.textContent = "";
         status.className = "animation-triggers__status";
@@ -295,16 +308,11 @@ export function renderAnimationTriggers(
   function stopPlayback(): void {
     clearTimer();
     playing = false;
-    if (activeButton) {
-      activeButton.setAttribute("aria-pressed", "false");
-    }
+    activeButton?.removeAttribute("selected");
     updateNowPlaying();
   }
 
-  function triggerAnimation(
-    animation: Animation,
-    button: HTMLButtonElement,
-  ): void {
+  function triggerAnimation(animation: Animation, button: HTMLElement): void {
     // Re-clicking the animation that is currently playing stops it in
     // place instead of restarting it — the only "stop" affordance this
     // section has, since there is no separate pause control (see the ADR).
@@ -314,27 +322,25 @@ export function renderAnimationTriggers(
     }
 
     clearTimer();
-    if (activeButton && activeButton !== button) {
-      activeButton.setAttribute("aria-pressed", "false");
+    if (activeButton !== button) {
+      activeButton?.removeAttribute("selected");
     }
     currentAnimation = animation;
     currentFrameIndex = 0;
     playing = true;
     activeButton = button;
-    button.setAttribute("aria-pressed", "true");
+    button.setAttribute("selected", "");
     updateNowPlaying();
     showFrame();
     scheduleNextTick();
   }
 
-  const triggerButtons: Array<{ button: HTMLButtonElement; number: number }> =
-    [];
+  const triggerButtons: Array<{ button: HTMLElement; number: number }> = [];
 
   for (const animation of sortedAnimations) {
     const item = document.createElement("li");
     item.className = "animation-triggers__item";
-    const button = document.createElement("button");
-    button.type = "button";
+    const button = document.createElement("wuik-list-row");
     button.className = "animation-triggers__trigger";
     button.textContent = t(
       "animationTriggers.triggerButton",
@@ -343,7 +349,6 @@ export function renderAnimationTriggers(
         number: String(animation.number),
       },
     );
-    button.setAttribute("aria-pressed", "false");
     button.addEventListener("click", () => triggerAnimation(animation, button));
     triggerButtons.push({ button, number: animation.number });
     item.appendChild(button);
@@ -357,7 +362,17 @@ export function renderAnimationTriggers(
   // place — the active animation/button selection and an in-flight decode
   // are untouched.
   currentUnsubscribeLocaleChange = onLocaleChange(() => {
-    heading.textContent = t("animationTriggers.heading", "In-game Preview");
+    header.setAttribute(
+      "heading",
+      t("animationTriggers.heading", "In-game preview"),
+    );
+    header.setAttribute(
+      "description",
+      t(
+        "animationTriggers.description",
+        "Click an animation to play it in a loop, click it again to stop.",
+      ),
+    );
     list.setAttribute(
       "aria-label",
       t("animationTriggers.listLabel", "Animations"),

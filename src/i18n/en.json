@@ -2,6 +2,17 @@
   "app": {
     "languageLabel": "Language"
   },
+  "launchScreen": {
+    "intro": "Inspect the sprites, palettes, animations and states of any MUGEN or Ikemen GO character.",
+    "features": {
+      "characteristics": "name, author, animation and sprite counts, states and referenced files.",
+      "palette": "preview an external .act palette on every sprite and frame.",
+      "sprites": "browse the whole .sff sheet, group by group, with zoom and pan.",
+      "animation": "play any animation frame by frame, show its collision boxes, export a GIF.",
+      "inGamePreview": "trigger animations as in a match.",
+      "specialMoves": "play the animation each state uses."
+    }
+  },
   "shell": {
     "loadCharacter": "Load character…",
     "loadCharacterDialog": {
@@ -17,7 +28,7 @@
       "sprites": "Sprites",
       "animation": "Animation",
       "inGamePreview": "In-game preview",
-      "specialMoves": "Special Moves"
+      "specialMoves": "Special moves"
     }
   },
   "preferences": {
@@ -27,6 +38,7 @@
   "fileInput": {
     "label": "Select a character folder (containing its .def file, e.g. kfm.def)",
     "hint": "…or drag and drop a character folder here",
+    "chooseButton": "Choose a folder…",
     "whichFileLegend": "Which file is the character?",
     "loadSelectedButton": "Load selected file",
     "resetButton": "Choose a different folder",
@@ -60,16 +72,19 @@
   },
   "spriteBrowser": {
     "heading": "Sprites ({{count}})",
+    "description": "Browse every sprite of the .sff sheet, one group at a time.",
     "empty": "No sprites found.",
     "groupToggle": "Group {{index}} ({{count}})",
     "loading": "Loading…",
+    "selectHint": "Select a sprite to preview it.",
     "tooltipGroupLabel": "What is a sprite group?",
     "tooltipGroupText": "Sprites sharing the same group index in the .sff sheet."
   },
   "palettePicker": {
     "heading": "Palette",
+    "description": "Preview an external .act palette on every sprite and animation frame.",
     "referencedNone": "This character references no external palette files.",
-    "referencedSome": "This character references {{count}} {{noun}} for player-color variants: {{names}}. Upload one below to preview it.",
+    "referencedSome": "This character references {{count}} {{noun}} for player-color variants. Click one to preview it, or load another file below.",
     "paletteFileSingular": "palette file",
     "paletteFilePlural": "palette files",
     "uploadLabel": "Load palette override (.act)",
@@ -79,10 +94,16 @@
     "statusChecking": "Checking…",
     "errorReadFile": "Could not read the selected file.",
     "tooltipOverrideLabel": "What is a palette override?",
-    "tooltipOverrideText": "An external color table (.act file) you upload, applied to every sprite in place of the character's own colors."
+    "tooltipOverrideText": "An external color table (.act file) you upload, applied to every sprite in place of the character's own colors.",
+    "reasonNotFound": "not found in the selected folder",
+    "reasonAmbiguous": "several files with this name in the folder",
+    "swatchesEmpty": "Each sprite uses its own palette. Load a palette file to see its 256 colours.",
+    "swatchesLabel": "The 256 colours of the active palette",
+    "previewLabel": "Preview of the character with the active palette"
   },
   "animationPlayer": {
-    "heading": "Animation Player",
+    "heading": "Animation",
+    "description": "Play, step and loop any animation frame by frame, with its collision boxes.",
     "empty": "No animations found.",
     "animationSelectLabel": "Animation",
     "animationOption": "Animation {{number}}",
@@ -107,7 +128,8 @@
     "noStandAnimation": "No \"Stand\" animation (Animation 0) found for this character."
   },
   "animationTriggers": {
-    "heading": "In-game Preview",
+    "heading": "In-game preview",
+    "description": "Click an animation to play it in a loop, click it again to stop.",
     "empty": "No animations found.",
     "listLabel": "Animations",
     "nowPlayingNone": "No animation selected.",
@@ -118,7 +140,8 @@
     "triggerButton": "Animation {{number}}"
   },
   "specialMoveList": {
-    "heading": "Special Moves",
+    "heading": "Special moves",
+    "description": "Click a state to play the animation it uses; states with no animation are marked.",
     "empty": "No Statedefs found.",
     "listLabel": "States",
     "nowPlayingNone": "No state selected.",

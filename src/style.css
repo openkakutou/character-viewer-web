@@ -1,4 +1,13 @@
 /*
+ * Layout and hierarchy of the whole app. Every visual value is a
+ * `web-ui-kit` design token (`--wuik-*`) -- nothing hardcoded, so both
+ * themes stay correct with no maintenance here (see backlog items 011, 023,
+ * .vibe/decisions/003-app-shell-adoption-scope.md). The one literal width is
+ * the 640px breakpoint of the kit's own `<wuik-app-shell>`: a media query
+ * cannot read a custom property, and the section list must turn horizontal
+ * at exactly the width the shell restacks (see `NARROW_VIEWPORT_QUERY` in
+ * `shell/workspace-shell.ts`).
+ *
  * Height chain for "no page-level scroll" (backlog item 020): every
  * ancestor from `html`/`body` down to the workspace shell's own nav must
  * have a *definite* height (not just `min-height`, which lets a box grow
@@ -19,50 +28,153 @@ body {
 body {
   height: 100dvh;
   overflow: hidden;
+  background: var(--wuik-color-bg);
+  color: var(--wuik-color-text);
+  font-family: var(--wuik-font-family-base);
+  font-size: var(--wuik-font-size-base);
+  line-height: var(--wuik-line-height-base);
 }
 
 #app {
   height: 100%;
 }
 
-/* Overrides the kit's own `min-height: 100%` (.vibe/decisions/003) with a
-   definite height, closing the height chain above. */
-wuik-app-shell {
-  height: 100%;
+/* `<wuik-button>`'s own `display` rule would otherwise win over the browser's
+   `[hidden] { display: none }` (same pitfall as `.workspace-shell__section`). */
+wuik-button[hidden] {
+  display: none;
 }
 
-/*
- * App-level typography hierarchy for the root frame. Every value is a
- * `web-ui-kit` design token — nothing hardcoded — so this stays correct
- * across both themes with no maintenance here (see backlog item 011,
- * .vibe/decisions/003-app-shell-adoption-scope.md).
- */
+/* Overrides the kit's own `min-height: 100%` (.vibe/decisions/003) with a
+   definite height, closing the height chain above. The kit's grid is
+   `auto 1fr` over the areas "toolbar toolbar" / "sidebar main"; the sidebar
+   slot stays empty here (the section list lives inside the main slot,
+   decision 011), so its column is fixed at nothing. As an `auto` column it
+   would grow to the toolbar's width (the toolbar spans both columns), and a
+   long character name would push the whole page sideways. */
+wuik-app-shell {
+  height: 100%;
+  grid-template-columns: 0 minmax(0, 1fr);
+}
+
+/* Below 640px the kit restacks to a single column ("toolbar", "main",
+   "sidebar"); the override must follow. */
+@media (max-width: 640px) {
+  wuik-app-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 
 .app-title {
-  font-size: var(--wuik-font-size-lg);
+  font-size: var(--wuik-font-size-md);
   font-weight: var(--wuik-font-weight-bold);
+  line-height: var(--wuik-line-height-tight);
+  white-space: nowrap;
+}
+
+.app-version {
+  font-size: var(--wuik-font-size-sm);
+  color: var(--wuik-color-text-muted);
 }
 
 /*
  * Launch screen (backlog item 020): full-frame, centered, no toolbar/
- * sidebar chrome. `height: 100%` closes the chain above; centering uses
- * flexbox so a short viewport shrinks the file-input widget's own
- * container (which scrolls internally, per its existing `overflow-y: auto`
- * lists) rather than the page. See .ux/screens/launch-screen.md.
+ * sidebar chrome. The card's auto margins centre it when it fits and let
+ * the frame scroll (instead of clipping the top) when it does not. See
+ * .ux/screens/launch-screen.md.
  */
 .launch-screen {
   display: flex;
   height: 100%;
-  align-items: center;
-  justify-content: center;
   overflow-y: auto;
   padding: var(--wuik-space-4);
   box-sizing: border-box;
 }
 
-.launch-screen wuik-panel {
-  max-width: 40em;
+.launch-screen__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-5);
   width: 100%;
+  max-width: 36rem;
+  margin: auto;
+}
+
+.launch-screen__title {
+  margin: 0;
+  font-size: var(--wuik-font-size-xl);
+  font-weight: var(--wuik-font-weight-bold);
+  line-height: var(--wuik-line-height-tight);
+}
+
+.launch-screen__intro {
+  margin: var(--wuik-space-2) 0 0;
+  font-size: var(--wuik-font-size-md);
+  color: var(--wuik-color-text-muted);
+}
+
+.launch-screen__features {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--wuik-color-text-muted);
+}
+
+.launch-screen__feature strong {
+  color: var(--wuik-color-text);
+  font-weight: var(--wuik-font-weight-medium);
+}
+
+/*
+ * Toolbar: brand and character name on the left, actions on the right. The
+ * row wraps (instead of the toolbar scrolling sideways) when the actions
+ * no longer fit beside the name, e.g. at 390px.
+ */
+.workspace-shell__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wuik-space-2) var(--wuik-space-3);
+  width: 100%;
+  min-width: 0;
+}
+
+.workspace-shell__brand {
+  display: flex;
+  align-items: baseline;
+  gap: var(--wuik-space-2);
+}
+
+.workspace-shell__character-name {
+  flex: 1 1 8rem;
+  min-width: 0;
+  padding-left: var(--wuik-space-3);
+  border-left: var(--wuik-border-width) solid var(--wuik-color-border);
+  overflow: hidden;
+  font-size: var(--wuik-font-size-md);
+  font-weight: var(--wuik-font-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspace-shell__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wuik-space-2);
+  margin-left: auto;
+}
+
+.workspace-shell__actions wuik-button {
+  white-space: nowrap;
+}
+
+.workspace-shell__preferences-button svg {
+  width: 1.25em;
+  height: 1.25em;
 }
 
 /*
@@ -70,45 +182,106 @@ wuik-app-shell {
  * `<wuik-tabs>` unit (tab-list strip + every `<wuik-tab-panel>` section) is
  * composed as one piece and laid out here as [narrow tab-list column | wide
  * content column] via CSS Grid applied to the component's own host element
- * — see
+ * -- see
  * .vibe/decisions/011-workspace-shell-tabs-composition-and-section-switch-detection.md
  * for why (the component itself has no supported way to split list from
- * content across `<wuik-app-shell>`'s sidebar/main slots).
+ * content across `<wuik-app-shell>`'s sidebar/main slots). Below 640px the
+ * shell turns the list horizontal (`orientation` attribute), and this grid
+ * stacks it over the content.
  */
 .workspace-shell__nav {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   height: 100%;
   min-height: 0;
   overflow: hidden;
 }
 
-.workspace-shell__character-name {
-  margin-left: var(--wuik-space-3);
-  color: var(--wuik-color-text-muted);
+@media (max-width: 640px) {
+  .workspace-shell__nav {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .app-version {
+    display: none;
+  }
 }
 
 /*
- * "Load character…" toolbar action + its dialog (backlog item 021): the
- * dialog hosts the same `.file-input` widget the launch screen uses. Found
- * via frontend-design expert consultation: `<wuik-dialog>`'s own inner
- * `<dialog>` has no width rule of its own (shrink-to-fit, per `web-ui-kit`'s
- * `dialog.ts`), so without a cap the popup would visibly resize between
- * widget states (drop zone vs. the multi-`.def` picker's monospace
- * fieldset) and between locales (French strings run longer). The `.file-input`
- * widget is real light DOM slotted into the dialog's shadow tree, not shadow
- * content itself, so it can be capped directly from here — the same
- * `max-width` the launch screen already applies to this identical widget via
- * `.launch-screen wuik-panel`, so the widget looks and sizes the same on
- * both host surfaces.
+ * `<wuik-tab-panel>` has no shadow root of its own (plain light DOM, see
+ * the ADR above), so its content area can be bounded and made to scroll
+ * internally directly from this stylesheet -- the one place actual
+ * clipping happens, keeping the tab-list column itself unaffected.
+ *
+ * The `display: block` only applies `:not([hidden])` -- `<wuik-tabs>` hides
+ * every non-active panel via the plain `hidden` attribute, which the
+ * browser's own UA stylesheet turns into `display: none`. An unconditional
+ * `display: block` here would have the same (author > UA) specificity and
+ * win the cascade, silently defeating that and showing every section
+ * stacked at once -- caught via real-browser verification, not jsdom.
  */
-.workspace-shell__load-character-button {
-  margin-left: var(--wuik-space-3);
+.workspace-shell__section:not([hidden]) {
+  display: block;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
 }
 
+/*
+ * Every section is one column: its `<wuik-section-header>`, then its
+ * panels. Sections that show a stage (sprites, animation, in-game preview,
+ * special moves) take the remaining height with `flex: 1`; below the
+ * minimum height, or on a narrow viewport, the section scrolls instead.
+ */
+.workspace-shell__section-content {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 32rem;
+  padding: var(--wuik-space-4) var(--wuik-space-5);
+  box-sizing: border-box;
+}
+
+.characteristics-panel,
+.sprite-browser,
+.palette-picker,
+.animation-player,
+.animation-triggers,
+.special-move-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--wuik-space-4);
+  min-height: 0;
+}
+
+@media (max-width: 640px) {
+  .workspace-shell__section-content {
+    height: auto;
+    min-height: 100%;
+    padding: var(--wuik-space-3);
+  }
+}
+
+/*
+ * Load character dialog (backlog item 021) and Preferences dialog (item
+ * 022). `<wuik-dialog>`'s own inner `<dialog>` has no width rule of its own
+ * (shrink-to-fit, per `web-ui-kit`'s `dialog.ts`), so without a cap the
+ * popup would visibly resize between the widget's states (drop zone vs. the
+ * multi-`.def` picker) and between locales (French strings run longer). The
+ * `.file-input` widget is real light DOM slotted into the dialog's shadow
+ * tree, so it can be sized directly from here.
+ */
 .workspace-shell__load-character-dialog .file-input {
-  max-width: 40em;
-  width: 100%;
+  width: min(36rem, 100%);
+}
+
+/* The slotted dialog heading otherwise renders as body text. */
+.workspace-shell__load-character-dialog [slot="heading"],
+.workspace-shell__preferences-dialog [slot="heading"] {
+  font-size: var(--wuik-font-size-lg);
+  font-weight: var(--wuik-font-weight-bold);
 }
 
 /*
@@ -131,86 +304,29 @@ wuik-app-shell {
   border: 0;
 }
 
-/*
- * Preferences popup (backlog item 022): a small icon button next to "Load
- * character…", opening a dialog that hosts the "Beginner mode" toggle. Same
- * width-capping rationale as the load-character dialog above.
- */
-.workspace-shell__preferences-button {
-  margin-left: var(--wuik-space-2);
-}
-
-.workspace-shell__preferences-button svg {
-  width: 1.1em;
-  height: 1.1em;
-}
-
 .preferences-popup__toggle {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
+  flex-direction: column;
   gap: var(--wuik-space-2);
+  min-width: min(20rem, 100%);
 }
 
 .preferences-popup__hint {
-  flex-basis: 100%;
   margin: 0;
   font-size: var(--wuik-font-size-sm);
   color: var(--wuik-color-text-muted);
 }
 
 /*
- * `<wuik-tab-panel>` has no shadow root of its own (plain light DOM, see
- * the ADR above), so its content area can be bounded and made to scroll
- * internally directly from this stylesheet — the one place actual
- * clipping happens, keeping the tab-list column itself unaffected.
- *
- * The `display: block` only applies `:not([hidden])` — `<wuik-tabs>` hides
- * every non-active panel via the plain `hidden` attribute, which the
- * browser's own UA stylesheet turns into `display: none`. An unconditional
- * `display: block` here would have the same (author > UA) specificity and
- * win the cascade, silently defeating that and showing every section
- * stacked at once — caught via real-browser verification, not jsdom.
+ * Character file input (backlog item 015): a folder drop zone, then --
+ * only when the folder holds several `.def` files -- the choice of which
+ * one is the character. Same widget on the launch screen and in the "Load
+ * character..." dialog.
  */
-.workspace-shell__section:not([hidden]) {
-  display: block;
-  height: 100%;
-  min-height: 0;
-  overflow-y: auto;
-}
-
-.workspace-shell__section-content {
-  height: 100%;
-}
-
-/*
- * Character file input (backlog item 015) — folder selection only, a
- * native `<input webkitdirectory>` picker plus a drag-and-drop zone
- * accepting a dropped folder, replacing item 003's 4-slot per-kind picker
- * outright. Every value is a `web-ui-kit` design token — see
- * .vibe/decisions/017-folder-only-input-def-files-parse-and-ported-resolution.md.
- */
-
 .file-input {
   display: flex;
   flex-direction: column;
-  gap: var(--wuik-space-4);
-  padding: var(--wuik-space-4);
-}
-
-.file-input__dropzone {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--wuik-space-2);
-  padding: var(--wuik-space-4);
-  border: 2px dashed var(--wuik-color-border);
-  border-radius: var(--wuik-space-2);
-}
-
-.file-input__dropzone--dragging {
-  border-color: var(--wuik-color-primary);
-  background-color: var(--wuik-color-surface);
+  gap: var(--wuik-space-3);
 }
 
 .file-input__dropzone--loading {
@@ -218,50 +334,43 @@ wuik-app-shell {
 }
 
 .file-input__label {
+  display: block;
+  color: var(--wuik-color-text);
   font-weight: var(--wuik-font-weight-medium);
 }
 
 .file-input__hint {
-  margin: 0;
+  display: block;
+  margin-top: var(--wuik-space-1);
   font-size: var(--wuik-font-size-sm);
-  color: var(--wuik-color-text-muted);
 }
 
-/* The multi-`.def`-candidate picker: a native `<fieldset>`/`<legend>` radio
- * group, shown only while the folder input's own phase is
- * "needs-selection" (view-controlled via `hidden`, not a CSS state
- * selector, since the view already tracks phase). */
+.file-input__choose {
+  display: inline-block;
+  margin-top: var(--wuik-space-3);
+}
+
 .file-input__selection {
   display: flex;
   flex-direction: column;
-  gap: var(--wuik-space-2);
-  padding: var(--wuik-space-2);
-  border-left: 3px solid var(--wuik-color-border);
+  align-items: flex-start;
+  gap: var(--wuik-space-3);
+  padding: var(--wuik-space-4);
+  background: var(--wuik-color-surface);
+  border: var(--wuik-border-width) solid var(--wuik-color-border);
+  border-radius: var(--wuik-radius-card);
 }
 
 /* `display: flex` above has the same specificity as the UA stylesheet's
  * `[hidden] { display: none }` and would otherwise win at equal
- * specificity (author rules beat the UA sheet) — see `character-editor`'s
- * own real-browser-verified fix for the identical pattern. This
- * higher-specificity rule restores the `hidden` attribute's own effect. */
+ * specificity (author rules beat the UA sheet). This higher-specificity
+ * rule restores the `hidden` attribute's own effect. */
 .file-input__selection[hidden] {
   display: none;
 }
 
-.file-input__selection fieldset {
-  display: flex;
-  flex-direction: column;
-  gap: var(--wuik-space-1);
+.file-input__selection-legend {
   margin: 0;
-  padding: 0;
-  border: none;
-  font-family: var(--wuik-font-family-mono);
-  font-size: var(--wuik-font-size-sm);
-}
-
-.file-input__selection legend {
-  padding: 0;
-  font-family: var(--wuik-font-family-base);
   font-weight: var(--wuik-font-weight-medium);
 }
 
@@ -272,56 +381,28 @@ wuik-app-shell {
 }
 
 .file-input__status--error {
-  padding-left: var(--wuik-space-2);
+  padding: var(--wuik-space-2) var(--wuik-space-3);
   color: var(--wuik-color-text);
-  border-left: 3px solid var(--wuik-color-error);
+  background: var(--wuik-color-surface);
+  border-left: var(--wuik-border-width-strong) solid var(--wuik-color-error);
+  border-radius: var(--wuik-radius-control);
 }
 
 .file-input__reset {
   align-self: flex-start;
-  font-size: var(--wuik-font-size-sm);
-  color: var(--wuik-color-text-muted);
-  background: none;
-  border: none;
-  cursor: pointer;
-  text-decoration: underline;
 }
 
 /*
- * Characteristics panel (backlog item 004) — the app's first real content
- * screen. Hierarchy: name (dominant) -> stat cluster (labeled counts,
- * reads as data not prose) -> state list (a scannable grid, not a single
- * long column, since a real character can have 100+ Statedefs).
+ * Characteristics (backlog item 004): the section header carries the name
+ * (dominant) and author; then the counts, the state list and the files,
+ * each in its own panel. The state list is a grid of chips, since a real
+ * character can have 100+ Statedefs.
  */
-
-.characteristics-panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--wuik-space-4);
-  padding: var(--wuik-space-4);
-}
-
-.characteristics-panel__name {
-  margin: 0;
-  font-size: var(--wuik-font-size-xl);
-  font-weight: var(--wuik-font-weight-bold);
-  overflow-wrap: anywhere;
-}
-
-.characteristics-panel__author {
-  margin: 0;
-  font-size: var(--wuik-font-size-sm);
-  color: var(--wuik-color-text-muted);
-  overflow-wrap: anywhere;
-}
-
 .characteristics-panel__stats {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--wuik-space-5);
+  gap: var(--wuik-space-6);
   margin: 0;
-  padding-bottom: var(--wuik-space-3);
-  border-bottom: 1px solid var(--wuik-color-border);
 }
 
 .characteristics-panel__stat {
@@ -337,26 +418,21 @@ wuik-app-shell {
 
 .characteristics-panel__stat dd {
   margin: 0;
-  font-size: var(--wuik-font-size-lg);
-  font-weight: var(--wuik-font-weight-medium);
+  font-size: var(--wuik-font-size-xl);
+  font-weight: var(--wuik-font-weight-bold);
+  line-height: var(--wuik-line-height-tight);
 }
 
 /*
- * No `display` change here for the beginner-mode info-tooltip icon
- * (backlog item 022) -- it's a plain inline child of this `<h3>`, aligned
- * via the icon's own `vertical-align: middle` (see `.info-tooltip` below),
- * not a flex row. Both a wrapping `<div>` *and* `display: flex` directly on
- * this heading were tried first and each shifted this section's overall
- * rendered height by a real, if sub-pixel, amount -- merely switching an
- * otherwise-untouched heading from block to flex display measurably changes
- * how the browser computes its text's own line height, even with the icon
- * `hidden`/`display: none` and contributing zero box of its own. Caught
- * only via real-browser visual-regression verification, never jsdom (which
- * never computes cascaded layout at all).
+ * No `display` change on the heading holding the beginner-mode info-tooltip
+ * icon (backlog item 022) -- it's a plain inline child, aligned via the
+ * icon's own `vertical-align: middle` (see `.info-tooltip` below), not a
+ * flex row.
  */
-.characteristics-panel__states h3 {
-  margin: 0 0 var(--wuik-space-2);
-  font-size: var(--wuik-font-size-base);
+.characteristics-panel__states h3,
+.characteristics-panel__files h3 {
+  margin: 0;
+  font-size: var(--wuik-font-size-md);
   font-weight: var(--wuik-font-weight-medium);
 }
 
@@ -367,12 +443,10 @@ wuik-app-shell {
 
 .characteristics-panel__states-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(3.5em, 1fr));
-  gap: var(--wuik-space-1) var(--wuik-space-2);
-  max-height: 16em;
+  grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
+  gap: var(--wuik-space-2);
   margin: 0;
   padding: 0;
-  overflow-y: auto;
   list-style: none;
   font-family: var(--wuik-font-family-mono);
   font-size: var(--wuik-font-size-sm);
@@ -380,262 +454,119 @@ wuik-app-shell {
 
 .characteristics-panel__states-list li {
   padding: var(--wuik-space-1) var(--wuik-space-2);
-  background-color: var(--wuik-color-surface);
-  border-radius: var(--wuik-space-1);
+  background-color: var(--wuik-color-surface-raised);
+  border-radius: var(--wuik-radius-control);
   text-align: center;
 }
 
-.characteristics-panel__files h3 {
-  margin: 0 0 var(--wuik-space-2);
-  font-size: var(--wuik-font-size-base);
-  font-weight: var(--wuik-font-weight-medium);
-}
-
 .characteristics-panel__files-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--wuik-space-1);
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--wuik-space-1) var(--wuik-space-4);
   margin: 0;
-  font-size: var(--wuik-font-size-sm);
-  color: var(--wuik-color-text-muted);
 }
 
 .characteristics-panel__files-item {
+  display: contents;
+}
+
+.characteristics-panel__files-item dt {
+  color: var(--wuik-color-text-muted);
+}
+
+.characteristics-panel__files-item dd {
+  margin: 0;
+  font-family: var(--wuik-font-family-mono);
+  font-size: var(--wuik-font-size-sm);
   overflow-wrap: anywhere;
 }
 
-.characteristics-panel__files-item dt,
-.characteristics-panel__files-item dd {
-  display: inline;
-  margin: 0;
-}
-
 /*
- * Sprite browser (backlog item 005). Two-pane layout: a scrollable group/
- * sprite list (same max-height + overflow-y:auto convention as the
- * characteristics panel's state list, since a real sheet can hold hundreds
- * of sprites) alongside a fixed-height preview stage, so switching between
- * a tiny icon and a full-body frame never reflows the layout. See
- * .vibe/decisions/007-sprite-preview-raw-canvas-not-wuik-viewport.md for
- * why the preview is a plain <canvas> with a local scale-to-fit instead of
- * web-ui-kit's <wuik-viewport>.
+ * Sprite browser (backlog item 005). Two columns: a scrollable group/sprite
+ * list beside a preview that takes all the remaining room (a real sheet can
+ * hold hundreds of sprites, so the list scrolls inside its own box). The
+ * preview is a `<wuik-viewport>` (zoom/pan), see
+ * .vibe/decisions/007-sprite-preview-raw-canvas-not-wuik-viewport.md.
  */
-
-.sprite-browser {
-  display: flex;
-  flex-direction: column;
-  gap: var(--wuik-space-3);
-  padding: var(--wuik-space-4);
-}
-
-.sprite-browser__empty {
+.sprite-browser__empty,
+.animation-player__empty,
+.animation-triggers__empty,
+.special-move-list__empty {
   margin: 0;
   color: var(--wuik-color-text-muted);
 }
 
-.sprite-browser__body {
-  display: flex;
-  flex-wrap: wrap;
+.sprite-browser__body,
+.animation-triggers__body,
+.special-move-list__body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(14rem, 20rem) minmax(0, 1fr);
   gap: var(--wuik-space-4);
+  min-height: 0;
 }
 
-.sprite-browser__list {
+.sprite-browser__list,
+.animation-triggers__list,
+.special-move-list__list {
   display: flex;
   flex-direction: column;
-  gap: var(--wuik-space-1);
-  min-width: 14em;
-  max-width: 18em;
-  max-height: 16em;
+  min-height: 0;
+  margin: 0;
+  padding: var(--wuik-space-1);
   overflow-y: auto;
+  list-style: none;
+  background: var(--wuik-color-surface);
+  border: var(--wuik-border-width) solid var(--wuik-color-border);
+  border-radius: var(--wuik-radius-card);
+}
+
+.sprite-browser__group-toggle,
+.sprite-browser__sprite,
+.animation-triggers__trigger,
+.special-move-list__trigger {
   font-size: var(--wuik-font-size-sm);
 }
 
-.sprite-browser__group-toggle {
-  padding: var(--wuik-space-1) var(--wuik-space-2);
-  text-align: left;
-  background: none;
-  border: 1px solid var(--wuik-color-border);
-  border-radius: var(--wuik-space-1);
-  color: var(--wuik-color-text);
-  cursor: pointer;
-}
-
 .sprite-browser__sprites {
-  display: flex;
-  flex-direction: column;
-  gap: var(--wuik-space-1);
-  padding-left: var(--wuik-space-3);
+  padding-left: var(--wuik-space-4);
 }
 
 .sprite-browser__sprite {
-  padding: var(--wuik-space-1) var(--wuik-space-2);
-  text-align: left;
   font-family: var(--wuik-font-family-mono);
-  background: none;
-  border: 1px solid transparent;
-  border-radius: var(--wuik-space-1);
-  color: var(--wuik-color-text);
-  cursor: pointer;
 }
 
-.sprite-browser__sprite:hover {
-  background-color: var(--wuik-color-surface);
-}
-
-.sprite-browser__sprite[aria-current="true"] {
-  background-color: var(--wuik-color-surface);
-  border-color: var(--wuik-color-primary);
-  font-weight: var(--wuik-font-weight-medium);
-}
-
-.sprite-browser__preview {
+.sprite-browser__preview,
+.animation-triggers__preview,
+.special-move-list__preview {
   display: flex;
   flex-direction: column;
   gap: var(--wuik-space-2);
-  flex: 1;
-  min-width: 12em;
+  min-height: 0;
+  min-width: 0;
 }
 
 .sprite-browser__viewport {
   display: block;
-  width: 100%;
-  height: 16em;
-  background-color: var(--wuik-color-surface);
-  border: 1px solid var(--wuik-color-border);
-  border-radius: var(--wuik-space-2);
+  flex: 1;
+  min-height: 16rem;
+  background-color: var(--wuik-color-bg);
+  border: var(--wuik-border-width) solid var(--wuik-color-border);
+  border-radius: var(--wuik-radius-control);
 }
 
-.sprite-browser__canvas {
+.sprite-browser__canvas,
+.animation-player__canvas,
+.animation-triggers__canvas,
+.special-move-list__canvas {
   image-rendering: pixelated;
 }
 
-.sprite-browser__preview-status {
-  min-height: 1.2em;
-  margin: 0;
-  font-size: var(--wuik-font-size-sm);
-  color: var(--wuik-color-text-muted);
-}
-
-.sprite-browser__preview-status--error {
-  color: var(--wuik-color-text);
-}
-
-/*
- * Animation player (backlog item 007). Same panel/preview-stage rhythm as
- * the sprite browser above (spacing tokens, stage size, canvas pixelation,
- * status line convention) so the two panels read as one system rather than
- * two different tools stacked together. The controls row sits above the
- * stage instead of a side list, since there is one animation played back at
- * a time rather than many sprites browsed at once. See
- * .vibe/decisions/009-animation-player-timing-looping-and-collision-overlay-design.md
- * for the collision overlay's own color/coordinate-system decisions.
- */
-
-.animation-player {
-  display: flex;
-  flex-direction: column;
-  gap: var(--wuik-space-3);
-  padding: var(--wuik-space-4);
-}
-
-.animation-player__empty {
-  margin: 0;
-  color: var(--wuik-color-text-muted);
-}
-
-.animation-player__controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--wuik-space-3);
-}
-
-.animation-player__toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--wuik-space-1);
-}
-
-.animation-player__frame-counter {
-  margin: 0 0 0 auto;
-  font-family: var(--wuik-font-family-mono);
-  font-size: var(--wuik-font-size-sm);
-  color: var(--wuik-color-text-muted);
-}
-
-.animation-player__stage {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 16em;
-  background-color: var(--wuik-color-surface);
-  border: 1px solid var(--wuik-color-border);
-  border-radius: var(--wuik-space-2);
-}
-
-.animation-player__canvas {
-  image-rendering: pixelated;
-}
-
-.animation-player__preview-status {
-  min-height: 1.2em;
-  margin: 0;
-  font-size: var(--wuik-font-size-sm);
-  color: var(--wuik-color-text-muted);
-}
-
-.animation-player__preview-status--error {
-  color: var(--wuik-color-text);
-}
-
-.animation-player__preview-status--blank {
-  font-style: italic;
-}
-
-/*
- * GIF export (backlog item 014). Its own row below the stage/status rather
- * than folded into `__controls` above it — these two actions produce a
- * downloadable file rather than changing what's currently previewed, so
- * they read as a distinct group. "Export Stand" is styled as a secondary
- * action (outline, not filled) so the two buttons stay visually
- * distinguishable at a glance — confirmed via frontend-design expert
- * consultation for this item, whose own risk was a same-styled pair being a
- * mis-click source since both downloads look identical until opened.
- */
-
-.animation-player__export {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--wuik-space-3);
-}
-
-.animation-player__export-gif,
-.animation-player__export-stand {
-  font: inherit;
-  padding: var(--wuik-space-1) var(--wuik-space-3);
-  border-radius: var(--wuik-space-1);
-  cursor: pointer;
-}
-
-.animation-player__export-gif:disabled,
-.animation-player__export-stand:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-
-.animation-player__export-gif {
-  color: var(--wuik-color-on-primary);
-  background-color: var(--wuik-color-primary);
-  border: 1px solid var(--wuik-color-primary);
-}
-
-.animation-player__export-stand {
-  color: var(--wuik-color-text);
-  background-color: transparent;
-  border: 1px solid var(--wuik-color-border);
-}
-
+.sprite-browser__preview-status,
+.animation-player__preview-status,
+.animation-triggers__status,
+.special-move-list__status,
+.palette-picker__status,
 .animation-player__export-status {
   min-height: 1.2em;
   margin: 0;
@@ -643,267 +574,225 @@ wuik-app-shell {
   color: var(--wuik-color-text-muted);
 }
 
-.animation-player__export-status--error {
+.animation-player__preview-status--blank,
+.animation-triggers__status--blank,
+.special-move-list__status--blank,
+.special-move-list__status--unavailable {
+  font-style: italic;
+}
+
+.sprite-browser__preview-status--error,
+.animation-player__preview-status--error,
+.animation-player__export-status--error,
+.animation-triggers__status--error,
+.special-move-list__status--error {
   color: var(--wuik-color-text);
 }
 
 /*
- * In-game preview / animation triggers (backlog item 008). Same panel/stage
- * rhythm as the sprite browser and animation player above; the list sits on
- * one side (independently scrollable, same sizing as the sprite browser's
- * own group list) with the preview stage on the other, since triggering is
- * the only control here — no dropdown/step/loop/collision-overlay chrome,
- * see .vibe/decisions/012-in-game-preview-trigger-buttons-loop-and-stop-toggle.md.
+ * Animation player (backlog item 007): one panel holding the controls row,
+ * the stage and its status. The GIF exports sit in the section header's
+ * actions slot (backlog item 014), their status line under the buttons. See
+ * .vibe/decisions/009-animation-player-timing-looping-and-collision-overlay-design.md
+ * for the collision overlay's own color/coordinate-system decisions.
  */
-.animation-triggers {
+.animation-player__workbench {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: var(--wuik-space-3);
-  padding: var(--wuik-space-4);
+  min-height: 0;
 }
 
-.animation-triggers__empty {
-  margin: 0;
-  color: var(--wuik-color-text-muted);
-}
-
-.animation-triggers__body {
+.animation-player__controls {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--wuik-space-4);
+  align-items: flex-end;
+  gap: var(--wuik-space-3);
 }
 
-.animation-triggers__list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--wuik-space-1);
-  min-width: 12em;
-  max-width: 16em;
-  max-height: 20em;
-  overflow-y: auto;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.animation-triggers__item {
-  margin: 0;
-}
-
-.animation-triggers__trigger {
-  width: 100%;
-  padding: var(--wuik-space-1) var(--wuik-space-2);
-  text-align: left;
-  background: none;
-  border: 1px solid var(--wuik-color-border);
-  border-radius: var(--wuik-space-1);
-  color: var(--wuik-color-text);
-  cursor: pointer;
-}
-
-.animation-triggers__trigger:hover {
-  background-color: var(--wuik-color-surface);
-}
-
-.animation-triggers__trigger[aria-pressed="true"] {
-  background-color: var(--wuik-color-surface);
-  border-color: var(--wuik-color-primary);
-  font-weight: var(--wuik-font-weight-medium);
-}
-
-.animation-triggers__preview {
-  display: flex;
-  flex-direction: column;
-  gap: var(--wuik-space-2);
-  flex: 1;
-  min-width: 12em;
-}
-
-.animation-triggers__now-playing {
-  margin: 0;
-  font-weight: var(--wuik-font-weight-medium);
-}
-
-.animation-triggers__stage {
+.animation-player__toggle {
   display: flex;
   align-items: center;
-  justify-content: center;
-  height: 16em;
-  background-color: var(--wuik-color-surface);
-  border: 1px solid var(--wuik-color-border);
-  border-radius: var(--wuik-space-2);
+  gap: var(--wuik-space-1);
+  min-height: var(--wuik-control-height);
 }
 
-.animation-triggers__canvas {
-  image-rendering: pixelated;
-}
-
-.animation-triggers__status {
-  min-height: 1.2em;
-  margin: 0;
+.animation-player__frame-counter {
+  align-self: center;
+  margin: 0 0 0 auto;
+  font-family: var(--wuik-font-family-mono);
   font-size: var(--wuik-font-size-sm);
   color: var(--wuik-color-text-muted);
 }
 
-.animation-triggers__status--error {
-  color: var(--wuik-color-text);
+.animation-player__stage,
+.animation-triggers__stage,
+.special-move-list__stage {
+  display: block;
+  flex: 1;
+  min-height: 18rem;
+  background-color: var(--wuik-color-bg);
+  border: var(--wuik-border-width) solid var(--wuik-color-border);
+  border-radius: var(--wuik-radius-control);
 }
 
-.animation-triggers__status--blank {
-  font-style: italic;
+.animation-player__export {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--wuik-space-2);
+}
+
+.animation-player__export-status {
+  flex-basis: 100%;
+  text-align: right;
 }
 
 /*
- * Special Moves list (backlog item 009). A near-twin of the in-game
- * preview/animation triggers block above — its own section, own stage —
- * see .vibe/decisions/013-special-moves-own-section-not-merged-into-in-game-preview.md.
- * The only new pieces are `__hint` (a muted inline cue on a list row with
- * no resolvable animation, never a disabled-looking row) and
- * `--unavailable` (the distinct, non-error status shown once such a row is
- * clicked).
+ * In-game preview / animation triggers (backlog item 008) and Special Moves
+ * (item 009): a list of rows on one side, the stage on the other. A playing
+ * row is `selected` (accent bar), see
+ * .vibe/decisions/012-in-game-preview-trigger-buttons-loop-and-stop-toggle.md
+ * and .vibe/decisions/013-special-moves-own-section-not-merged-into-in-game-preview.md.
  */
-.special-move-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--wuik-space-3);
-  padding: var(--wuik-space-4);
-}
-
-.special-move-list__empty {
-  margin: 0;
-  color: var(--wuik-color-text-muted);
-}
-
-.special-move-list__body {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--wuik-space-4);
-}
-
-.special-move-list__list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--wuik-space-1);
-  min-width: 12em;
-  max-width: 16em;
-  max-height: 20em;
-  overflow-y: auto;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
+.animation-triggers__item,
 .special-move-list__item {
   margin: 0;
 }
 
-.special-move-list__trigger {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--wuik-space-2);
-  width: 100%;
-  padding: var(--wuik-space-1) var(--wuik-space-2);
-  text-align: left;
-  background: none;
-  border: 1px solid var(--wuik-color-border);
-  border-radius: var(--wuik-space-1);
-  color: var(--wuik-color-text);
-  cursor: pointer;
-}
-
-.special-move-list__trigger:hover {
-  background-color: var(--wuik-color-surface);
-}
-
-.special-move-list__trigger[aria-pressed="true"] {
-  background-color: var(--wuik-color-surface);
-  border-color: var(--wuik-color-primary);
+.animation-triggers__now-playing,
+.special-move-list__now-playing {
+  margin: 0;
   font-weight: var(--wuik-font-weight-medium);
 }
 
 .special-move-list__hint {
   font-size: var(--wuik-font-size-sm);
   font-style: italic;
-  color: var(--wuik-color-text-muted);
-}
-
-.special-move-list__preview {
-  display: flex;
-  flex-direction: column;
-  gap: var(--wuik-space-2);
-  flex: 1;
-  min-width: 12em;
-}
-
-.special-move-list__now-playing {
-  margin: 0;
-  font-weight: var(--wuik-font-weight-medium);
-}
-
-.special-move-list__stage {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 16em;
-  background-color: var(--wuik-color-surface);
-  border: 1px solid var(--wuik-color-border);
-  border-radius: var(--wuik-space-2);
-}
-
-.special-move-list__canvas {
-  image-rendering: pixelated;
-}
-
-.special-move-list__status {
-  min-height: 1.2em;
-  margin: 0;
-  font-size: var(--wuik-font-size-sm);
-  color: var(--wuik-color-text-muted);
-}
-
-.special-move-list__status--error {
-  color: var(--wuik-color-text);
-}
-
-.special-move-list__status--blank,
-.special-move-list__status--unavailable {
-  font-style: italic;
 }
 
 /*
- * Palette picker (backlog item 006). No error-state modifier class here —
- * unlike the sprite browser/animation player's own preview status, this
- * panel's status text is always either neutral (idle/active-override) or
- * the WASM bridge's own validation error; see .vibe/decisions/010.
+ * Palette picker (backlog item 006): the referenced palette files, then
+ * the upload action with its status. No error-state modifier class on the
+ * status -- it is always either neutral or the WASM bridge's own validation
+ * error; see .vibe/decisions/010.
  */
-.palette-picker {
-  display: flex;
-  flex-direction: column;
-  gap: var(--wuik-space-2);
-  padding: var(--wuik-space-4);
-}
-
 .palette-picker__referenced {
   margin: 0;
-  font-size: var(--wuik-font-size-sm);
   color: var(--wuik-color-text-muted);
 }
 
-.palette-picker__upload-row {
+.palette-picker__referenced-names {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--wuik-space-2);
+  margin: var(--wuik-space-3) 0 0;
+  padding: 0;
+  list-style: none;
 }
 
-.palette-picker__upload-label {
-  font-weight: var(--wuik-font-weight-medium);
+.palette-picker__referenced-name {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--wuik-space-1);
+  min-width: 0;
 }
 
-.palette-picker__status {
-  min-height: 1.2em;
-  margin: 0;
+.palette-picker__referenced-name wuik-button {
+  font-family: var(--wuik-font-family-mono);
+  font-size: var(--wuik-font-size-sm);
+}
+
+.palette-picker__reason {
   font-size: var(--wuik-font-size-sm);
   color: var(--wuik-color-text-muted);
+  font-style: italic;
+}
+
+/* The live preview beside the palette's colours. */
+.palette-picker__workbench {
+  display: grid;
+  grid-template-columns: minmax(14rem, 22rem) minmax(0, 1fr);
+  gap: var(--wuik-space-4);
+}
+
+.palette-picker__preview {
+  display: block;
+  min-height: 20rem;
+  background-color: var(--wuik-color-bg);
+  border: var(--wuik-border-width) solid var(--wuik-color-border);
+  border-radius: var(--wuik-radius-control);
+}
+
+/* `display: block` above would defeat the `hidden` attribute (no sprite to show). */
+.palette-picker__preview[hidden] {
+  display: none;
+}
+
+.palette-picker__controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-3);
+  min-width: 0;
+}
+
+.palette-picker__swatches {
+  display: grid;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  max-width: 18rem;
+}
+
+.palette-picker__swatch {
+  aspect-ratio: 1;
+  border: var(--wuik-border-width) solid var(--wuik-color-border);
+}
+
+.palette-picker__swatches-empty {
+  margin: 0;
+  color: var(--wuik-color-text-muted);
+}
+
+.palette-picker__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wuik-space-2);
+}
+
+/*
+ * Below 640px the lists sit above their stage instead of beside it, each
+ * list capped so the stage stays on screen.
+ */
+@media (max-width: 640px) {
+  .sprite-browser__body,
+  .animation-triggers__body,
+  .special-move-list__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sprite-browser__list,
+  .animation-triggers__list,
+  .special-move-list__list {
+    max-height: 14rem;
+  }
+
+  .animation-player__frame-counter {
+    margin-left: 0;
+  }
+
+  .palette-picker__workbench {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The viewport has no size of its own: once the section is no longer a
+     fixed-height column it needs an explicit height. */
+  .animation-player__stage,
+  .animation-triggers__stage,
+  .special-move-list__stage {
+    flex: none;
+    height: 22rem;
+  }
 }
 
 /*
@@ -952,8 +841,8 @@ wuik-app-shell {
 }
 
 .info-tooltip__trigger:focus-visible {
-  outline: 2px solid var(--wuik-color-focus);
-  outline-offset: 2px;
+  outline: var(--wuik-focus-ring-width) solid var(--wuik-color-focus);
+  outline-offset: var(--wuik-focus-ring-offset);
 }
 
 .info-tooltip__trigger svg {
@@ -966,7 +855,7 @@ wuik-app-shell {
   z-index: 10;
   max-width: 20em;
   padding: var(--wuik-space-1) var(--wuik-space-2);
-  border: 1px solid var(--wuik-color-border);
+  border: var(--wuik-border-width) solid var(--wuik-color-border);
   border-radius: var(--wuik-space-1);
   background: var(--wuik-color-surface);
   color: var(--wuik-color-text);

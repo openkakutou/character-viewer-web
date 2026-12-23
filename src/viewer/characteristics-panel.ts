@@ -32,23 +32,21 @@ export function renderCharacteristicsPanel(
   root.replaceChildren();
   if (character === null) return;
 
-  const panel = document.createElement("wuik-panel");
+  const panel = document.createElement("div");
   panel.className = "characteristics-panel";
 
-  const name = document.createElement("h2");
-  name.className = "characteristics-panel__name";
-  name.textContent = character.name;
-
+  // The character's name is this section's heading, its author the one
+  // line of description under it (omitted when the .def has none).
+  const header = document.createElement("wuik-section-header");
+  header.className = "characteristics-panel__header";
+  header.setAttribute("heading", character.name);
   const trimmedAuthor = character.author.trim();
-  const author = trimmedAuthor === "" ? null : document.createElement("p");
-  if (author !== null) {
-    author.className = "characteristics-panel__author";
-    author.textContent = t(
-      "characteristicsPanel.authorLabel",
-      "Author: {{name}}",
-      {
+  if (trimmedAuthor !== "") {
+    header.setAttribute(
+      "description",
+      t("characteristicsPanel.authorLabel", "Author: {{name}}", {
         name: trimmedAuthor,
-      },
+      }),
     );
   }
 
@@ -57,8 +55,11 @@ export function renderCharacteristicsPanel(
     0,
   );
 
+  const statsPanel = document.createElement("wuik-panel");
+  statsPanel.className = "characteristics-panel__stats-panel";
   const stats = document.createElement("dl");
   stats.className = "characteristics-panel__stats";
+  statsPanel.appendChild(stats);
   stats.append(
     buildStat(
       "animations",
@@ -72,7 +73,7 @@ export function renderCharacteristicsPanel(
     ),
   );
 
-  const statesSection = document.createElement("section");
+  const statesSection = document.createElement("wuik-panel");
   statesSection.className = "characteristics-panel__states";
 
   const sortedStateNumbers = character.stateDefs
@@ -80,6 +81,7 @@ export function renderCharacteristicsPanel(
     .sort((a, b) => a - b);
 
   const heading = document.createElement("h3");
+  heading.slot = "header";
   heading.textContent = t(
     "characteristicsPanel.statesHeading",
     "States ({{count}})",
@@ -131,9 +133,7 @@ export function renderCharacteristicsPanel(
 
   const filesSection = buildFilesSection(character);
 
-  panel.append(name);
-  if (author !== null) panel.append(author);
-  panel.append(stats, statesSection);
+  panel.append(header, statsPanel, statesSection);
   if (filesSection !== null) panel.append(filesSection);
   root.appendChild(panel);
 }
@@ -179,10 +179,11 @@ function buildFilesSection(character: CharacterData): HTMLElement | null {
 
   if (entries.length === 0) return null;
 
-  const section = document.createElement("section");
+  const section = document.createElement("wuik-panel");
   section.className = "characteristics-panel__files";
 
   const heading = document.createElement("h3");
+  heading.slot = "header";
   heading.textContent = t("characteristicsPanel.filesHeading", "Files");
   section.appendChild(heading);
 

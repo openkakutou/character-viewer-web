@@ -10,18 +10,33 @@
 // referenced `.act` file. See
 // .vibe/decisions/010-palette-picker-scope-and-external-override-only.md.
 import { onLocaleChange, t } from "../i18n/i18n.ts";
-import { readFileAsBytes } from "../input/character-file-input.ts";
+import {
+  readFileAsBytes,
+  resolveReferencedFile,
+} from "../input/character-file-input.ts";
+import type { GatheredFile } from "../input/folder-entries.ts";
 import { createInfoTooltip } from "../preferences/info-tooltip.ts";
 import {
   type SpritePixelResult,
   type WasmBridgeOptions,
   resolveSpritePixels as defaultResolveSpritePixels,
 } from "../wasm/bridge.ts";
-import type { CharacterData } from "../wasm/types.ts";
+import type { CharacterData, Sprite } from "../wasm/types.ts";
+import { defaultDrawPixels } from "./sprite-browser.ts";
+import { createViewportFit } from "./viewport-fit.ts";
 
 export interface PalettePickerOptions {
   /** Called with the newly validated override bytes, or `null` on reset — the caller (`app`) forwards this to the sprite browser's and animation player's own `setPaletteOverride`. */
   onPaletteChange: (overridePaletteBytes: Uint8Array | null) => void;
+  /** Every file of the folder the character was loaded from: the palette files the character names are looked up in it. Defaults to none (every named file then shows as missing). */
+  folderFiles?: readonly GatheredFile[];
+  /** Draws the preview sprite. Defaults to the real canvas 2D draw; injectable for testing. */
+  drawPixels?: (
+    canvas: HTMLCanvasElement,
+    pixels: Uint8Array,
+    width: number,
+    height: number,
+  ) => void;
   /** Reads the uploaded File's bytes. Defaults to the real FileReader-based read; injectable for testing. */
   readFileBytes?: (file: File) => Promise<Uint8Array>;
   /** Probe-resolves the uploaded bytes against a real sprite to validate them. Defaults to the real WASM bridge; injectable for testing. */
@@ -45,6 +60,8 @@ export interface PalettePickerOptions {
 let currentUnsubscribeLocaleChange: (() => void) | undefined;
 /** Same "torn down at top of every call" shape, for the beginner-mode tooltip's own subscription (backlog item 022). */
 let currentDestroyOverrideTooltip: (() => void) | undefined;
+/** Same shape, for the preview viewport's size watcher. */
+let currentDestroyPreviewFit: (() => void) | undefined;
 
 function formatReferenced(character: CharacterData): string {
   const count = character.palettes.length;
@@ -62,9 +79,48 @@ function formatReferenced(character: CharacterData): string {
   );
   return t(
     "palettePicker.referencedSome",
-    "This character references {{count}} {{noun}} for player-color variants: {{names}}. Upload one below to preview it.",
-    { count: String(count), noun, names: character.palettes.join(", ") },
+    "This character references {{count}} {{noun}} for player-color variants. Click one to preview it, or load another file below.",
+    { count: String(count), noun },
   );
+}
+
+/** Why a palette file the character names cannot be applied from the folder. */
+type TagProblem = "not-found" | "ambiguous";
+
+interface ReferencedTag {
+  button: HTMLElement;
+  reason: HTMLElement | null;
+  problem: TagProblem | null;
+  file: File | null;
+}
+
+function reasonText(problem: TagProblem): string {
+  if (problem === "ambiguous") {
+    return t(
+      "palettePicker.reasonAmbiguous",
+      "several files with this name in the folder",
+    );
+  }
+  return t("palettePicker.reasonNotFound", "not found in the selected folder");
+}
+
+/** The palette file standing for the character's own palette 0 in the preview: sprite (0, 0), else the first of the sheet. */
+function findPreviewSprite(character: CharacterData): Sprite | null {
+  const all = character.sprites.flatMap((group) => group.sprites);
+  const standing = all.find(
+    (sprite) => sprite.group === 0 && sprite.image === 0,
+  );
+  return standing ?? all[0] ?? null;
+}
+
+/** A palette's colour at `index`: an `.act` stores its 256 triplets in reverse index order (the first triplet is index 255), as the `sff` library decodes it. */
+function actColor(bytes: Uint8Array, index: number): [number, number, number] {
+  const offset = (255 - index) * 3;
+  return [bytes[offset], bytes[offset + 1], bytes[offset + 2]];
+}
+
+function hex(value: number): string {
+  return value.toString(16).padStart(2, "0");
 }
 
 /**
@@ -83,6 +139,8 @@ export function renderPalettePicker(
   currentUnsubscribeLocaleChange = undefined;
   currentDestroyOverrideTooltip?.();
   currentDestroyOverrideTooltip = undefined;
+  currentDestroyPreviewFit?.();
+  currentDestroyPreviewFit = undefined;
   root.replaceChildren();
   if (character === null || sffBytes === null) return;
   const sffBytesNonNull: Uint8Array = sffBytes;
@@ -97,41 +155,21 @@ export function renderPalettePicker(
   // ADR for why a probe-resolve, not a byte-length check.
   const probeSprite = characterNonNull.sprites[0]?.sprites[0] ?? null;
 
-  const panel = document.createElement("wuik-panel");
+  const panel = document.createElement("div");
   panel.className = "palette-picker";
 
-  const heading = document.createElement("h3");
-  heading.textContent = t("palettePicker.heading", "Palette");
-  panel.appendChild(heading);
-
-  const referenced = document.createElement("p");
-  referenced.className = "palette-picker__referenced";
-  referenced.textContent = formatReferenced(characterNonNull);
-  panel.appendChild(referenced);
-
-  const uploadLabel = document.createElement("label");
-  uploadLabel.className = "palette-picker__upload-label";
-  uploadLabel.textContent = t(
-    "palettePicker.uploadLabel",
-    "Load palette override (.act)",
+  const header = document.createElement("wuik-section-header");
+  header.className = "palette-picker__header";
+  header.setAttribute("heading", t("palettePicker.heading", "Palette"));
+  header.setAttribute(
+    "description",
+    t(
+      "palettePicker.description",
+      "Preview an external .act palette on every sprite and animation frame.",
+    ),
   );
-  // Kept as its own reference: the input is appended as a sibling node
-  // right after it, so this label's own text can't simply be reset via
-  // `uploadLabel.textContent = ...` again later without also destroying
-  // (and needing to re-append) that child input.
-  const uploadLabelText = uploadLabel.firstChild;
-  const uploadInput = document.createElement("input");
-  uploadInput.type = "file";
-  uploadInput.accept = ".act";
-  uploadInput.className = "palette-picker__upload-input";
-  uploadLabel.appendChild(uploadInput);
-
-  const uploadRow = document.createElement("div");
-  uploadRow.className = "palette-picker__upload-row";
-  uploadRow.appendChild(uploadLabel);
   // Beginner-mode tooltip (backlog item 022): explains what a palette
-  // override is -- a sibling of the label, not nested inside it, so the
-  // icon's own click doesn't also activate the label's wrapped file input.
+  // override is, in the header's help slot beside the heading.
   const overrideTooltip = createInfoTooltip(
     t(
       "palettePicker.tooltipOverrideText",
@@ -139,9 +177,69 @@ export function renderPalettePicker(
     ),
     t("palettePicker.tooltipOverrideLabel", "What is a palette override?"),
   );
-  uploadRow.appendChild(overrideTooltip.element);
-  panel.appendChild(uploadRow);
   currentDestroyOverrideTooltip = overrideTooltip.destroy;
+  overrideTooltip.element.slot = "help";
+  header.appendChild(overrideTooltip.element);
+
+  const referencedPanel = document.createElement("wuik-panel");
+  referencedPanel.className = "palette-picker__referenced-panel";
+  const referenced = document.createElement("p");
+  referenced.className = "palette-picker__referenced";
+  referenced.textContent = formatReferenced(characterNonNull);
+  referencedPanel.appendChild(referenced);
+  const folderFiles = options.folderFiles ?? [];
+  const tags: ReferencedTag[] = [];
+  if (characterNonNull.palettes.length > 0) {
+    const list = document.createElement("ul");
+    list.className = "palette-picker__referenced-names";
+    for (const name of characterNonNull.palettes) {
+      const resolution = resolveReferencedFile(name, folderFiles);
+      const file =
+        resolution.status === "success" ? resolution.entry.file : null;
+      let problem: TagProblem | null = null;
+      if (resolution.status === "ambiguous") problem = "ambiguous";
+      if (resolution.status === "not-found") problem = "not-found";
+      if (resolution.status === "no-reference") problem = "not-found";
+      const item = document.createElement("li");
+      item.className = "palette-picker__referenced-name";
+      const button = document.createElement("wuik-button");
+      button.setAttribute("variant", "secondary");
+      button.textContent = name;
+      item.appendChild(button);
+      let reason: HTMLElement | null = null;
+      if (problem !== null) {
+        button.toggleAttribute("disabled", true);
+        reason = document.createElement("span");
+        reason.className = "palette-picker__reason";
+        reason.textContent = reasonText(problem);
+        item.appendChild(reason);
+      }
+      button.addEventListener("click", () => {
+        if (file !== null) void handleUpload(file);
+      });
+      tags.push({ button, reason, problem, file });
+      list.appendChild(item);
+    }
+    referencedPanel.appendChild(list);
+  }
+
+  // The file picker itself stays a native `<input type="file">` (the
+  // browser offers no other way to open one) but is never shown: a visible
+  // `<wuik-button>` opens it.
+  const uploadInput = document.createElement("input");
+  uploadInput.type = "file";
+  uploadInput.accept = ".act";
+  uploadInput.hidden = true;
+  uploadInput.className = "palette-picker__upload-input";
+
+  const uploadButton = document.createElement("wuik-button");
+  uploadButton.className = "palette-picker__upload-button";
+  uploadButton.dataset.action = "upload-palette";
+  uploadButton.textContent = t(
+    "palettePicker.uploadLabel",
+    "Load palette override (.act)",
+  );
+  uploadButton.addEventListener("click", () => uploadInput.click());
 
   const status = document.createElement("p");
   status.className = "palette-picker__status";
@@ -156,11 +254,52 @@ export function renderPalettePicker(
     "Reset to character's own palette",
   );
 
-  panel.append(status, resetButton);
+  const actions = document.createElement("div");
+  actions.className = "palette-picker__actions";
+  actions.append(uploadButton, resetButton, uploadInput);
+
+  // Live preview: the character's standing sprite, recoloured by whatever
+  // palette is active, next to that palette's 256 colours.
+  const previewSprite = findPreviewSprite(characterNonNull);
+  const previewViewport = document.createElement("wuik-viewport");
+  previewViewport.className = "palette-picker__preview";
+  previewViewport.setAttribute(
+    "label",
+    t(
+      "palettePicker.previewLabel",
+      "Preview of the character with the active palette",
+    ),
+  );
+  const previewCanvas = document.createElement("canvas");
+  previewCanvas.className = "palette-picker__preview-canvas";
+  previewCanvas.hidden = true;
+  previewViewport.appendChild(previewCanvas);
+  previewViewport.hidden = previewSprite === null;
+  const previewFit = createViewportFit(previewViewport);
+  currentDestroyPreviewFit = previewFit.destroy;
+
+  const swatchesBox = document.createElement("div");
+  swatchesBox.className = "palette-picker__colors";
+
+  const controls = document.createElement("div");
+  controls.className = "palette-picker__controls";
+  controls.append(actions, status, swatchesBox);
+
+  const overridePanel = document.createElement("wuik-panel");
+  overridePanel.className = "palette-picker__override-panel";
+  const workbench = document.createElement("div");
+  workbench.className = "palette-picker__workbench";
+  workbench.append(previewViewport, controls);
+  overridePanel.appendChild(workbench);
+
+  panel.append(header, referencedPanel, overridePanel);
   root.appendChild(panel);
 
   let activeFileName: string | null = null;
+  let activeBytes: Uint8Array | null = null;
   let requestToken = 0;
+  let previewToken = 0;
+  const drawPixels = options.drawPixels ?? defaultDrawPixels;
   // Whether `status` is currently showing one of this module's own
   // translatable texts ("idle" — using-own/active-override, computed from
   // `activeFileName` — or "checking") — retranslated on a locale change; a
@@ -179,8 +318,84 @@ export function renderPalettePicker(
         )
       : t("palettePicker.statusUsingOwn", "Using each sprite's own palette.");
     resetButton.toggleAttribute("disabled", activeFileName === null);
+    for (const tag of tags) {
+      tag.button.toggleAttribute(
+        "pressed",
+        tag.file !== null && tag.file.name === activeFileName,
+      );
+    }
   }
   refreshStatusAndReset();
+
+  /** The 256 colours of the active override, or a line saying sprites use their own palette. */
+  function renderSwatches(): void {
+    swatchesBox.replaceChildren();
+    if (activeBytes === null) {
+      const empty = document.createElement("p");
+      empty.className = "palette-picker__swatches-empty";
+      empty.textContent = t(
+        "palettePicker.swatchesEmpty",
+        "Each sprite uses its own palette. Load a palette file to see its 256 colours.",
+      );
+      swatchesBox.appendChild(empty);
+      return;
+    }
+    const list = document.createElement("div");
+    list.className = "palette-picker__swatches";
+    list.setAttribute("role", "img");
+    list.setAttribute(
+      "aria-label",
+      t("palettePicker.swatchesLabel", "The 256 colours of the active palette"),
+    );
+    for (let index = 0; index < 256; index++) {
+      const [red, green, blue] = actColor(activeBytes, index);
+      const swatch = document.createElement("span");
+      swatch.className = "palette-picker__swatch";
+      swatch.style.backgroundColor = `rgb(${red}, ${green}, ${blue})`;
+      swatch.title = `${index}: #${hex(red)}${hex(green)}${hex(blue)}`;
+      list.appendChild(swatch);
+    }
+    swatchesBox.appendChild(list);
+  }
+  renderSwatches();
+
+  /** Draws the preview sprite with the active override (or its own colours); a newer call discards an older one still decoding. */
+  async function refreshPreview(): Promise<void> {
+    if (previewSprite === null) return;
+    const token = ++previewToken;
+    try {
+      const [result] = await resolvePixels(
+        sffBytesNonNull,
+        [[previewSprite.group, previewSprite.image]],
+        activeBytes,
+        options.bridgeOptions,
+      );
+      if (token !== previewToken) return;
+      if (!result.ok) {
+        previewCanvas.hidden = true;
+        return;
+      }
+      drawPixels(previewCanvas, result.pixels, result.width, result.height);
+      previewCanvas.hidden = false;
+      previewFit.fit();
+    } catch {
+      if (token === previewToken) previewCanvas.hidden = true;
+    }
+  }
+  void refreshPreview();
+
+  /** Makes `bytes` (from `fileName`) the active override everywhere on the page. */
+  function applyOverride(
+    fileName: string | null,
+    bytes: Uint8Array | null,
+  ): void {
+    activeFileName = fileName;
+    activeBytes = bytes;
+    options.onPaletteChange(bytes);
+    refreshStatusAndReset();
+    renderSwatches();
+    void refreshPreview();
+  }
 
   async function handleUpload(file: File): Promise<void> {
     const token = ++requestToken;
@@ -205,9 +420,7 @@ export function renderPalettePicker(
       // Nothing to probe-validate against — accept optimistically, the
       // sprite browser/animation player will surface a decode error later
       // if it's actually malformed once something is shown with it.
-      activeFileName = file.name;
-      options.onPaletteChange(bytes);
-      refreshStatusAndReset();
+      applyOverride(file.name, bytes);
       return;
     }
 
@@ -225,9 +438,7 @@ export function renderPalettePicker(
       return; // active override (if any) is left unchanged
     }
 
-    activeFileName = file.name;
-    options.onPaletteChange(bytes);
-    refreshStatusAndReset();
+    applyOverride(file.name, bytes);
   }
 
   uploadInput.addEventListener("change", () => {
@@ -242,9 +453,7 @@ export function renderPalettePicker(
   resetButton.addEventListener("click", () => {
     if (activeFileName === null) return;
     requestToken++; // discard any in-flight upload's result
-    activeFileName = null;
-    options.onPaletteChange(null);
-    refreshStatusAndReset();
+    applyOverride(null, null);
   });
 
   // Live locale switching (backlog item 018): static labels always
@@ -252,14 +461,32 @@ export function renderPalettePicker(
   // showing this module's own translatable text ("idle"/"checking"/
   // "read-error") — a raw WASM/bridge probe error is left untouched.
   currentUnsubscribeLocaleChange = onLocaleChange(() => {
-    heading.textContent = t("palettePicker.heading", "Palette");
+    header.setAttribute("heading", t("palettePicker.heading", "Palette"));
+    header.setAttribute(
+      "description",
+      t(
+        "palettePicker.description",
+        "Preview an external .act palette on every sprite and animation frame.",
+      ),
+    );
     referenced.textContent = formatReferenced(characterNonNull);
-    if (uploadLabelText) {
-      uploadLabelText.textContent = t(
-        "palettePicker.uploadLabel",
-        "Load palette override (.act)",
-      );
+    previewViewport.setAttribute(
+      "label",
+      t(
+        "palettePicker.previewLabel",
+        "Preview of the character with the active palette",
+      ),
+    );
+    for (const tag of tags) {
+      if (tag.reason !== null && tag.problem !== null) {
+        tag.reason.textContent = reasonText(tag.problem);
+      }
     }
+    renderSwatches();
+    uploadButton.textContent = t(
+      "palettePicker.uploadLabel",
+      "Load palette override (.act)",
+    );
     resetButton.textContent = t(
       "palettePicker.resetButton",
       "Reset to character's own palette",

@@ -84,13 +84,43 @@ describe("renderAnimationTriggers", () => {
     renderAnimationTriggers(root, character, sffBytes);
 
     const buttons = Array.from(
-      root.querySelectorAll<HTMLButtonElement>(".animation-triggers__trigger"),
+      root.querySelectorAll<HTMLElement>(".animation-triggers__trigger"),
     );
     expect(buttons.map((b) => b.textContent)).toEqual([
       "Animation 5",
       "Animation 100",
       "Animation 200",
     ]);
+  });
+
+  it("opens with a section header and offers each animation as a wuik-list-row", () => {
+    const root = document.createElement("div");
+    renderAnimationTriggers(
+      root,
+      characterWithAnimations([{ number: 5, frames: [frame()], loopStart: 0 }]),
+      sffBytes,
+    );
+
+    const header = root.querySelector("wuik-section-header");
+    expect(header?.getAttribute("heading")).toBe("In-game preview");
+    expect(header?.getAttribute("description")).toBe(
+      "Click an animation to play it in a loop, click it again to stop.",
+    );
+    expect(
+      root.querySelector(".animation-triggers__trigger")?.tagName.toLowerCase(),
+    ).toBe("wuik-list-row");
+  });
+
+  it("shows the playing frame in a wuik-viewport stage", () => {
+    const root = document.createElement("div");
+    renderAnimationTriggers(
+      root,
+      characterWithAnimations([{ number: 5, frames: [frame()], loopStart: 0 }]),
+      sffBytes,
+    );
+    expect(
+      root.querySelector(".animation-triggers__stage")?.tagName.toLowerCase(),
+    ).toBe("wuik-viewport");
   });
 
   it("puts the button list in its own independently scrollable container", () => {
@@ -143,9 +173,7 @@ describe("renderAnimationTriggers", () => {
       drawPixels,
     });
 
-    root
-      .querySelector<HTMLButtonElement>(".animation-triggers__trigger")
-      ?.click();
+    root.querySelector<HTMLElement>(".animation-triggers__trigger")?.click();
 
     await vi.advanceTimersByTimeAsync(0);
     expect(drawPixels).toHaveBeenCalledTimes(1);
@@ -156,10 +184,10 @@ describe("renderAnimationTriggers", () => {
       undefined,
     );
     expect(root.textContent).toContain("Now playing: Animation 3");
-    const button = root.querySelector<HTMLButtonElement>(
+    const button = root.querySelector<HTMLElement>(
       ".animation-triggers__trigger",
     );
-    expect(button?.getAttribute("aria-pressed")).toBe("true");
+    expect(button?.hasAttribute("selected")).toBe(true);
   });
 
   it("loops the triggered animation continuously without a manual loop toggle", async () => {
@@ -183,9 +211,7 @@ describe("renderAnimationTriggers", () => {
       drawPixels,
     });
 
-    root
-      .querySelector<HTMLButtonElement>(".animation-triggers__trigger")
-      ?.click();
+    root.querySelector<HTMLElement>(".animation-triggers__trigger")?.click();
     await vi.advanceTimersByTimeAsync(0);
     expect(drawPixels).toHaveBeenCalledTimes(1);
 
@@ -222,7 +248,7 @@ describe("renderAnimationTriggers", () => {
     });
 
     const [firstButton, secondButton] = Array.from(
-      root.querySelectorAll<HTMLButtonElement>(".animation-triggers__trigger"),
+      root.querySelectorAll<HTMLElement>(".animation-triggers__trigger"),
     );
     firstButton.click();
     // Flushes the pending decode microtask without advancing fake time —
@@ -236,8 +262,8 @@ describe("renderAnimationTriggers", () => {
     expect(drawPixels).toHaveBeenCalledTimes(2);
 
     expect(root.textContent).toContain("Now playing: Animation 1");
-    expect(firstButton.getAttribute("aria-pressed")).toBe("false");
-    expect(secondButton.getAttribute("aria-pressed")).toBe("true");
+    expect(firstButton.hasAttribute("selected")).toBe(false);
+    expect(secondButton.hasAttribute("selected")).toBe(true);
 
     // The old animation's own timer chain must not still be scheduled —
     // advancing time must not draw a further, stale frame from it.
@@ -263,7 +289,7 @@ describe("renderAnimationTriggers", () => {
       drawPixels,
     });
 
-    const button = root.querySelector<HTMLButtonElement>(
+    const button = root.querySelector<HTMLElement>(
       ".animation-triggers__trigger",
     );
     button?.click();
@@ -271,7 +297,7 @@ describe("renderAnimationTriggers", () => {
     expect(drawPixels).toHaveBeenCalledTimes(1);
 
     button?.click(); // toggle off
-    expect(button?.getAttribute("aria-pressed")).toBe("false");
+    expect(button?.hasAttribute("selected")).toBe(false);
     expect(root.textContent).toContain("Animation 7 (stopped)");
 
     // No further frame advance once stopped, even well past every frame's hold.
@@ -293,9 +319,7 @@ describe("renderAnimationTriggers", () => {
       drawPixels,
     });
 
-    root
-      .querySelector<HTMLButtonElement>(".animation-triggers__trigger")
-      ?.click();
+    root.querySelector<HTMLElement>(".animation-triggers__trigger")?.click();
     await Promise.resolve();
 
     expect(resolveSpritePixels).not.toHaveBeenCalled();
@@ -322,9 +346,7 @@ describe("renderAnimationTriggers", () => {
       drawPixels: vi.fn(),
     });
 
-    root
-      .querySelector<HTMLButtonElement>(".animation-triggers__trigger")
-      ?.click();
+    root.querySelector<HTMLElement>(".animation-triggers__trigger")?.click();
 
     await vi.waitFor(() => {
       expect(root.textContent).toContain("unsupported pixel format");
@@ -346,9 +368,7 @@ describe("renderAnimationTriggers", () => {
       drawPixels: vi.fn(),
     });
 
-    root
-      .querySelector<HTMLButtonElement>(".animation-triggers__trigger")
-      ?.click();
+    root.querySelector<HTMLElement>(".animation-triggers__trigger")?.click();
 
     await vi.waitFor(() => {
       expect(root.textContent).toContain("bridge unavailable");
@@ -373,7 +393,7 @@ describe("renderAnimationTriggers", () => {
         resolveSpritePixels,
         drawPixels,
       });
-      const button = root.querySelector<HTMLButtonElement>(
+      const button = root.querySelector<HTMLElement>(
         ".animation-triggers__trigger",
       );
       button?.click();
@@ -382,7 +402,7 @@ describe("renderAnimationTriggers", () => {
 
       handle.pause();
 
-      expect(button?.getAttribute("aria-pressed")).toBe("false");
+      expect(button?.hasAttribute("selected")).toBe(false);
       expect(root.textContent).toContain("Animation 4 (stopped)");
 
       await vi.advanceTimersByTimeAsync(50 * MS_PER_TICK);

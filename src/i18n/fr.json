@@ -2,6 +2,17 @@
   "app": {
     "languageLabel": "Langue"
   },
+  "launchScreen": {
+    "intro": "Explorez les sprites, palettes, animations et états de n'importe quel personnage MUGEN ou Ikemen GO.",
+    "features": {
+      "characteristics": "nom, auteur, nombre d'animations et de sprites, états et fichiers référencés.",
+      "palette": "prévisualiser une palette .act externe sur chaque sprite et chaque image.",
+      "sprites": "parcourir toute la planche .sff, groupe par groupe, avec zoom et déplacement.",
+      "animation": "lire une animation image par image, afficher ses boîtes de collision, exporter un GIF.",
+      "inGamePreview": "déclencher les animations comme en combat.",
+      "specialMoves": "jouer l'animation utilisée par chaque état."
+    }
+  },
   "shell": {
     "loadCharacter": "Charger un personnage…",
     "loadCharacterDialog": {
@@ -27,6 +38,7 @@
   "fileInput": {
     "label": "Sélectionnez un dossier de personnage (contenant son fichier .def, par ex. kfm.def)",
     "hint": "…ou glissez-déposez un dossier de personnage ici",
+    "chooseButton": "Choisir un dossier…",
     "whichFileLegend": "Quel fichier correspond au personnage ?",
     "loadSelectedButton": "Charger le fichier sélectionné",
     "resetButton": "Choisir un autre dossier",
@@ -60,16 +72,19 @@
   },
   "spriteBrowser": {
     "heading": "Sprites ({{count}})",
+    "description": "Parcourez tous les sprites de la planche .sff, groupe par groupe.",
     "empty": "Aucun sprite trouvé.",
     "groupToggle": "Groupe {{index}} ({{count}})",
     "loading": "Chargement…",
+    "selectHint": "Sélectionnez un sprite pour l'afficher.",
     "tooltipGroupLabel": "Qu'est-ce qu'un groupe de sprites ?",
     "tooltipGroupText": "Des sprites partageant le même index de groupe dans la feuille .sff."
   },
   "palettePicker": {
     "heading": "Palette",
+    "description": "Prévisualisez une palette .act externe sur chaque sprite et chaque image d'animation.",
     "referencedNone": "Ce personnage ne référence aucun fichier de palette externe.",
-    "referencedSome": "Ce personnage référence {{count}} {{noun}} pour ses variantes de couleur : {{names}}. Chargez-en un ci-dessous pour le prévisualiser.",
+    "referencedSome": "Ce personnage référence {{count}} {{noun}} pour ses variantes de couleur. Cliquez sur l'un pour le prévisualiser, ou chargez un autre fichier ci-dessous.",
     "paletteFileSingular": "fichier de palette",
     "paletteFilePlural": "fichiers de palette",
     "uploadLabel": "Charger une palette de remplacement (.act)",
@@ -79,10 +94,16 @@
     "statusChecking": "Vérification…",
     "errorReadFile": "Impossible de lire le fichier sélectionné.",
     "tooltipOverrideLabel": "Qu'est-ce qu'une palette de remplacement ?",
-    "tooltipOverrideText": "Une table de couleurs externe (fichier .act) que vous chargez, appliquée à chaque sprite à la place des couleurs propres du personnage."
+    "tooltipOverrideText": "Une table de couleurs externe (fichier .act) que vous chargez, appliquée à chaque sprite à la place des couleurs propres du personnage.",
+    "reasonNotFound": "introuvable dans le dossier choisi",
+    "reasonAmbiguous": "plusieurs fichiers de ce nom dans le dossier",
+    "swatchesEmpty": "Chaque sprite utilise sa propre palette. Chargez un fichier de palette pour voir ses 256 couleurs.",
+    "swatchesLabel": "Les 256 couleurs de la palette active",
+    "previewLabel": "Aperçu du personnage avec la palette active"
   },
   "animationPlayer": {
-    "heading": "Lecteur d'animation",
+    "heading": "Animation",
+    "description": "Lisez, avancez image par image et bouclez n'importe quelle animation, avec ses boîtes de collision.",
     "empty": "Aucune animation trouvée.",
     "animationSelectLabel": "Animation",
     "animationOption": "Animation {{number}}",
@@ -108,6 +129,7 @@
   },
   "animationTriggers": {
     "heading": "Aperçu en jeu",
+    "description": "Cliquez sur une animation pour la jouer en boucle, recliquez pour l'arrêter.",
     "empty": "Aucune animation trouvée.",
     "listLabel": "Animations",
     "nowPlayingNone": "Aucune animation sélectionnée.",
@@ -119,6 +141,7 @@
   },
   "specialMoveList": {
     "heading": "Coups spéciaux",
+    "description": "Cliquez sur un état pour jouer l'animation qu'il utilise ; les états sans animation sont signalés.",
     "empty": "Aucun Statedef trouvé.",
     "listLabel": "États",
     "nowPlayingNone": "Aucun état sélectionné.",

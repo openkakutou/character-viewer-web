@@ -14,7 +14,7 @@ Load a different character mid-session, without losing the one currently loaded 
 
 ## Layout
 
-A modal dialog (native `<dialog>` via `showModal()`, or the eventual `web-ui-kit` dialog primitive once built — tracked as a backlog item, not implemented in this task) opened from the toolbar's "Load character…" button, over the still-visible (dimmed, inert) workspace. Contains exactly the same 4-slot file widget as `launch-screen`, starting empty every time it opens — never pre-filled with the current character's file names, since those bytes aren't retained for re-display.
+A `<wuik-dialog>` opened from the toolbar's "Load character…" button, over the still-visible (dimmed, inert) workspace. Contains exactly the same folder widget as `launch-screen` (drop zone, `.def` choice, status), capped at 36rem so the popup does not resize between its states or locales, and starting empty every time it opens — never pre-filled with the current character's file names, since those bytes aren't retained for re-display.
 
 ## States
 

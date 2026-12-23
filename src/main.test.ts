@@ -12,7 +12,7 @@ describe("renderApp", () => {
     renderApp(root, "0.1.0");
 
     expect(root.querySelector(".launch-screen")).not.toBeNull();
-    expect(root.querySelector('input[type="file"]')).not.toBeNull();
+    expect(root.querySelector("wuik-file-drop-zone")).not.toBeNull();
   });
 
   it("does not show any workspace-shell chrome before a character is loaded", () => {
@@ -64,10 +64,8 @@ describe("renderApp — end-to-end character load", () => {
     const root = document.createElement("div");
     renderApp(root, "0.1.0", { bridgeOptions: testOptions });
 
-    const picker = root.querySelector<HTMLInputElement>(
-      "#character-folder-picker",
-    );
-    if (!picker) throw new Error("picker not found");
+    const zone = root.querySelector("wuik-file-drop-zone");
+    if (!zone) throw new Error("drop zone not found");
 
     const testdataDir = path.resolve(import.meta.dirname, "wasm", "testdata");
     const fixture = (name: string) =>
@@ -105,11 +103,15 @@ describe("renderApp — end-to-end character load", () => {
       "ryu/ryu.cns",
     );
 
-    Object.defineProperty(picker, "files", {
-      value: [def, air, sff, cns],
-      configurable: true,
-    });
-    picker.dispatchEvent(new Event("change", { bubbles: true }));
+    // What the drop zone reports once its picker (or a dropped folder)
+    // resolves: the files, with each path relative to the folder's parent.
+    const files = [def, air, sff, cns];
+    zone.dispatchEvent(
+      new CustomEvent("wuik-files-selected", {
+        detail: { files, paths: files.map((f) => f.webkitRelativePath) },
+        bubbles: true,
+      }),
+    );
 
     await vi.waitFor(() => {
       expect(root.querySelector(".characteristics-panel")).not.toBeNull();
@@ -126,7 +128,11 @@ describe("renderApp — end-to-end character load", () => {
       "End To End Character",
     );
 
-    expect(root.textContent).toContain("End To End Character");
+    expect(
+      root
+        .querySelector(".characteristics-panel wuik-section-header")
+        ?.getAttribute("heading"),
+    ).toBe("End To End Character");
     const animCount = root.querySelector(
       ".characteristics-panel__stat--animations dd",
     );
@@ -141,12 +147,11 @@ describe("renderApp — end-to-end character load", () => {
     // mounted (though hidden behind Characteristics) as soon as the
     // workspace shell exists.
     expect(root.querySelector(".sprite-browser")).not.toBeNull();
-    // .toContain, not .toBe: the heading also hosts a beginner-mode info
-    // icon (backlog item 022), off by default but still a real (hidden)
-    // DOM descendant, so its own text is part of textContent regardless.
-    expect(root.querySelector(".sprite-browser h3")?.textContent).toContain(
-      "Sprites (1)",
-    );
+    expect(
+      root
+        .querySelector(".sprite-browser wuik-section-header")
+        ?.getAttribute("heading"),
+    ).toBe("Sprites (1)");
 
     // sample.air declares 2 animations; the player defaults to the first.
     expect(root.querySelector(".animation-player")).not.toBeNull();

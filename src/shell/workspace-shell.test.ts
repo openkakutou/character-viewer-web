@@ -19,6 +19,26 @@ import type { WasmBridgeOptions } from "../wasm/bridge.ts";
 import type { CharacterData } from "../wasm/types.ts";
 import { renderWorkspaceShell } from "./workspace-shell.ts";
 
+/** Plays the part of the Preferences popup's `<wuik-switch>` inner checkbox: sets its state, then fires the `wuik-change` event a user toggle produces. */
+function userFlipsBeginnerMode(root: HTMLElement, checked: boolean): void {
+  const toggle = root.querySelector<HTMLElement & { checked: boolean }>(
+    "wuik-switch",
+  );
+  if (!toggle) throw new Error("beginner mode switch not found");
+  toggle.checked = checked;
+  toggle.dispatchEvent(
+    new CustomEvent("wuik-change", {
+      detail: { checked, indeterminate: false },
+      bubbles: true,
+    }),
+  );
+}
+
+/** Clicks the real button inside a `<wuik-list-row>`'s shadow DOM, the way a user does. */
+function clickRow(row: HTMLElement | null | undefined): void {
+  row?.shadowRoot?.querySelector("button")?.click();
+}
+
 function character(): CharacterData {
   return {
     name: "Ryu",
@@ -153,6 +173,43 @@ describe("renderWorkspaceShell", () => {
     expect(toolbar?.textContent).toContain("Ryu");
   });
 
+  it("shows the full character name with a title attribute, so a long name truncated by the layout stays readable", () => {
+    const root = document.createElement("div");
+    const longName =
+      "Kung Fu Man the Extraordinarily Long Named Fighter of the Eastern Mountains";
+    renderWorkspaceShell(
+      root,
+      "0.1.0",
+      { ...character(), name: longName },
+      sffBytes,
+    );
+
+    const name = root.querySelector<HTMLElement>(
+      ".workspace-shell__character-name",
+    );
+    expect(name?.textContent).toBe(longName);
+    expect(name?.title).toBe(longName);
+  });
+
+  it("keeps the app title and its version in separate elements, so the version can drop out of a narrow toolbar", () => {
+    const root = document.createElement("div");
+    renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+
+    expect(root.querySelector(".app-title")?.textContent).toBe(
+      "Character Viewer",
+    );
+    expect(root.querySelector(".app-version")?.textContent).toBe("v0.1.0");
+  });
+
+  it("names the icon-only Preferences button through a wuik-tooltip, not only a visually hidden label", () => {
+    const root = document.createElement("div");
+    renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+
+    const button = root.querySelector('[data-action="preferences"]');
+    const tooltip = button?.closest("wuik-tooltip");
+    expect(tooltip?.getAttribute("text")).toBe("Preferences");
+  });
+
   it("leaves the app-shell's named sidebar slot empty (the section list is composed inside the vertical wuik-tabs unit in main — see decision 011)", () => {
     const root = document.createElement("div");
     renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
@@ -173,7 +230,7 @@ describe("renderWorkspaceShell", () => {
       "Sprites",
       "Animation",
       "In-game preview",
-      "Special Moves",
+      "Special moves",
     ]);
   });
 
@@ -209,11 +266,11 @@ describe("renderWorkspaceShell", () => {
         ).toBe("Sprites"),
       );
 
-      const groupToggle = root.querySelector<HTMLButtonElement>(
+      const groupToggle = root.querySelector<HTMLElement>(
         ".sprite-browser__group-toggle",
       );
-      groupToggle?.click();
-      expect(groupToggle?.getAttribute("aria-expanded")).toBe("true");
+      clickRow(groupToggle);
+      expect(groupToggle?.hasAttribute("expanded")).toBe(true);
 
       (await tabButton(root, 0)).click(); // Characteristics
       (await tabButton(root, 2)).click(); // back to Sprites
@@ -221,8 +278,8 @@ describe("renderWorkspaceShell", () => {
       expect(
         root
           .querySelector(".sprite-browser__group-toggle")
-          ?.getAttribute("aria-expanded"),
-      ).toBe("true");
+          ?.hasAttribute("expanded"),
+      ).toBe(true);
     } finally {
       root.remove();
     }
@@ -257,21 +314,21 @@ describe("renderWorkspaceShell", () => {
         expect(root.querySelector(".animation-player")).not.toBeNull(),
       );
 
-      const playButton = root.querySelector<HTMLButtonElement>(
+      const playButton = root.querySelector<HTMLElement>(
         ".animation-player__play-pause",
       );
       playButton?.click();
-      expect(playButton?.getAttribute("aria-pressed")).toBe("true");
+      expect(playButton?.hasAttribute("pressed")).toBe(true);
 
       (await tabButton(root, 0)).click(); // Characteristics — navigate away while playing
       await vi.waitFor(() =>
-        expect(playButton?.getAttribute("aria-pressed")).toBe("false"),
+        expect(playButton?.hasAttribute("pressed")).toBe(false),
       );
       expect(playButton?.textContent).toContain("Play");
 
       // Advancing time after leaving must not silently resume playback.
       await vi.advanceTimersByTimeAsync(1000);
-      expect(playButton?.getAttribute("aria-pressed")).toBe("false");
+      expect(playButton?.hasAttribute("pressed")).toBe(false);
     } finally {
       root.remove();
     }
@@ -288,32 +345,32 @@ describe("renderWorkspaceShell", () => {
         expect(root.querySelector(".animation-triggers")).not.toBeNull(),
       );
 
-      const triggerButton = root.querySelector<HTMLButtonElement>(
+      const triggerButton = root.querySelector<HTMLElement>(
         ".animation-triggers__trigger",
       );
       triggerButton?.click();
-      expect(triggerButton?.getAttribute("aria-pressed")).toBe("true");
+      expect(triggerButton?.hasAttribute("selected")).toBe(true);
 
       (await tabButton(root, 0)).click(); // Characteristics — navigate away while playing
       await vi.waitFor(() =>
-        expect(triggerButton?.getAttribute("aria-pressed")).toBe("false"),
+        expect(triggerButton?.hasAttribute("selected")).toBe(false),
       );
 
       // Advancing time after leaving must not silently resume playback.
       await vi.advanceTimersByTimeAsync(1000);
-      expect(triggerButton?.getAttribute("aria-pressed")).toBe("false");
+      expect(triggerButton?.hasAttribute("selected")).toBe(false);
     } finally {
       root.remove();
     }
   });
 
-  it("pauses Special Moves playback when the user navigates to a different section, without resuming it automatically on return", async () => {
+  it("pauses Special moves playback when the user navigates to a different section, without resuming it automatically on return", async () => {
     const root = document.createElement("div");
     document.body.appendChild(root);
     try {
       renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
 
-      (await tabButton(root, 5)).click(); // Special Moves
+      (await tabButton(root, 5)).click(); // Special moves
       await vi.waitFor(() =>
         expect(root.querySelector(".special-move-list")).not.toBeNull(),
       );
@@ -323,17 +380,17 @@ describe("renderWorkspaceShell", () => {
       );
       triggerButton?.click();
       await vi.waitFor(() =>
-        expect(triggerButton?.getAttribute("aria-pressed")).toBe("true"),
+        expect(triggerButton?.hasAttribute("selected")).toBe(true),
       );
 
       (await tabButton(root, 0)).click(); // Characteristics — navigate away while playing
       await vi.waitFor(() =>
-        expect(triggerButton?.getAttribute("aria-pressed")).toBe("false"),
+        expect(triggerButton?.hasAttribute("selected")).toBe(false),
       );
 
       // Advancing time after leaving must not silently resume playback.
       await vi.advanceTimersByTimeAsync(1000);
-      expect(triggerButton?.getAttribute("aria-pressed")).toBe("false");
+      expect(triggerButton?.hasAttribute("selected")).toBe(false);
     } finally {
       root.remove();
     }
@@ -344,8 +401,11 @@ describe("renderWorkspaceShell", () => {
     document.body.appendChild(root);
     try {
       renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
-      expect(document.activeElement?.className).toContain(
-        "characteristics-panel__name",
+      const header = document.activeElement;
+      expect(header?.tagName.toLowerCase()).toBe("wuik-section-header");
+      expect(header?.getAttribute("heading")).toBe("Ryu");
+      expect(header?.shadowRoot?.activeElement?.getAttribute("role")).toBe(
+        "heading",
       );
     } finally {
       root.remove();
@@ -360,8 +420,105 @@ describe("renderWorkspaceShell", () => {
 
       (await tabButton(root, 2)).click(); // Sprites
       await vi.waitFor(() =>
-        expect(document.activeElement?.textContent).toContain("Sprites ("),
+        expect(document.activeElement?.getAttribute("heading")).toBe(
+          "Sprites (2)",
+        ),
       );
+      expect(document.activeElement?.tagName.toLowerCase()).toBe(
+        "wuik-section-header",
+      );
+    } finally {
+      root.remove();
+    }
+  });
+
+  it("gives the palette page the folder's files, so a palette file the character names can be applied", () => {
+    const root = document.createElement("div");
+    const file = new File([new Uint8Array(768)], "ryu1.act");
+    renderWorkspaceShell(
+      root,
+      "0.1.0",
+      { ...character(), palettes: ["colors/ryu1.act"] },
+      sffBytes,
+      { folderFiles: [{ file, relativePath: "ryu/colors/ryu1.act" }] },
+    );
+
+    const button = root.querySelector(
+      ".palette-picker__referenced-name wuik-button",
+    );
+    expect(button?.hasAttribute("disabled")).toBe(false);
+  });
+
+  it("keeps focus on the section list when arrow keys move between sections, so the arrows can be pressed again", async () => {
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    try {
+      renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+      const first = await tabButton(root, 0);
+      first.focus();
+
+      first.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "ArrowDown",
+          bubbles: true,
+          composed: true,
+        }),
+      );
+      await vi.advanceTimersByTimeAsync(0);
+
+      const tabs = root.querySelector("wuik-tabs");
+      expect(tabs?.shadowRoot?.activeElement?.textContent).toBe("Palette");
+      expect(document.activeElement?.tagName.toLowerCase()).toBe("wuik-tabs");
+      expect(
+        root.querySelectorAll<HTMLElement>("wuik-tab-panel")[1].hidden,
+      ).toBe(false);
+    } finally {
+      root.remove();
+    }
+  });
+
+  it("moves focus to the section's heading when its entry is activated with Enter, Space or a click, even if it is already selected", async () => {
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    try {
+      renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+      const first = await tabButton(root, 0);
+      first.focus();
+      first.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "ArrowDown",
+          bubbles: true,
+          composed: true,
+        }),
+      );
+      await vi.advanceTimersByTimeAsync(0);
+
+      const palette = await tabButton(root, 1);
+      palette.click(); // what Enter or Space does on a focused button
+
+      const header = document.activeElement;
+      expect(header?.tagName.toLowerCase()).toBe("wuik-section-header");
+      expect(header?.getAttribute("heading")).toBe("Palette");
+    } finally {
+      root.remove();
+    }
+  });
+
+  it("does not steal focus when the click lands inside a section's own content", async () => {
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    try {
+      renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+      const content = root.querySelector<HTMLElement>(
+        ".characteristics-panel__states",
+      );
+      const button = document.createElement("button");
+      content?.appendChild(button);
+      button.focus();
+
+      button.click();
+
+      expect(document.activeElement).toBe(button);
     } finally {
       root.remove();
     }
@@ -390,11 +547,9 @@ describe("renderWorkspaceShell", () => {
       ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
 
     expect(dialog?.hasAttribute("open")).toBe(true);
-    const checkbox = dialog?.querySelector<HTMLInputElement>(
-      'input[type="checkbox"]',
-    );
-    expect(checkbox?.checked).toBe(false);
-    expect(dialog?.textContent).toContain("Beginner mode");
+    const toggle = dialog?.querySelector("wuik-switch");
+    expect(toggle?.hasAttribute("checked")).toBe(false);
+    expect(toggle?.getAttribute("label")).toBe("Beginner mode");
   });
 
   describe("Beginner-mode tooltips (backlog item 022)", () => {
@@ -417,10 +572,7 @@ describe("renderWorkspaceShell", () => {
         root
           .querySelector<HTMLElement>('[data-action="preferences"]')
           ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-        const checkbox = root.querySelector<HTMLInputElement>(
-          'input[type="checkbox"]',
-        );
-        checkbox?.dispatchEvent(new MouseEvent("click"));
+        userFlipsBeginnerMode(root, true);
 
         const tooltip = root.querySelector<HTMLElement>(
           ".characteristics-panel__states .info-tooltip",
@@ -441,11 +593,8 @@ describe("renderWorkspaceShell", () => {
         root
           .querySelector<HTMLElement>('[data-action="preferences"]')
           ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-        const checkbox = root.querySelector<HTMLInputElement>(
-          'input[type="checkbox"]',
-        );
-        checkbox?.dispatchEvent(new MouseEvent("click")); // on
-        checkbox?.dispatchEvent(new MouseEvent("click")); // off
+        userFlipsBeginnerMode(root, true);
+        userFlipsBeginnerMode(root, false);
 
         const tooltips = root.querySelectorAll<HTMLElement>(".info-tooltip");
         expect(tooltips.length).toBeGreaterThan(0);
@@ -466,9 +615,7 @@ describe("renderWorkspaceShell", () => {
         root
           .querySelector<HTMLElement>('[data-action="preferences"]')
           ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-        root
-          .querySelector<HTMLInputElement>('input[type="checkbox"]')
-          ?.dispatchEvent(new MouseEvent("click"));
+        userFlipsBeginnerMode(root, true);
 
         renderWorkspaceShell(root, "0.1.0", character(), sffBytes); // re-render, as a character switch would
 
@@ -516,11 +663,11 @@ describe("renderWorkspaceShell", () => {
               ?.textContent,
           ).toBe("Sprites"),
         );
-        const groupToggle = root.querySelector<HTMLButtonElement>(
+        const groupToggle = root.querySelector<HTMLElement>(
           ".sprite-browser__group-toggle",
         );
-        groupToggle?.click();
-        expect(groupToggle?.getAttribute("aria-expanded")).toBe("true");
+        clickRow(groupToggle);
+        expect(groupToggle?.hasAttribute("expanded")).toBe(true);
 
         await instance.changeLanguage("fr");
 
@@ -562,8 +709,8 @@ describe("renderWorkspaceShell", () => {
         expect(
           root
             .querySelector(".sprite-browser__group-toggle")
-            ?.getAttribute("aria-expanded"),
-        ).toBe("true");
+            ?.hasAttribute("expanded"),
+        ).toBe(true);
 
         await instance.changeLanguage("en");
       } finally {
@@ -726,17 +873,24 @@ describe("Load character… popup (backlog item 021)", () => {
     return el;
   }
 
-  function dialogPicker(root: HTMLElement): HTMLInputElement {
-    const input =
-      dialog(root).querySelector<HTMLInputElement>('input[type="file"]');
-    if (!input) throw new Error("dialog folder picker not found");
-    return input;
+  function dialogDropZone(root: HTMLElement): HTMLElement {
+    const zone = dialog(root).querySelector<HTMLElement>("wuik-file-drop-zone");
+    if (!zone) throw new Error("dialog drop zone not found");
+    return zone;
+  }
+
+  /** What the drop zone reports once its picker (or a dropped folder) resolves: the files, with each path relative to the folder's parent. */
+  function reportFolder(zone: HTMLElement, files: File[]): void {
+    zone.dispatchEvent(
+      new CustomEvent("wuik-files-selected", {
+        detail: { files, paths: files.map((f) => f.webkitRelativePath) },
+        bubbles: true,
+      }),
+    );
   }
 
   async function pickFolder(root: HTMLElement, files: File[]): Promise<void> {
-    const input = dialogPicker(root);
-    Object.defineProperty(input, "files", { value: files, configurable: true });
-    input.dispatchEvent(new Event("change", { bubbles: true }));
+    reportFolder(dialogDropZone(root), files);
     // Let the (possibly async) folder-load pipeline settle at least one tick.
     await vi.waitFor(() => {
       const stillReading = dialog(root)
@@ -789,7 +943,7 @@ describe("Load character… popup (backlog item 021)", () => {
     loadCharacterButton(root).click();
 
     expect(dialog(root).hasAttribute("open")).toBe(true);
-    expect(dialogPicker(root)).not.toBeNull();
+    expect(dialogDropZone(root)).not.toBeNull();
     // The underlying workspace is still there, untouched, behind the dialog.
     expect(root.querySelector('[slot="toolbar"]')?.textContent).toContain(
       "Ryu",
@@ -813,14 +967,12 @@ describe("Load character… popup (backlog item 021)", () => {
           ?.shadowRoot?.querySelector('[aria-selected="true"]')?.textContent,
       ).toBe("Sprites"),
     );
-    root
-      .querySelector<HTMLButtonElement>(".sprite-browser__group-toggle")
-      ?.click();
+    clickRow(root.querySelector<HTMLElement>(".sprite-browser__group-toggle"));
     expect(
       root
         .querySelector(".sprite-browser__group-toggle")
-        ?.getAttribute("aria-expanded"),
-    ).toBe("true");
+        ?.hasAttribute("expanded"),
+    ).toBe(true);
 
     loadCharacterButton(root).click();
     await pickFolder(root, completeFolderFiles("Switched Character"));
@@ -845,8 +997,8 @@ describe("Load character… popup (backlog item 021)", () => {
     expect(
       root
         .querySelector(".sprite-browser__group-toggle")
-        ?.getAttribute("aria-expanded"),
-    ).toBe("false");
+        ?.hasAttribute("expanded"),
+    ).toBe(false);
   });
 
   it("closing the dialog without completing a load discards the in-progress widget, leaving the original character untouched, and shows a fresh widget next time it opens", async () => {
@@ -857,14 +1009,9 @@ describe("Load character… popup (backlog item 021)", () => {
     });
 
     loadCharacterButton(root).click();
-    const input = dialogPicker(root);
-    Object.defineProperty(input, "files", {
-      value: twoDefCandidateFiles(),
-      configurable: true,
-    });
-    input.dispatchEvent(new Event("change", { bubbles: true }));
+    reportFolder(dialogDropZone(root), twoDefCandidateFiles());
     await vi.waitFor(() =>
-      expect(dialog(root).querySelector("fieldset")).not.toBeNull(),
+      expect(dialog(root).querySelector("wuik-radio-group")).not.toBeNull(),
     );
 
     // Close without completing (Esc, per <wuik-dialog>'s own contract).
@@ -880,7 +1027,7 @@ describe("Load character… popup (backlog item 021)", () => {
 
     // Reopening shows a fresh, empty widget — not the leftover candidate picker.
     loadCharacterButton(root).click();
-    expect(dialog(root).querySelector("fieldset")).toBeNull();
+    expect(dialog(root).querySelector("wuik-radio-group")).toBeNull();
     expect(dialog(root).querySelector('[role="status"]')?.textContent).toBe("");
   });
 
@@ -892,16 +1039,12 @@ describe("Load character… popup (backlog item 021)", () => {
     });
 
     loadCharacterButton(root).click();
-    const input = dialogPicker(root);
-    Object.defineProperty(input, "files", {
-      value: completeFolderFiles("Late Success Character"),
-      configurable: true,
-    });
+    const lateSuccessFiles = completeFolderFiles("Late Success Character");
     // Dispatch the (async) folder load, then close the dialog in the very
     // same tick — before the FileReader/WASM pipeline has any chance to
     // resolve — simulating a user who dismisses the popup while a pick is
     // still being validated.
-    input.dispatchEvent(new Event("change", { bubbles: true }));
+    reportFolder(dialogDropZone(root), lateSuccessFiles);
     document.dispatchEvent(
       new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
     );
@@ -948,11 +1091,11 @@ describe("Load character… popup (backlog item 021)", () => {
           ?.shadowRoot?.querySelector('[aria-selected="true"]')?.textContent,
       ).toBe("Sprites"),
     );
-    const groupToggle = root.querySelector<HTMLButtonElement>(
+    const groupToggle = root.querySelector<HTMLElement>(
       ".sprite-browser__group-toggle",
     );
-    groupToggle?.click();
-    expect(groupToggle?.getAttribute("aria-expanded")).toBe("true");
+    clickRow(groupToggle);
+    expect(groupToggle?.hasAttribute("expanded")).toBe(true);
 
     loadCharacterButton(root).click();
     await pickFolder(root, folderMissingCns("Broken Character"));
@@ -972,7 +1115,96 @@ describe("Load character… popup (backlog item 021)", () => {
     expect(
       root
         .querySelector(".sprite-browser__group-toggle")
-        ?.getAttribute("aria-expanded"),
-    ).toBe("true");
+        ?.hasAttribute("expanded"),
+    ).toBe(true);
+  });
+});
+
+/**
+ * Narrow layout: below the kit app-shell's own 640px restack threshold the
+ * vertical section list becomes a horizontal strip, so it stops eating
+ * 136px of a 390px-wide screen.
+ */
+describe("renderWorkspaceShell on a narrow viewport", () => {
+  type Listener = (event: { matches: boolean }) => void;
+  let listeners: Listener[];
+  let matches: boolean;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    listeners = [];
+    matches = false;
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn((query: string) => ({
+        media: query,
+        get matches() {
+          return matches;
+        },
+        addEventListener: (_type: string, listener: Listener) => {
+          listeners.push(listener);
+        },
+        removeEventListener: (_type: string, listener: Listener) => {
+          listeners = listeners.filter((entry) => entry !== listener);
+        },
+      })),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it("asks about the same 640px threshold the kit's app shell restacks at", () => {
+    const root = document.createElement("div");
+    renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+
+    expect(window.matchMedia).toHaveBeenCalledWith("(max-width: 640px)");
+  });
+
+  it("keeps the section list vertical on a wide viewport", () => {
+    const root = document.createElement("div");
+    renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+
+    expect(root.querySelector("wuik-tabs")?.getAttribute("orientation")).toBe(
+      "vertical",
+    );
+  });
+
+  it("starts with a horizontal section list when the viewport is already narrow", () => {
+    matches = true;
+    const root = document.createElement("div");
+    renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+
+    expect(root.querySelector("wuik-tabs")?.getAttribute("orientation")).toBe(
+      "horizontal",
+    );
+  });
+
+  it("follows the viewport when it crosses the threshold in either direction", () => {
+    const root = document.createElement("div");
+    renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+    const tabs = root.querySelector("wuik-tabs");
+
+    for (const listener of listeners) listener({ matches: true });
+    expect(tabs?.getAttribute("orientation")).toBe("horizontal");
+
+    for (const listener of listeners) listener({ matches: false });
+    expect(tabs?.getAttribute("orientation")).toBe("vertical");
+  });
+
+  it("stops following the viewport once the shell is rendered again", () => {
+    const root = document.createElement("div");
+    renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+    const firstTabs = root.querySelector("wuik-tabs");
+    renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+
+    for (const listener of listeners) listener({ matches: true });
+
+    expect(firstTabs?.getAttribute("orientation")).toBe("vertical");
+    expect(root.querySelector("wuik-tabs")?.getAttribute("orientation")).toBe(
+      "horizontal",
+    );
   });
 });

@@ -14,7 +14,7 @@ Let the user turn on explanatory tooltips for MUGEN/Ikemen vocabulary (beginner 
 
 ## Layout
 
-A modal dialog (same primitive as `load-character-popup`, native `<dialog>` or the eventual `web-ui-kit` dialog — backlog item, not built in this task), opened from the toolbar's Preferences icon, over the still-visible, dimmed, inert workspace. Contains a single labelled toggle at launch; the layout should not assume this stays the only setting (leave room to grow), but nothing beyond beginner mode is in scope for this flow.
+A `<wuik-dialog>` opened from the toolbar's Preferences icon, over the still-visible, dimmed, inert workspace. Contains a single `<wuik-switch>` "Beginner mode" with its muted explanation under it; the layout should not assume this stays the only setting (leave room to grow), but nothing beyond beginner mode is in scope for this flow.
 
 ## States
 

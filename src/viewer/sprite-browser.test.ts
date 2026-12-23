@@ -1,11 +1,20 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+// Registers the `wuik-*` custom elements: a group row is a real
+// `<wuik-list-row expandable>`, whose toggle lives in its shadow DOM.
+import "@openkakutou/web-ui-kit";
 import {
   resetPreferencesForTests,
   setBeginnerMode,
 } from "../preferences/preferences.ts";
 import type { SpritePixelResult } from "../wasm/bridge.ts";
 import type { CharacterData } from "../wasm/types.ts";
-import { computeScaleToFit, renderSpriteBrowser } from "./sprite-browser.ts";
+import { renderSpriteBrowser } from "./sprite-browser.ts";
+
+/** Clicks the real button inside a `<wuik-list-row>`'s shadow DOM, the way a user does. */
+function clickGroupRow(root: HTMLElement, index: number): void {
+  const row = root.querySelectorAll(".sprite-browser__group-toggle")[index];
+  row.shadowRoot?.querySelector("button")?.click();
+}
 
 function characterWithSprites(): CharacterData {
   return {
@@ -109,14 +118,43 @@ describe("renderSpriteBrowser", () => {
     expect(spriteButtons).toHaveLength(0);
   });
 
+  it("builds each group row as an expandable wuik-list-row that reports its expanded state", () => {
+    const root = document.createElement("div");
+    renderSpriteBrowser(root, characterWithSprites(), sffBytes);
+
+    const row = root.querySelectorAll(".sprite-browser__group-toggle")[0];
+    expect(row.tagName.toLowerCase()).toBe("wuik-list-row");
+    expect(row.hasAttribute("expandable")).toBe(true);
+    expect(row.hasAttribute("expanded")).toBe(false);
+
+    clickGroupRow(root, 0);
+    expect(row.hasAttribute("expanded")).toBe(true);
+    clickGroupRow(root, 0);
+    expect(row.hasAttribute("expanded")).toBe(false);
+    expect(
+      root.querySelectorAll<HTMLElement>(".sprite-browser__sprites")[0].hidden,
+    ).toBe(true);
+  });
+
+  it("puts the sprite count in a section header and invites the user to pick a sprite before anything is selected", () => {
+    const root = document.createElement("div");
+    renderSpriteBrowser(root, characterWithSprites(), sffBytes);
+
+    const header = root.querySelector("wuik-section-header");
+    expect(header?.getAttribute("heading")).toBe("Sprites (3)");
+    expect(header?.getAttribute("description")).toBe(
+      "Browse every sprite of the .sff sheet, one group at a time.",
+    );
+    expect(
+      root.querySelector(".sprite-browser__preview-status")?.textContent,
+    ).toBe("Select a sprite to preview it.");
+  });
+
   it("expands a group's sprites only once its toggle is clicked", () => {
     const root = document.createElement("div");
     renderSpriteBrowser(root, characterWithSprites(), sffBytes);
 
-    const firstGroupToggle = root.querySelectorAll<HTMLButtonElement>(
-      ".sprite-browser__group-toggle",
-    )[0];
-    firstGroupToggle.click();
+    clickGroupRow(root, 0);
 
     const spriteButtons = root.querySelectorAll(".sprite-browser__sprite");
     expect(spriteButtons).toHaveLength(2);
@@ -168,9 +206,7 @@ describe("renderSpriteBrowser", () => {
     const resetToFit = vi.fn();
     (viewport as unknown as { resetToFit: () => void }).resetToFit = resetToFit;
 
-    root
-      .querySelectorAll<HTMLButtonElement>(".sprite-browser__group-toggle")[0]
-      .click();
+    clickGroupRow(root, 0);
     root
       .querySelectorAll<HTMLButtonElement>(".sprite-browser__sprite")[0]
       .click();
@@ -178,6 +214,56 @@ describe("renderSpriteBrowser", () => {
     await vi.waitFor(() => {
       expect(resetToFit).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it("fits the preview again when the Sprites section becomes visible after a sprite was drawn while it was hidden", async () => {
+    let notify: () => void = () => {};
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          notify = callback;
+        }
+        observe(): void {}
+        disconnect(): void {}
+      },
+    );
+    try {
+      const root = document.createElement("div");
+      const resolveSpritePixels = vi.fn(
+        async (): Promise<SpritePixelResult[]> => [
+          {
+            ok: true,
+            pixels: new Uint8Array(57 * 103 * 4),
+            width: 57,
+            height: 103,
+          },
+        ],
+      );
+      renderSpriteBrowser(root, characterWithSprites(), sffBytes, {
+        resolveSpritePixels,
+        drawPixels: vi.fn(),
+      });
+      const viewport = root.querySelector<HTMLElement>(
+        ".sprite-browser__viewport",
+      );
+      if (!viewport) throw new Error("viewport not found");
+      const resetToFit = vi.fn();
+      Object.assign(viewport, { resetToFit });
+
+      clickGroupRow(root, 0);
+      root.querySelectorAll<HTMLElement>(".sprite-browser__sprite")[0].click();
+      await vi.waitFor(() => expect(resetToFit).toHaveBeenCalledTimes(1));
+
+      // The section is shown: the viewport now has a size.
+      Object.defineProperty(viewport, "offsetWidth", { value: 600 });
+      Object.defineProperty(viewport, "offsetHeight", { value: 400 });
+      notify();
+
+      expect(resetToFit).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("does not reset the viewport to fit when the sprite fails to decode", async () => {
@@ -198,9 +284,7 @@ describe("renderSpriteBrowser", () => {
     const resetToFit = vi.fn();
     (viewport as unknown as { resetToFit: () => void }).resetToFit = resetToFit;
 
-    root
-      .querySelectorAll<HTMLButtonElement>(".sprite-browser__group-toggle")[0]
-      .click();
+    clickGroupRow(root, 0);
     root
       .querySelectorAll<HTMLButtonElement>(".sprite-browser__sprite")[0]
       .click();
@@ -229,9 +313,7 @@ describe("renderSpriteBrowser", () => {
       drawPixels,
     });
 
-    root
-      .querySelectorAll<HTMLButtonElement>(".sprite-browser__group-toggle")[0]
-      .click();
+    clickGroupRow(root, 0);
     const spriteButton = root.querySelectorAll<HTMLButtonElement>(
       ".sprite-browser__sprite",
     )[0];
@@ -254,7 +336,7 @@ describe("renderSpriteBrowser", () => {
     expect(heightArg).toBe(103);
     expect(pixelsArg).toBeInstanceOf(Uint8Array);
 
-    expect(spriteButton.getAttribute("aria-current")).toBe("true");
+    expect(spriteButton.hasAttribute("selected")).toBe(true);
   });
 
   it("shows a clear error placeholder instead of a broken image for an unsupported/corrupt sprite", async () => {
@@ -270,9 +352,7 @@ describe("renderSpriteBrowser", () => {
       drawPixels,
     });
 
-    root
-      .querySelectorAll<HTMLButtonElement>(".sprite-browser__group-toggle")[0]
-      .click();
+    clickGroupRow(root, 0);
     root
       .querySelectorAll<HTMLButtonElement>(".sprite-browser__sprite")[0]
       .click();
@@ -303,9 +383,7 @@ describe("renderSpriteBrowser", () => {
     );
     const resetToFit = vi.fn();
     (viewport as unknown as { resetToFit: () => void }).resetToFit = resetToFit;
-    root
-      .querySelectorAll<HTMLButtonElement>(".sprite-browser__group-toggle")[0]
-      .click();
+    clickGroupRow(root, 0);
     const [spriteA, spriteB] = root.querySelectorAll<HTMLButtonElement>(
       ".sprite-browser__sprite",
     );
@@ -348,9 +426,7 @@ describe("renderSpriteBrowser", () => {
       resolveSpritePixels,
       drawPixels: vi.fn(),
     });
-    root
-      .querySelectorAll<HTMLButtonElement>(".sprite-browser__group-toggle")[0]
-      .click();
+    clickGroupRow(root, 0);
     root
       .querySelectorAll<HTMLButtonElement>(".sprite-browser__sprite")[0]
       .click();
@@ -408,29 +484,5 @@ describe("renderSpriteBrowser", () => {
 
       expect(root.querySelectorAll(".info-tooltip")).toHaveLength(1);
     });
-  });
-});
-
-describe("computeScaleToFit", () => {
-  it("upscales a tiny sprite so it isn't visually indistinguishable from nothing loaded", () => {
-    const scale = computeScaleToFit(4, 4);
-    expect(scale).toBeGreaterThan(1);
-  });
-
-  it("downscales a very large sprite to fit the preview stage", () => {
-    const scale = computeScaleToFit(300, 400);
-    expect(scale).toBeLessThan(1);
-    expect(scale * 400).toBeLessThanOrEqual(240);
-  });
-
-  it("never returns a non-finite or non-positive scale for a zero-size input", () => {
-    const scale = computeScaleToFit(0, 0);
-    expect(Number.isFinite(scale)).toBe(true);
-    expect(scale).toBeGreaterThan(0);
-  });
-
-  it("caps the upscale factor instead of blowing up a 1px sprite arbitrarily large", () => {
-    const scale = computeScaleToFit(1, 1);
-    expect(scale).toBeLessThanOrEqual(8);
   });
 });

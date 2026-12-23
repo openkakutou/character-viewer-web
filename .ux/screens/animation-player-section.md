@@ -14,7 +14,7 @@ Play back a chosen animation frame by frame, with playback controls, looping, an
 
 ## Layout
 
-Unchanged content from `animation-player.ts` (controls row + preview stage), hosted as the workspace's main-slot content. Already fits a bounded frame without page scroll (fixed-height stage, controls above it). The new requirement here is behavioral, not visual: playback must auto-pause when the user navigates to a different sidebar section, since content is hidden rather than destroyed (workspace-shell) and a self-rescheduling `setTimeout` chain would otherwise keep decoding frames for a canvas nobody is looking at.
+A `<wuik-section-header>` ("Animation", one sentence) with the two GIF exports as `<wuik-button>`s in its actions slot and their status line under them; then one `<wuik-panel>`: a controls row (a `<wuik-select>` labelled "Animation", a primary Play/Pause `<wuik-button>`, Step, then the Loop and Show collision boxes `<wuik-switch>`es, the frame counter pushed to the right edge) above a stage that takes all the remaining height (a `<wuik-viewport>`, like the sprite browser: the frame is fitted to the stage, so a big character fits and a small one is not lost, and the user can zoom and pan), and the preview status under it. Each frame is fitted when drawn, so a zoom is reset by the next frame while playing. The behavioural requirement stands: playback must auto-pause when the user navigates to a different sidebar section, since content is hidden rather than destroyed (workspace-shell) and a self-rescheduling `setTimeout` chain would otherwise keep decoding frames for a canvas nobody is looking at.
 
 ## States
 

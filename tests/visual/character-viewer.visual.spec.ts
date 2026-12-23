@@ -48,7 +48,9 @@ async function loadFixtureCharacter(
   page: import("@playwright/test").Page,
 ): Promise<void> {
   await page.goto("/");
-  await page.setInputFiles("#character-folder-picker", characterPackDir);
+  await page
+    .locator("wuik-file-drop-zone input[type=file]")
+    .setInputFiles(characterPackDir);
   await expect(page.locator(".characteristics-panel")).toBeVisible();
 }
 
@@ -104,9 +106,6 @@ test.describe("animation player", () => {
     const stage = page.locator(".animation-player__stage");
     await expect(stage.locator(".animation-player__canvas")).toBeVisible();
 
-    // "click", not "check": the component itself reads .checked from a
-    // "click" listener (jsdom-era workaround, but the real click event
-    // fires the same way in a real browser) -- see docs/testing.md.
     await page.locator(".animation-player__collision").click();
 
     await waitForVisualReady(page);

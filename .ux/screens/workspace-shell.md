@@ -15,11 +15,11 @@ Persistent frame the user lives in for the rest of the session once a character 
 ## Layout
 
 `<wuik-app-shell>` filled to `100dvh` (not `100vh`, so a mobile browser's address-bar resize can't reintroduce page scroll even though desktop is the priority):
-- **Toolbar slot** (`<wuik-toolbar>`): app title, current character's name, a "Load character…" button (opens `load-character-popup`), a Preferences icon button (opens `preferences-popup`) at the trailing edge.
-- **Sidebar slot**: a vertical section list — Characteristics, Palette, Sprites, Animation, In-game preview — built by extending `<wuik-tabs>` with a vertical orientation (decision 001; tracked as a `web-ui-kit` backlog item, not yet built). Each entry shows an icon + label; the active one is visually distinct (per `<wuik-tabs>`'s existing `aria-selected` styling, adapted to a vertical layout).
-- **Main slot**: exactly one section's content at a time, filling the remaining space; that section's own content scrolls internally if it doesn't fit — the shell itself never does.
+- **Toolbar slot** (`<wuik-toolbar>`): one wrapping row. Left: the app title with its version beside it (muted; the version is dropped below 640px), then the current character's name, bold, cut with an ellipsis when too long and carrying the full name as its `title`. Right: a "Load character…" `<wuik-button>` (opens `load-character-popup`), a ghost icon `<wuik-button>` for Preferences wrapped in a `<wuik-tooltip>` carrying its name (opens `preferences-popup`), and the language switcher. When the actions no longer fit beside the name (about 390px), the row wraps and the actions drop to a second, right-aligned line.
+- **Section list**: a vertical `<wuik-tabs>` (decision 001): Characteristics, Palette, Sprites, Animation, In-game preview, Special moves. Below 640px (the width where the kit's shell restacks) the same component turns horizontal: a strip above the content that scrolls sideways inside itself, so the page never does.
+- **Main**: exactly one section at a time, filling the remaining space. Every section opens with a `<wuik-section-header>` (heading, one sentence of help, optional actions) followed by its panels; sections with a stage (Sprites, Animation, In-game preview, Special moves) give the stage all the remaining height. Below a minimum height, or below 640px, the section scrolls instead; the shell itself never does.
 
-At narrow widths (safety net, not the design priority per product.md), the sidebar collapses to icons-only rather than disappearing, so section switching stays possible without reintroducing a hidden/hamburger-menu pattern that would need its own new component.
+Deviation from the first design: the narrow layout is a horizontal strip, not an icon-only sidebar, because `<wuik-tabs>` has no icon slot. `<wuik-sidebar-nav collapsed>` is the kit's icon rail; moving to it needs six icons and a change of the section-switch detection (decision 011), so it is left for a decision.
 
 ## States
 
@@ -35,7 +35,8 @@ At narrow widths (safety net, not the design priority per product.md), the sideb
 
 | Element | Action | Result | Feedback (<100 ms) |
 |---|---|---|---|
-| Sidebar entry | Click / Enter / Space | Main content swaps to that section; focus moves to the section's own heading | Visual selected-state change on the sidebar entry |
+| Sidebar entry | Click / Enter / Space | Main content swaps to that section; focus moves to the section's own heading (also when the entry is already selected) | Visual selected-state change on the sidebar entry |
+| Sidebar entry | Arrow Up/Down (Left/Right in the narrow strip), Home, End | The next/previous section is selected and shown; focus stays on the section list, so the arrows can be pressed again | Visual selected-state change on the sidebar entry |
 | Sidebar entry (In-game preview) | Click | Main content swaps to `in-game-preview-section`'s "coming soon" screen — a real, reachable screen, not a dead disabled control | Same as any other section |
 | "Load character…" toolbar button | Click | Opens `load-character-popup` over the still-visible workspace | Popup appears, focus moves inside |
 | Preferences icon | Click | Opens `preferences-popup` over the still-visible workspace | Popup appears, focus moves inside |
@@ -57,7 +58,7 @@ At narrow widths (safety net, not the design priority per product.md), the sideb
 ## Accessibility
 
 - **Keyboard order:** toolbar controls (title is not focusable, "Load character…", Preferences) → sidebar section list (roving tabindex, one stop) → active section's own content.
-- **Focus after each action:** switching sections moves focus to the new section's heading, never left on the sidebar or lost to `body`; the workspace's very first appearance (after launch-screen succeeds) moves focus to the Characteristics heading.
+- **Focus after each action:** *changed in the second round of item 023.* Activating an entry with a click, Enter or Space moves focus to the section's heading, never lost to `body`. Moving with the arrow keys (or Home/End) keeps focus on the section list: the first version moved focus to the heading on every switch, which made the arrows unusable (one press, then focus was in the content and the list had to be re-entered with Shift+Tab). The workspace's very first appearance (after launch-screen succeeds) moves focus to the Characteristics heading.
 - **Announcements (live regions / screen reader):** section switches are structural (a real `role="tab"`/`aria-selected` change per `<wuik-tabs>`'s existing pattern, extended vertically), so a screen reader announces the newly selected tab through normal semantics — no extra live region needed for this alone. A character switch (toolbar name updates) should get one live-region announcement ("Now showing {name}") since it isn't itself a focus-moving event.
 - **Contrast & targets:** sidebar entries and toolbar buttons meet the existing `web-ui-kit` AA baseline; the disabled/aria-disabled "In-game preview" distinction (used elsewhere, not here since this entry is actually clickable) doesn't apply to this screen.
 - **Motion:** section switching is instant (no kit motion tokens exist yet, per inventory's known gaps) — no slide/fade animation to build or maintain.

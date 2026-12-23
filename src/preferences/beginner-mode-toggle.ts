@@ -1,8 +1,6 @@
 // The "Beginner mode" toggle rendered inside the Preferences popup (backlog
-// item 022): a plain checkbox+label pair -- the same pattern already used
-// for the animation player's "Loop"/"Show collision boxes" toggles -- since
-// no dedicated switch component exists yet in `web-ui-kit`. See
-// .vibe/decisions/022-beginner-mode-tooltip-widget-and-placement.md.
+// item 022): a `<wuik-switch>`, since the option takes effect immediately.
+// See .vibe/decisions/022-beginner-mode-tooltip-widget-and-placement.md.
 import { onLocaleChange, t } from "../i18n/i18n.ts";
 import {
   isBeginnerMode,
@@ -21,7 +19,7 @@ let currentUnsubscribeLocaleChange: (() => void) | undefined;
 let currentUnsubscribeBeginnerModeChange: (() => void) | undefined;
 
 /**
- * Renders the "Beginner mode" checkbox+label+hint into `root`, replacing
+ * Renders the "Beginner mode" switch+hint into `root`, replacing
  * its previous content. Starts checked/unchecked to match the current
  * session-wide state, stays in sync with any later change made elsewhere
  * (defensive -- today the only such change is this very checkbox), and
@@ -37,15 +35,14 @@ export function renderBeginnerModeToggle(root: HTMLElement): void {
   const wrapper = document.createElement("div");
   wrapper.className = "preferences-popup__toggle";
 
-  const id = `beginner-mode-${Math.random().toString(36).slice(2)}`;
-  const checkbox = document.createElement("input");
-  checkbox.type = "checkbox";
-  checkbox.id = id;
-  checkbox.checked = isBeginnerMode();
-
-  const label = document.createElement("label");
-  label.htmlFor = id;
-  label.textContent = t("preferences.beginnerModeLabel", "Beginner mode");
+  const toggle = document.createElement("wuik-switch") as HTMLElement & {
+    checked: boolean;
+  };
+  toggle.setAttribute(
+    "label",
+    t("preferences.beginnerModeLabel", "Beginner mode"),
+  );
+  toggle.toggleAttribute("checked", isBeginnerMode());
 
   const hint = document.createElement("p");
   hint.className = "preferences-popup__hint";
@@ -54,24 +51,26 @@ export function renderBeginnerModeToggle(root: HTMLElement): void {
     "Show explanations for MUGEN/Ikemen terms across the app.",
   );
 
-  wrapper.append(checkbox, label, hint);
+  wrapper.append(toggle, hint);
   root.appendChild(wrapper);
 
-  // "click" rather than "change": .click() in this project's jsdom test
-  // environment does not reliably synthesize a "change" event for a
-  // checkbox, while "click"'s default action (toggling .checked) has
-  // already run by the time this listener fires -- same convention as
-  // animation-player.ts's own toggles.
-  checkbox.addEventListener("click", () => {
-    setBeginnerMode(checkbox.checked);
+  // `wuik-change` fires once per user toggle, never for the programmatic
+  // update below.
+  toggle.addEventListener("wuik-change", (event) => {
+    setBeginnerMode(
+      (event as CustomEvent<{ checked: boolean }>).detail.checked,
+    );
   });
 
   currentUnsubscribeBeginnerModeChange = onBeginnerModeChange(() => {
-    checkbox.checked = isBeginnerMode();
+    toggle.checked = isBeginnerMode();
   });
 
   currentUnsubscribeLocaleChange = onLocaleChange(() => {
-    label.textContent = t("preferences.beginnerModeLabel", "Beginner mode");
+    toggle.setAttribute(
+      "label",
+      t("preferences.beginnerModeLabel", "Beginner mode"),
+    );
     hint.textContent = t(
       "preferences.beginnerModeHint",
       "Show explanations for MUGEN/Ikemen terms across the app.",

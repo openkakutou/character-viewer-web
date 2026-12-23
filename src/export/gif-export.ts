@@ -370,13 +370,13 @@ export function renderGifExportControls(
   const encode = options.encodeAnimationGif ?? encodeAnimationGif;
   const triggerDownload = options.triggerDownload ?? defaultTriggerDownload;
 
-  const exportButton = document.createElement("button");
-  exportButton.type = "button";
+  const exportButton = document.createElement("wuik-button");
+  exportButton.setAttribute("variant", "secondary");
   exportButton.className = "animation-player__export-gif";
   exportButton.textContent = t("gifExport.exportGifButton", "Export GIF");
 
-  const exportStandButton = document.createElement("button");
-  exportStandButton.type = "button";
+  const exportStandButton = document.createElement("wuik-button");
+  exportStandButton.setAttribute("variant", "secondary");
   exportStandButton.className = "animation-player__export-stand";
   exportStandButton.textContent = t(
     "gifExport.exportStandButton",
@@ -447,8 +447,8 @@ export function renderGifExportControls(
     filenameLabel: string,
     statusLabel: string,
   ): Promise<void> {
-    exportButton.disabled = true;
-    exportStandButton.disabled = true;
+    exportButton.toggleAttribute("disabled", true);
+    exportStandButton.toggleAttribute("disabled", true);
     exportStatus = { kind: "encoding", label: statusLabel };
     renderStatus();
 
@@ -482,8 +482,8 @@ export function renderGifExportControls(
       // never a silent crash or an unhandled rejection.
       showError(err instanceof Error ? err.message : String(err));
     } finally {
-      exportButton.disabled = false;
-      exportStandButton.disabled = false;
+      exportButton.toggleAttribute("disabled", false);
+      exportStandButton.toggleAttribute("disabled", false);
     }
   }
 
