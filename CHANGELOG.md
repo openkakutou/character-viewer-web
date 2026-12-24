@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-24
+
+### Changed
+
+- A 3D character fills its stage, in Animation, In-game preview and Commands: the stage is framed on what the whole action covers (the model in every pose of the action, the axis, and the collision boxes when shown), so the model does not move from one frame to the next, with the axis cross and floor line as for sprites. It is drawn at twice the size of the screen at least, so it stays sharp when zoomed. At 1440 by 900 the mannequin's action 0 takes about 0.9 of the stage's height where it took a third.
+- The Palette section of a 3D character with no sprite sheet shows only the model's palette variants: no `.act` to load, no "references no external palette files".
+- Animations keep the `.air`'s cadence against the clock: a frame drawn late takes its lost time off the next one, so an action lasts the ticks its `.air` says. 3D models are drawn without multisampling (the same picture at 2x or more, ten times faster where WebGL is in software), which keeps a frame of 3 to 6 ticks within its time. Measured on the mannequin in a browser: whole passes of 11 actions last 1.00 to 1.03 times their ticks.
+- Moved to web-ui-kit 0.28: rows and buttons are focused with `focus()` on the host, truncated sound rows use `truncate` instead of a native `title`, and the places where nothing is found (no animation, no sprite, no match) are empty-state notices. A link names what it opens ("State 200", "Sound 5, 0"), not just its number.
+- Tests: the accessibility tree of each section is kept as a test (`tests/visual/aria-tree.visual.spec.ts`).
+
+### Fixed
+
+- A test of the Commands section depended on a 150 ms window: the fixture's action 200 names sprites its sheet lacks, so the stage shows the error of the missing sprite for good after two frames. It now checks what stays.
+
 ## [0.26.0] - 2026-12-24
 
 ### Added
@@ -228,7 +242,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Added the internal bridge that loads a character's data (name, animations, sprites, combat states) from `.def`/`.air`/`.sff`/`.cns` files via the `character` WebAssembly module, laying the groundwork for the viewer's upcoming screens.
 - Adopted the org's shared `web-ui-kit` design system: the app now uses its standard layout frame (toolbar + main content area) and design tokens, so upcoming screens will look and behave consistently with the rest of the OpenKakutou tools.
 
-[Unreleased]: https://github.com/openkakutou/character-viewer-web/compare/v0.26.0...HEAD
+[Unreleased]: https://github.com/openkakutou/character-viewer-web/compare/v0.27.0...HEAD
+[0.27.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.23.0...v0.24.0

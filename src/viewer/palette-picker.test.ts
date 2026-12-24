@@ -690,6 +690,38 @@ describe("renderPalettePicker", () => {
       );
     });
 
+    it("shows nothing but the variants when the character has no sprite sheet: no .act to load, no note about palette files", () => {
+      const root = document.createElement("div");
+      renderPalettePicker(
+        root,
+        fixtureCharacter({
+          sprites: [],
+          model: "hero.glb",
+          model3d: model(["pal1", "pal2"]),
+        }),
+        new Uint8Array(0),
+        { onPaletteChange: vi.fn() },
+      );
+      expect(root.querySelector(".palette-picker__variants")).not.toBeNull();
+      expect(root.querySelector(".palette-picker__referenced")).toBeNull();
+      expect(root.querySelector(".palette-picker__upload-button")).toBeNull();
+      expect(root.querySelector('[data-action="reset-palette"]')).toBeNull();
+      expect(root.textContent).not.toContain("no external palette files");
+    });
+
+    it("keeps the .act part when the character has sprites beside its model", () => {
+      const root = document.createElement("div");
+      renderPalettePicker(
+        root,
+        fixtureCharacter({ model: "hero.glb", model3d: model(["pal1"]) }),
+        sffBytes,
+        { onPaletteChange: vi.fn() },
+      );
+      expect(
+        root.querySelector(".palette-picker__upload-button"),
+      ).not.toBeNull();
+    });
+
     it("has no such part for a sprite character", () => {
       const root = document.createElement("div");
       renderPalettePicker(root, fixtureCharacter(), sffBytes, {

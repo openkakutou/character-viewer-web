@@ -18,6 +18,42 @@ export const PREVIEW_LAYOUT = {
   axisY: 360,
 } as const;
 
+/**
+ * The part of the fight plane a stage shows, in character units (y down, as
+ * `.air` and the Clsn boxes), and how many canvas pixels one unit takes.
+ */
+export interface StageView {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  /** Canvas pixels per character unit. */
+  scale: number;
+}
+
+/** The orthographic camera bounds, in character units along Y up, of a stage view. */
+export function viewFrustum(view: StageView): {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+} {
+  return {
+    left: view.left,
+    right: view.left + view.width,
+    top: -view.top,
+    bottom: -(view.top + view.height),
+  };
+}
+
+/** What a set of poses covers on the fight plane, in character units (y down). */
+export interface Extent {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
 export interface PreviewLayout {
   width: number;
   height: number;

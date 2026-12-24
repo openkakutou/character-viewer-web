@@ -163,13 +163,27 @@ export function renderPalettePicker(
 
   const header = document.createElement("wuik-section-header");
   header.className = "palette-picker__header";
+  // A 3D character with no sprite sheet has no sprite to colour: its
+  // palettes are the model's variants, and nothing else is offered.
+  const modelOnly =
+    characterNonNull.model3d !== undefined &&
+    characterNonNull.sprites.every((group) => group.sprites.length === 0);
+  function headerSentence(): string {
+    if (modelOnly) {
+      return t(
+        "palettePicker.descriptionModel",
+        "Choose the palette variant the model is drawn in.",
+      );
+    }
+    return t(
+      "palettePicker.description",
+      "Preview an external .act palette on every sprite and animation frame.",
+    );
+  }
   setSectionHeader(
     header,
     t("palettePicker.heading", "Palette"),
-    t(
-      "palettePicker.description",
-      "Preview an external .act palette on every sprite and animation frame.",
-    ),
+    headerSentence(),
   );
   // Beginner-mode tooltip (backlog item 022): explains what a palette
   // override is, in the header's help slot beside the heading.
@@ -333,7 +347,9 @@ export function renderPalettePicker(
   workbench.append(previewViewport, controls);
   overridePanel.appendChild(workbench);
 
-  if (model3d !== undefined) {
+  if (modelOnly) {
+    panel.append(header, variantsPanel);
+  } else if (model3d !== undefined) {
     panel.append(header, variantsPanel, referencedPanel, overridePanel);
   } else {
     panel.append(header, referencedPanel, overridePanel);
@@ -500,7 +516,7 @@ export function renderPalettePicker(
     applyOverride(file.name, bytes);
   }
 
-  if (defaultFile !== null) void handleUpload(defaultFile);
+  if (defaultFile !== null && !modelOnly) void handleUpload(defaultFile);
 
   // `wuik-files-selected` carries the accepted files (at most one here, the
   // button is not `multiple`), already checked against `accept`.
@@ -528,10 +544,7 @@ export function renderPalettePicker(
     setSectionHeader(
       header,
       t("palettePicker.heading", "Palette"),
-      t(
-        "palettePicker.description",
-        "Preview an external .act palette on every sprite and animation frame.",
-      ),
+      headerSentence(),
     );
     referenced.textContent = formatReferenced(characterNonNull);
     previewViewport.setAttribute(

@@ -174,4 +174,34 @@ describe("sentenceWithLinks", () => {
       "Nothing here",
     );
   });
+
+  it("names what a link opens, not just the number it shows", () => {
+    const navigation = {
+      canOpen: () => true,
+      open: vi.fn(),
+      onChange: () => () => undefined,
+    };
+    const names = [
+      createLink(navigation, { section: "commands", state: 200 }, "200", "a"),
+      createLink(navigation, { section: "animation", number: 5 }, "5", "b"),
+      createLink(
+        navigation,
+        { section: "sounds", group: 5, sample: 0 },
+        "5, 0",
+        "c",
+      ),
+      createLink(
+        navigation,
+        { section: "sprites", group: 0, image: 3 },
+        "0, 3",
+        "d",
+      ),
+    ].map((link) => link.getAttribute("aria-label"));
+    expect(names).toEqual([
+      "State 200",
+      "Animation 5",
+      "Sound 5, 0",
+      "Sprite 0, 3",
+    ]);
+  });
 });

@@ -473,8 +473,6 @@ export function renderSoundBrowser(
   function paintRow(item: SoundItem): void {
     if (item.row === null || item.secondary === null) return;
     item.secondary.textContent = secondaryText(item, false);
-    // One line is all a row has: the whole of it is in the tooltip.
-    item.row.title = secondaryText(item, true);
     item.row.classList.toggle(
       "sound-browser__sound--undecodable",
       reasonOf(item) !== undefined,
@@ -678,6 +676,7 @@ export function renderSoundBrowser(
     if (group.items.childElementCount > 0 || group.sounds.length === 0) return;
     for (const item of group.sounds) {
       const row = document.createElement("wuik-list-row");
+      row.setAttribute("truncate", "");
       row.className = "sound-browser__sound";
       row.dataset.group = String(item.entry.group);
       row.dataset.sample = String(item.entry.sample);
@@ -850,7 +849,7 @@ export function renderSoundBrowser(
     if (key === "Enter") {
       void play(first);
     } else {
-      first.row?.shadowRoot?.querySelector("button")?.focus();
+      first.row?.focus();
     }
   });
 
@@ -919,7 +918,7 @@ export function renderSoundBrowser(
     paintSelection();
     paintDetail();
     item.row?.scrollIntoView?.({ block: "nearest" });
-    item.row?.shadowRoot?.querySelector("button")?.focus();
+    item.row?.focus();
     return true;
   }
 

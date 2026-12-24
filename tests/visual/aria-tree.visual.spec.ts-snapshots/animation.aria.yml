@@ -1,0 +1,38 @@
+- tabpanel "Animation":
+  - heading "Animation" [level=1]
+  - button "About Animation": "?"
+  - button "Export GIF"
+  - button "Export Stand"
+  - text: Find an animation
+  - searchbox "Find an animation"
+  - status: "Animations: 2"
+  - group "Animations by group":
+    - heading /\d+ to \d+ \(2\)/ [level=3]:
+      - button /\d+ to \d+ \(2\)/ [expanded]
+    - button /\d+ States \d+, \d+/
+    - button /\d+/
+  - button "Play"
+  - button "Step"
+  - switch "Loop"
+  - text: Loop
+  - switch "Show collision boxes"
+  - text: Show collision boxes
+  - paragraph: Frame 1 / 4
+  - text: Played by states
+  - link /State \d+/:
+    - /url: "#commands/200"
+    - text: ""
+  - text: ","
+  - link /State \d+/:
+    - /url: "#commands/710"
+    - text: ""
+  - text: ". Sprite of this frame:"
+  - link "Sprite 0, 0":
+    - /url: "#sprites/0,0"
+    - text: ""
+  - switch "Play its sounds"
+  - text: Play its sounds
+  - application "Zoom and pan viewport"
+  - paragraph: Use arrow keys to pan, plus and minus keys to zoom, and 0 or Home to reset the view to fit.
+  - status: /View reset\. Zoom \d+%\./
+  - paragraph

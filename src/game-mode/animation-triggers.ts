@@ -1,15 +1,18 @@
 import { onLocaleChange, t } from "../i18n/i18n.ts";
-import type { RenderModelFrame } from "../model3d/model-renderer.ts";
-import { drawPose } from "../model3d/pose-frame.ts";
+import type {
+  MeasureModelExtent,
+  RenderModelFrame,
+} from "../model3d/model-renderer.ts";
+import { createPoseStage } from "../model3d/pose-frame.ts";
 import { setSectionHeader } from "../shell/section-header.ts";
 import { composeAnimationBox } from "../viewer/animation-box.ts";
 import type { AnimationBox } from "../viewer/animation-box.ts";
 import {
-  MS_PER_TICK,
   computeNextFrameIndex,
   effectiveTickDuration,
   isBlankFrame,
 } from "../viewer/animation-player.ts";
+import { createTickClock } from "../viewer/animation-timing.ts";
 import {
   type StagePlacement,
   defaultDrawStagePixels,
@@ -37,6 +40,8 @@ import type { Animation, CharacterData, Frame, Sprite } from "../wasm/types.ts";
 export interface AnimationTriggersOptions {
   /** Draws a 3D frame's pose into the stage canvas. Defaults to the real three.js renderer (loaded on first use); injectable for testing: jsdom has no WebGL. */
   renderModelFrame?: RenderModelFrame;
+  /** Measures what the poses of an animation cover, to frame the stage on it. Defaults to the real three.js measure; injectable for testing. */
+  measureModelExtent?: MeasureModelExtent;
   /** Decodes sprite pixels. Defaults to the real WASM bridge; injectable for testing. */
   resolveSpritePixels?: (
     sffBytes: Uint8Array,
@@ -114,7 +119,6 @@ export function renderAnimationTriggers(
 
   let activeOverride: Uint8Array | null = null;
   let paletteSlot = 1;
-  const characterNonNull: CharacterData = character;
   const resolvePixels =
     options.resolveSpritePixels ?? defaultResolveSpritePixels;
   const drawPixels = options.drawPixels ?? defaultDrawStagePixels;
@@ -135,8 +139,12 @@ export function renderAnimationTriggers(
   panel.appendChild(header);
 
   if (character.animations.length === 0) {
-    const empty = document.createElement("p");
+    const empty = document.createElement("wuik-empty-state");
     empty.className = "animation-triggers__empty";
+    empty.setAttribute(
+      "heading",
+      t("animationTriggers.emptyHeading", "No animation"),
+    );
     empty.textContent = t("animationTriggers.empty", "No animations found.");
     panel.appendChild(empty);
     root.appendChild(panel);
@@ -168,6 +176,12 @@ export function renderAnimationTriggers(
   );
 
   const stage = document.createElement("wuik-viewport");
+  const poseStage = createPoseStage({
+    character,
+    stage,
+    render: options.renderModelFrame,
+    measure: options.measureModelExtent,
+  });
   stage.className = "animation-triggers__stage";
   const canvas = document.createElement("canvas");
   canvas.className = "animation-triggers__canvas";
@@ -195,6 +209,7 @@ export function renderAnimationTriggers(
   let needsFit = true;
   let currentFrameIndex = 0;
   let playing = false;
+  const tickClock = createTickClock();
   let timer: ReturnType<typeof setTimeout> | null = null;
   let activeButton: HTMLElement | null = null;
   // Guards against a slower, superseded decode overwriting a newer
@@ -236,15 +251,13 @@ export function renderAnimationTriggers(
       status.textContent = t("animationTriggers.loading", "Loading…");
       status.className = "animation-triggers__status";
     }
-    drawPose(
-      canvas,
-      characterNonNull,
-      frame,
-      1,
-      paletteSlot,
-      () => token === selectionToken,
-      options.renderModelFrame,
-    )
+    poseStage
+      .draw(canvas, frame, {
+        facing: 1,
+        paletteSlot,
+        includeClsn: false,
+        isCurrent: () => token === selectionToken,
+      })
       .then(() => {
         if (token !== selectionToken) return; // superseded by a later trigger
         canvas.hidden = false;
@@ -273,6 +286,7 @@ export function renderAnimationTriggers(
       showPoseFrame(frame, token);
       return;
     }
+    delete canvas.dataset.model;
 
     if (isBlankFrame(frame)) {
       canvas.hidden = true;
@@ -337,8 +351,9 @@ export function renderAnimationTriggers(
       });
   }
 
-  function scheduleNextTick(): void {
+  function scheduleNextTick(fromTimer = false): void {
     clearTimer();
+    if (!fromTimer) tickClock.reset();
     const frame = currentFrame();
     if (!frame || !currentAnimation) return;
     const animation = currentAnimation;
@@ -356,8 +371,8 @@ export function renderAnimationTriggers(
       if (next === null) return; // a 0-frame animation; nothing to advance to
       currentFrameIndex = next;
       showFrame();
-      scheduleNextTick();
-    }, ticks * MS_PER_TICK);
+      scheduleNextTick(true);
+    }, tickClock.delay(ticks));
   }
 
   /** Recomputes `nowPlaying`'s text from the current `playing`/`currentAnimation`
@@ -406,6 +421,7 @@ export function renderAnimationTriggers(
       activeButton?.removeAttribute("selected");
     }
     currentAnimation = animation;
+    poseStage.setFrames(animation.frames);
     // One box for the whole animation: one scale, a fixed origin; fitted
     // once per animation, never per frame (item 031).
     box = composeAnimationBox(animation.frames, spriteByKey, {

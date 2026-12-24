@@ -214,8 +214,9 @@ export function renderSpriteBrowser(
   }
 
   if (totalSpriteCount === 0) {
-    const empty = document.createElement("p");
+    const empty = document.createElement("wuik-empty-state");
     empty.className = "sprite-browser__empty";
+    empty.setAttribute("heading", t("spriteBrowser.emptyHeading", "No sprite"));
     empty.textContent = t("spriteBrowser.empty", "No sprites found.");
     panel.appendChild(empty);
     root.appendChild(panel);
@@ -440,7 +441,7 @@ export function renderSpriteBrowser(
       if (row === undefined) return false;
       selectSprite(sprite.sprite, row);
       row.scrollIntoView?.({ block: "nearest" });
-      row.shadowRoot?.querySelector("button")?.focus();
+      row.focus();
       return true;
     },
   };

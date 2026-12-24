@@ -1,0 +1,11 @@
+- tabpanel "Palette":
+  - heading "Palette" [level=1]
+  - button "About Palette": "?"
+  - paragraph: This character references no external palette files.
+  - application "Preview of the character with the active palette"
+  - paragraph: Use arrow keys to pan, plus and minus keys to zoom, and 0 or Home to reset the view to fit.
+  - status: /View reset\. Zoom \d+%\./
+  - button "Load palette override (.act)"
+  - button "Reset to character's own palette" [disabled]
+  - status: Using each sprite's own palette.
+  - paragraph: /Each sprite uses its own palette\. Load a palette file to see its \d+ colours\./

@@ -4,6 +4,8 @@
 // opened in a tab); a name with nothing behind it (a state no file defines, a
 // sound of the engine's common set) stays plain text.
 
+import { t } from "../i18n/i18n.ts";
+
 export type SectionId =
   | "characteristics"
   | "palette"
@@ -100,6 +102,30 @@ export function parseHash(hash: string): Location | null {
  * browser can also open in a tab), else the same text, plain. `focusKey`
  * identifies the link in its section, for the focus to come back to it.
  */
+/** What a link opens, for the one who does not see the page: a bare "200" or "5, 0" says nothing out of its sentence. */
+function accessibleName(target: NavTarget): string {
+  switch (target.section) {
+    case "animation":
+      return t("shell.linkAnimation", "Animation {{number}}", {
+        number: String(target.number),
+      });
+    case "sounds":
+      return t("shell.linkSound", "Sound {{group}}, {{sample}}", {
+        group: String(target.group),
+        sample: String(target.sample),
+      });
+    case "commands":
+      return t("shell.linkState", "State {{number}}", {
+        number: String(target.state),
+      });
+    case "sprites":
+      return t("shell.linkSprite", "Sprite {{group}}, {{image}}", {
+        group: String(target.group),
+        image: String(target.image),
+      });
+  }
+}
+
 export function createLink(
   navigation: SectionNavigation | undefined,
   target: NavTarget,
@@ -115,6 +141,7 @@ export function createLink(
   link.className = "section-link";
   link.href = hashOf(target);
   link.textContent = label;
+  link.setAttribute("aria-label", accessibleName(target));
   link.dataset.focusKey = focusKey;
   link.addEventListener("click", (event) => {
     const plain =

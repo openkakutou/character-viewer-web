@@ -1481,11 +1481,15 @@ describe("the frame shown while the next one decodes (item 031 follow-up)", () =
     function render(character: CharacterData) {
       const root = document.createElement("div");
       const renderModelFrame = vi.fn().mockResolvedValue(undefined);
+      const measureModelExtent = vi
+        .fn()
+        .mockResolvedValue({ left: -30, top: -170, right: 40, bottom: 0 });
       const drawClsnOverlay = vi.fn();
       const drawPixels = vi.fn();
       const resolveSpritePixels = vi.fn();
       const handle = renderAnimationPlayer(root, character, sffBytes, {
         renderModelFrame,
+        measureModelExtent,
         drawClsnOverlay,
         drawPixels,
         resolveSpritePixels,
@@ -1494,6 +1498,7 @@ describe("the frame shown while the next one decodes (item 031 follow-up)", () =
         root,
         handle,
         renderModelFrame,
+        measureModelExtent,
         drawClsnOverlay,
         drawPixels,
         resolveSpritePixels,
@@ -1501,15 +1506,31 @@ describe("the frame shown while the next one decodes (item 031 follow-up)", () =
     }
 
     it("draws the pose of the frame with the model, not a sprite", async () => {
-      const { renderModelFrame, drawPixels, resolveSpritePixels, root } =
-        render(pose3d());
+      const {
+        renderModelFrame,
+        measureModelExtent,
+        drawPixels,
+        resolveSpritePixels,
+        root,
+      } = render(pose3d());
       await vi.waitFor(() => expect(renderModelFrame).toHaveBeenCalledTimes(1));
-      expect(renderModelFrame.mock.calls[0][2]).toEqual({
+      expect(renderModelFrame.mock.calls[0][2]).toMatchObject({
         clip: "idle",
         tick: 0,
         facing: 1,
         paletteSlot: 1,
       });
+      // The view is the extent of the whole action with the axis and a margin: the same for every frame.
+      expect(renderModelFrame.mock.calls[0][2].view).toMatchObject({
+        left: -36,
+        top: -176,
+        width: 82,
+        height: 182,
+      });
+      expect(measureModelExtent.mock.calls[0][1]).toEqual([
+        { clip: "idle", tick: 0 },
+        { clip: "idle", tick: 6 },
+      ]);
       expect(drawPixels).not.toHaveBeenCalled();
       expect(resolveSpritePixels).not.toHaveBeenCalled();
       await vi.waitFor(() =>
@@ -1524,10 +1545,14 @@ describe("the frame shown while the next one decodes (item 031 follow-up)", () =
       await vi.waitFor(() => expect(renderModelFrame).toHaveBeenCalled());
       toggleSwitch(root, "animation-player__collision", true);
       await vi.waitFor(() => expect(drawClsnOverlay).toHaveBeenCalled());
-      const [, clsn1Arg, , axisX, axisY] =
+      const [, clsn1Arg, , axisX, axisY, scale] =
         drawClsnOverlay.mock.calls.at(-1) ?? [];
       expect(clsn1Arg).toEqual(clsn1);
-      expect([axisX, axisY]).toEqual([240, 360]);
+      // The boxes hang from the axis of the model drawn: its place in the
+      // view (36 and 176 units from the left and top), at the view's resolution.
+      expect(scale).toBeGreaterThanOrEqual(1);
+      expect(axisX).toBe(36 * scale);
+      expect(axisY).toBe(176 * scale);
     });
 
     it("turns the model with a facing switch, and mirrors the boxes with it", async () => {

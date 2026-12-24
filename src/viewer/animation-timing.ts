@@ -33,3 +33,36 @@ export function effectiveTickDuration(frame: Frame): number {
 export function isBlankFrame(frame: Frame): boolean {
   return frame.group < 0 || frame.image < 0;
 }
+
+/** Past this lag (ms) a stage starts its cadence again from now instead of hurrying to catch up. */
+const MAX_LAG_MS = 250;
+
+/**
+ * The delay before a frame ends, kept against the clock instead of added to
+ * the time the frame took to draw: a stage that draws late (a 3D model on a
+ * slow machine) takes the lost time off the next frame, so an action lasts
+ * the ticks its `.air` says. After a pause, a step or a change of animation,
+ * `reset` starts the cadence again from now.
+ */
+export interface TickClock {
+  /** The delay before the frame just shown, of `ticks`, ends. */
+  delay(ticks: number): number;
+  reset(): void;
+}
+
+export function createTickClock(
+  now: () => number = () => performance.now(),
+): TickClock {
+  let due: number | null = null;
+  return {
+    delay(ticks) {
+      const current = now();
+      if (due === null || due < current - MAX_LAG_MS) due = current;
+      due += ticks * MS_PER_TICK;
+      return Math.max(0, due - current);
+    },
+    reset() {
+      due = null;
+    },
+  };
+}

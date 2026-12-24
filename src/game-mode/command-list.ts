@@ -1,7 +1,10 @@
 import { attachListNavigation } from "@openkakutou/web-ui-kit";
 import { onLocaleChange, t } from "../i18n/i18n.ts";
-import type { RenderModelFrame } from "../model3d/model-renderer.ts";
-import { drawPose } from "../model3d/pose-frame.ts";
+import type {
+  MeasureModelExtent,
+  RenderModelFrame,
+} from "../model3d/model-renderer.ts";
+import { createPoseStage } from "../model3d/pose-frame.ts";
 import {
   LINK_SLOT,
   type SectionNavigation,
@@ -39,6 +42,7 @@ import {
   effectiveTickDuration,
   isBlankFrame,
 } from "../viewer/animation-player.ts";
+import { createTickClock } from "../viewer/animation-timing.ts";
 import { renderInput } from "../viewer/command-input.ts";
 import {
   type Move,
@@ -67,6 +71,8 @@ import type {
 export interface CommandListOptions {
   /** Draws a 3D frame's pose into the stage canvas. Defaults to the real three.js renderer (loaded on first use); injectable for testing: jsdom has no WebGL. */
   renderModelFrame?: RenderModelFrame;
+  /** Measures what the poses of an animation cover, to frame the stage on it. Defaults to the real three.js measure; injectable for testing. */
+  measureModelExtent?: MeasureModelExtent;
   /** Plays a sound of the character when the switch is on; absent, there is no switch. */
   soundEffects?: SoundEffects;
   /** How a name in this section opens what it names in another; absent, the names stay plain text. */
@@ -246,7 +252,6 @@ export function renderCommandList(
 
   let activeOverride: Uint8Array | null = null;
   let paletteSlot = 1;
-  const characterNonNull: CharacterData = character;
   const resolvePixels =
     options.resolveSpritePixels ?? defaultResolveSpritePixels;
   const drawPixels = options.drawPixels ?? defaultDrawStagePixels;
@@ -309,8 +314,12 @@ export function renderCommandList(
   }
 
   if (moves.length === 0 && sortedStateDefs.length === 0) {
-    const empty = document.createElement("p");
+    const empty = document.createElement("wuik-empty-state");
     empty.className = "command-list__empty";
+    empty.setAttribute(
+      "heading",
+      t("commandList.emptyHeading", "Nothing to play"),
+    );
     empty.textContent = t("commandList.empty", "No commands or states found.");
     panel.appendChild(empty);
     root.appendChild(panel);
@@ -370,6 +379,12 @@ export function renderCommandList(
   soundsLine.hidden = true;
 
   const stage = document.createElement("wuik-viewport");
+  const poseStage = createPoseStage({
+    character,
+    stage,
+    render: options.renderModelFrame,
+    measure: options.measureModelExtent,
+  });
   stage.className = "command-list__stage";
   const canvas = document.createElement("canvas");
   canvas.className = "command-list__canvas";
@@ -415,6 +430,7 @@ export function renderCommandList(
   let currentFrameIndex = 0;
   let currentStateNumber: number | null = null;
   let playing = false;
+  const tickClock = createTickClock();
   let timer: ReturnType<typeof setTimeout> | null = null;
   let activeButton: HTMLElement | null = null;
   // Guards against a slower, superseded decode overwriting a newer state's
@@ -457,15 +473,13 @@ export function renderCommandList(
       status.textContent = t("commandList.loading", "Loading…");
       status.className = "command-list__status";
     }
-    drawPose(
-      canvas,
-      characterNonNull,
-      frame,
-      1,
-      paletteSlot,
-      () => token === selectionToken,
-      options.renderModelFrame,
-    )
+    poseStage
+      .draw(canvas, frame, {
+        facing: 1,
+        paletteSlot,
+        includeClsn: false,
+        isCurrent: () => token === selectionToken,
+      })
       .then(() => {
         if (token !== selectionToken) return; // superseded by a later trigger
         canvas.hidden = false;
@@ -494,6 +508,7 @@ export function renderCommandList(
       showPoseFrame(frame, token);
       return;
     }
+    delete canvas.dataset.model;
 
     if (isBlankFrame(frame)) {
       canvas.hidden = true;
@@ -557,8 +572,9 @@ export function renderCommandList(
       });
   }
 
-  function scheduleNextTick(): void {
+  function scheduleNextTick(fromTimer = false): void {
     clearTimer();
+    if (!fromTimer) tickClock.reset();
     const frame = currentFrame();
     if (!frame || !currentAnimation) return;
     const animation = currentAnimation;
@@ -577,8 +593,8 @@ export function renderCommandList(
       currentFrameIndex = next;
       showFrame();
       cues.frameShown(next);
-      scheduleNextTick();
-    }, ticks * MS_PER_TICK);
+      scheduleNextTick(true);
+    }, tickClock.delay(ticks));
   }
 
   /** `nowPlaying`'s current content, as data rather than a pre-formatted
@@ -738,6 +754,7 @@ export function renderCommandList(
     }
 
     currentAnimation = resolvedAnimation;
+    poseStage.setFrames(resolvedAnimation.frames);
     // One box for the whole animation: one scale, a fixed origin; fitted
     // once per animation, never per frame (item 031).
     box = composeAnimationBox(resolvedAnimation.frames, spriteByKey, {
@@ -1312,7 +1329,7 @@ export function renderCommandList(
       first.row.click();
     } else if (key === "ArrowDown") {
       event.preventDefault();
-      first.row.shadowRoot?.querySelector("button")?.focus();
+      first.row.focus();
     }
   });
 
@@ -1495,7 +1512,7 @@ export function renderCommandList(
       paintGroups();
       if (activeButton !== entry.button) entry.button.click();
       entry.button.scrollIntoView?.({ block: "nearest" });
-      entry.button.shadowRoot?.querySelector("button")?.focus();
+      entry.button.focus();
       return true;
     },
     pause: () => {

@@ -1,0 +1,13 @@
+- tabpanel "In-game preview":
+  - heading "In-game preview" [level=1]
+  - button "About In-game preview": "?"
+  - list "Animations":
+    - listitem:
+      - button /Animation \d+/
+    - listitem:
+      - button /Animation \d+/
+  - paragraph: No animation selected.
+  - application "Zoom and pan viewport"
+  - paragraph: Use arrow keys to pan, plus and minus keys to zoom, and 0 or Home to reset the view to fit.
+  - status
+  - paragraph

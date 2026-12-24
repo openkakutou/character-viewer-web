@@ -1,0 +1,20 @@
+- tabpanel "Sounds":
+  - heading "Sounds" [level=1]
+  - button "About Sounds": "?"
+  - text: Find a sound
+  - searchbox "Find a sound"
+  - status: "Sounds: 3"
+  - group "Sounds by group":
+    - heading "Group 0 (2)" [level=3]:
+      - button "Group 0 (2)" [expanded]
+    - button /0, 0 \d+ Hz, mono, \d+-bit, \d+\.\d+ s · State \d+/
+    - button /0, 1 \d+ Hz, stereo, \d+-bit, \d+\.\d+ s · State \d+/
+    - heading "Group 5 (1)" [level=3]:
+      - button "Group 5 (1)"
+  - heading "Select a sound to play it." [level=3]
+  - paragraph
+  - paragraph
+  - button "Play" [disabled]
+  - slider "Volume": /\d+/
+  - text: /\d+/
+  - status

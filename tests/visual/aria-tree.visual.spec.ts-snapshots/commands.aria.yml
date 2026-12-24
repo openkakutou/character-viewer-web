@@ -1,0 +1,23 @@
+- tabpanel "Commands":
+  - heading "Commands" [level=1]
+  - button "About Commands": "?"
+  - text: Find a command
+  - searchbox "Find a command"
+  - status: "Commands: 1"
+  - group: How to read an input
+  - group "Commands and states":
+    - heading "Moves (1)" [level=3]:
+      - button "Moves (1)" [expanded]
+    - button /QCF_x ~D, DF, F, x State \d+/:
+      - text: ""
+      - img "~D, DF, F, x": ~ ↓ ↘ → x
+      - text: ""
+    - heading "All states (5)" [level=3]:
+      - button "All states (5)"
+  - paragraph: Select a command or a state to see it play.
+  - switch "Play its sounds"
+  - text: Play its sounds
+  - application "Zoom and pan viewport"
+  - paragraph: Use arrow keys to pan, plus and minus keys to zoom, and 0 or Home to reset the view to fit.
+  - status
+  - paragraph

@@ -182,8 +182,9 @@ export function createAnimationList(
   groupsRoot.className = "animation-list__groups";
   groupsRoot.setAttribute("role", "group");
 
-  const empty = document.createElement("p");
+  const empty = document.createElement("wuik-empty-state");
   empty.className = "animation-list__empty";
+  empty.setAttribute("heading", t("animationList.emptyHeading", "No match"));
   empty.hidden = true;
 
   element.append(search, count, groupsRoot, empty);
@@ -369,6 +370,7 @@ export function createAnimationList(
       });
     }
     empty.hidden = !(isSearching() && shown === 0);
+    empty.setAttribute("heading", t("animationList.emptyHeading", "No match"));
     empty.textContent = t(
       "animationList.empty",
       "No animation matches \u201C{{query}}\u201D.",
@@ -449,7 +451,7 @@ export function createAnimationList(
       choose(first.number);
     } else if (key === "ArrowDown") {
       event.preventDefault();
-      first.row.shadowRoot?.querySelector("button")?.focus();
+      first.row.focus();
     }
   });
 
@@ -491,7 +493,7 @@ export function createAnimationList(
       paintGroups();
       paintSelection();
       entry.row.scrollIntoView?.({ block: "nearest" });
-      entry.row.shadowRoot?.querySelector("button")?.focus();
+      entry.row.focus();
       return true;
     },
     retranslate: paintTexts,

@@ -37,7 +37,11 @@
       "commands": "Commandes",
       "sounds": "Sons"
     },
-    "sectionHelp": "À propos de {{section}}"
+    "sectionHelp": "À propos de {{section}}",
+    "linkAnimation": "Animation {{number}}",
+    "linkSound": "Son {{group}}, {{sample}}",
+    "linkState": "État {{number}}",
+    "linkSprite": "Sprite {{group}}, {{image}}"
   },
   "preferences": {
     "beginnerModeLabel": "Mode débutant",
@@ -98,7 +102,8 @@
     "tooltipGroupText": "Des sprites partageant le même index de groupe dans la feuille .sff.",
     "modelNoteHeading": "Aucune planche de sprites",
     "modelNote": "Le corps de ce personnage est le modèle 3D {{model}} ({{clips}} animations, {{variants}} variantes de palette). Sa section Animation joue le modèle.",
-    "modelNoteEffects": "Le corps de ce personnage est le modèle 3D {{model}} : ces sprites sont les effets dessinés à côté."
+    "modelNoteEffects": "Le corps de ce personnage est le modèle 3D {{model}} : ces sprites sont les effets dessinés à côté.",
+    "emptyHeading": "Aucun sprite"
   },
   "palettePicker": {
     "heading": "Palette",
@@ -121,7 +126,8 @@
     "swatchesLabel": "Les 256 couleurs de la palette active",
     "previewLabel": "Aperçu du personnage avec la palette active",
     "variantsNone": "Le modèle n'a aucune variante de palette : il est dessiné avec ses propres matériaux.",
-    "variantsInUse": "Modèle dessiné en {{name}}."
+    "variantsInUse": "Modèle dessiné en {{name}}.",
+    "descriptionModel": "Choisissez la variante de palette du modèle."
   },
   "animationPlayer": {
     "facingLabel": "Tourné vers la gauche",
@@ -143,7 +149,8 @@
     "noState": "Aucun état ne joue cette animation.",
     "statesOne": "Jouée par l'état {{states}}.",
     "statesMany": "Jouée par les états {{states}}.",
-    "spriteOf": "Sprite de cette image : {{sprite}}"
+    "spriteOf": "Sprite de cette image : {{sprite}}",
+    "emptyHeading": "Aucune animation"
   },
   "gifExport": {
     "exportGifButton": "Exporter le GIF",
@@ -163,7 +170,8 @@
     "nowPlayingStopped": "Animation {{number}} (arrêtée)",
     "loading": "Chargement…",
     "blankFrame": "Image vide (aucun sprite pour cette image).",
-    "triggerButton": "Animation {{number}}"
+    "triggerButton": "Animation {{number}}",
+    "emptyHeading": "Aucune animation"
   },
   "commandList": {
     "heading": "Commandes",
@@ -227,7 +235,8 @@
     "soundsMore": "{{sounds}} et {{count}} autres",
     "soundCommon": "commun {{key}}",
     "soundsRest": " et {{count}} autres",
-    "noticeHeading": "Aucune commande à afficher"
+    "noticeHeading": "Aucune commande à afficher",
+    "emptyHeading": "Rien à jouer"
   },
   "animationNames": {
     "standing": "Debout",
@@ -332,7 +341,8 @@
       "hit": "Coups reçus",
       "fall": "Chutes, au sol et étourdi",
       "block": "{{from}} à {{to}}"
-    }
+    },
+    "emptyHeading": "Aucun résultat"
   },
   "soundBrowser": {
     "mono": "mono",

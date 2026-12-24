@@ -249,7 +249,15 @@ test.describe("commands", () => {
 
   test("plays the animation of the state a move leads to", async ({ page }) => {
     await openMove(page, "QCF_x");
-    await expect(page.locator(".command-list__canvas")).toBeVisible();
+    // Action 200 of the pack lists sprites its sheet lacks (0,2 and 0,3), and
+    // loops on the last frame: the stage shows frames 0,0 and 0,1 for about
+    // 150 ms and then the error of the missing sprite, for good. A test that
+    // waits for the canvas to be visible depends on that window; the canvas
+    // keeps the size of the sprite it drew, which does not go away.
+    await expect(page.locator(".command-list__canvas")).toHaveAttribute(
+      "width",
+      /^\d+$/,
+    );
     await expect(page.locator(".command-list__now-playing")).toHaveText(
       "Now playing: State 200 \u2014 Animation 200",
     );

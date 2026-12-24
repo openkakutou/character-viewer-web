@@ -603,6 +603,9 @@ describe("renderAnimationTriggers", () => {
     };
     const handle = renderAnimationTriggers(root, character, sffBytes, {
       renderModelFrame,
+      measureModelExtent: vi
+        .fn()
+        .mockResolvedValue({ left: -30, top: -170, right: 40, bottom: 0 }),
       resolveSpritePixels,
     });
     handle.setPaletteSlot(2);
@@ -616,6 +619,12 @@ describe("renderAnimationTriggers", () => {
       tick: 3,
       facing: 1,
       paletteSlot: 2,
+      view: expect.objectContaining({
+        left: -36,
+        top: -176,
+        width: 82,
+        height: 182,
+      }),
     });
     expect(resolveSpritePixels).not.toHaveBeenCalled();
   });

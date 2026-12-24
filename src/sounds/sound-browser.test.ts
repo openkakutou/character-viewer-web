@@ -398,9 +398,8 @@ describe("renderSoundBrowser: the list", () => {
     });
     expect(rowOf(root, 0, 0).textContent).toContain("4 states");
     expect(rowOf(root, 0, 0).textContent).not.toContain("States 200");
-    expect(rowOf(root, 0, 0).title).toContain(
-      "States 200, 210, 220 and 1 more",
-    );
+    expect(rowOf(root, 0, 0).hasAttribute("truncate")).toBe(true);
+    expect(rowOf(root, 0, 0).hasAttribute("title")).toBe(false);
     rowOf(root, 0, 0).click();
     expect(root.querySelector(".sound-browser__played-by")?.textContent).toBe(
       "Played by states 200, 210, 220, 230.",

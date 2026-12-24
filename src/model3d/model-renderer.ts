@@ -12,12 +12,15 @@ import type * as THREE from "three";
 import type { GlbInfo } from "./glb-info.ts";
 import { paletteVariantIndex } from "./glb-info.ts";
 import {
+  type Extent,
   type Facing,
   PREVIEW_LAYOUT,
+  type StageView,
   modelPlacement,
   orthographicFrustum,
   poseSeconds,
   primitiveMaterialIndex,
+  viewFrustum,
 } from "./model-pose.ts";
 
 export interface ModelSource {
@@ -31,7 +34,22 @@ export interface ModelFrameRequest {
   facing: Facing;
   /** Palette slot, counting from 1. */
   paletteSlot: number;
+  /** The part of the fight plane to draw, and its resolution; the 480 by 480 layout of the editor's previews when absent. */
+  view?: StageView;
 }
+
+/** The poses of an action, to measure what it covers. */
+export interface PoseRequest {
+  clip: string;
+  tick: number;
+}
+
+/** What the poses cover on the fight plane (the model alone, in character units, y down), for `facing` and `paletteSlot`. */
+export type MeasureModelExtent = (
+  model: ModelSource,
+  poses: readonly PoseRequest[],
+  facing: Facing,
+) => Promise<Extent>;
 
 /**
  * Draws `request` of `model` into `canvas`; rejects with an `Error` that says
@@ -167,10 +185,12 @@ async function createSharedRenderer(): Promise<SharedRenderer> {
   const canvas = document.createElement("canvas");
   let renderer: THREE.WebGLRenderer;
   try {
+    // No multisampling: see `MIN_SCALE` in pose-frame.ts, the model is drawn
+    // at twice its size at least and scaled down by the screen.
     renderer = new three.WebGLRenderer({
       canvas,
       alpha: true,
-      antialias: true,
+      antialias: false,
     });
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
@@ -270,6 +290,43 @@ function poseModel(
   loaded.pivot.updateMatrixWorld(true);
 }
 
+/** The model's extent over `poses`: skinned vertices, projected on the fight plane. */
+export const measureModelExtent: MeasureModelExtent = async (
+  model,
+  poses,
+  facing,
+) => {
+  const loaded = await loadedModel(model);
+  const extent: Extent = {
+    left: Number.POSITIVE_INFINITY,
+    top: Number.POSITIVE_INFINITY,
+    right: Number.NEGATIVE_INFINITY,
+    bottom: Number.NEGATIVE_INFINITY,
+  };
+  for (const pose of poses) {
+    poseModel(loaded, model, {
+      clip: pose.clip,
+      tick: pose.tick,
+      facing,
+      paletteSlot: 1,
+    });
+    loaded.scene.traverse((object) => {
+      const skinned = object as THREE.SkinnedMesh;
+      if (skinned.isSkinnedMesh) skinned.skeleton.update();
+    });
+    const box = new loaded.three.Box3().setFromObject(loaded.pivot, true);
+    if (box.isEmpty()) continue;
+    extent.left = Math.min(extent.left, box.min.x);
+    extent.right = Math.max(extent.right, box.max.x);
+    extent.top = Math.min(extent.top, -box.max.y);
+    extent.bottom = Math.max(extent.bottom, -box.min.y);
+  }
+  if (!Number.isFinite(extent.left)) {
+    throw new Error("The model has nothing to draw in these poses");
+  }
+  return extent;
+};
+
 /** A lost WebGL context draws nothing: fail so the preview shows its failure and Retry builds a new one. */
 function assertContextAlive(renderer: THREE.WebGLRenderer): void {
   if (renderer.getContext().isContextLost()) {
@@ -290,6 +347,31 @@ export const renderModelFrame: RenderModelFrame = async (
   assertContextAlive(renderer);
   poseModel(loaded, model, request);
 
+  // The camera and the drawing buffer follow the view asked for: one
+  // character unit is `scale` canvas pixels, so the stage is crisp at the
+  // size it is shown.
+  const view: StageView = request.view ?? {
+    left: -PREVIEW_LAYOUT.axisX,
+    top: -PREVIEW_LAYOUT.axisY,
+    width: PREVIEW_LAYOUT.width,
+    height: PREVIEW_LAYOUT.height,
+    scale: 1,
+  };
+  const width = Math.max(1, Math.round(view.width * view.scale));
+  const height = Math.max(1, Math.round(view.height * view.scale));
+  // Setting the size reallocates the drawing buffer, even to the same size:
+  // costly where WebGL is in software, so only when it changes.
+  const drawingBuffer = renderer.domElement;
+  if (drawingBuffer.width !== width || drawingBuffer.height !== height) {
+    renderer.setSize(width, height, false);
+  }
+  const frustum = viewFrustum(view);
+  camera.left = frustum.left;
+  camera.right = frustum.right;
+  camera.top = frustum.top;
+  camera.bottom = frustum.bottom;
+  camera.updateProjectionMatrix();
+
   const scene = new three.Scene();
   scene.add(new three.AmbientLight(0xffffff, 1.6));
   const light = new three.DirectionalLight(0xffffff, 2);
@@ -300,8 +382,8 @@ export const renderModelFrame: RenderModelFrame = async (
   scene.remove(loaded.pivot);
   assertContextAlive(renderer);
 
-  canvas.width = PREVIEW_LAYOUT.width;
-  canvas.height = PREVIEW_LAYOUT.height;
+  canvas.width = width;
+  canvas.height = height;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("2D canvas is unavailable");
   context.drawImage(renderer.domElement, 0, 0);

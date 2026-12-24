@@ -37,7 +37,11 @@
       "commands": "Commands",
       "sounds": "Sounds"
     },
-    "sectionHelp": "About {{section}}"
+    "sectionHelp": "About {{section}}",
+    "linkAnimation": "Animation {{number}}",
+    "linkSound": "Sound {{group}}, {{sample}}",
+    "linkState": "State {{number}}",
+    "linkSprite": "Sprite {{group}}, {{image}}"
   },
   "preferences": {
     "beginnerModeLabel": "Beginner mode",
@@ -98,7 +102,8 @@
     "tooltipGroupText": "Sprites sharing the same group index in the .sff sheet.",
     "modelNoteHeading": "No sprite sheet",
     "modelNote": "The body of this character is the 3D model {{model}} ({{clips}} animation clips, {{variants}} palette variants). Its Animation section plays the model.",
-    "modelNoteEffects": "The body of this character is the 3D model {{model}}: these sprites are the effects drawn beside it."
+    "modelNoteEffects": "The body of this character is the 3D model {{model}}: these sprites are the effects drawn beside it.",
+    "emptyHeading": "No sprite"
   },
   "palettePicker": {
     "heading": "Palette",
@@ -121,7 +126,8 @@
     "swatchesLabel": "The 256 colours of the active palette",
     "previewLabel": "Preview of the character with the active palette",
     "variantsNone": "The model has no palette variant: it is drawn with its own materials.",
-    "variantsInUse": "Model drawn in {{name}}."
+    "variantsInUse": "Model drawn in {{name}}.",
+    "descriptionModel": "Choose the palette variant the model is drawn in."
   },
   "animationPlayer": {
     "facingLabel": "Facing left",
@@ -143,7 +149,8 @@
     "noState": "No state plays this animation.",
     "statesOne": "Played by state {{states}}.",
     "statesMany": "Played by states {{states}}.",
-    "spriteOf": "Sprite of this frame: {{sprite}}"
+    "spriteOf": "Sprite of this frame: {{sprite}}",
+    "emptyHeading": "No animation"
   },
   "gifExport": {
     "exportGifButton": "Export GIF",
@@ -163,7 +170,8 @@
     "nowPlayingStopped": "Animation {{number}} (stopped)",
     "loading": "Loading…",
     "blankFrame": "Blank frame (no sprite for this frame).",
-    "triggerButton": "Animation {{number}}"
+    "triggerButton": "Animation {{number}}",
+    "emptyHeading": "No animation"
   },
   "commandList": {
     "heading": "Commands",
@@ -227,7 +235,8 @@
     "soundsMore": "{{sounds}} and {{count}} more",
     "soundCommon": "common {{key}}",
     "soundsRest": " and {{count}} more",
-    "noticeHeading": "No commands to show"
+    "noticeHeading": "No commands to show",
+    "emptyHeading": "Nothing to play"
   },
   "animationNames": {
     "standing": "Standing",
@@ -332,7 +341,8 @@
       "hit": "Being hit",
       "fall": "Falling, lying down and dizzy",
       "block": "{{from}} to {{to}}"
-    }
+    },
+    "emptyHeading": "No match"
   },
   "soundBrowser": {
     "mono": "mono",

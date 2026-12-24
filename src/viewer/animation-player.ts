@@ -4,8 +4,11 @@ import {
 } from "../export/gif-export.ts";
 import { onLocaleChange, t } from "../i18n/i18n.ts";
 import type { Facing } from "../model3d/model-pose.ts";
-import type { RenderModelFrame } from "../model3d/model-renderer.ts";
-import { drawPose, poseClsnOverlay } from "../model3d/pose-frame.ts";
+import type {
+  MeasureModelExtent,
+  RenderModelFrame,
+} from "../model3d/model-renderer.ts";
+import { createPoseStage, poseClsn } from "../model3d/pose-frame.ts";
 import { createInfoTooltip } from "../preferences/info-tooltip.ts";
 import {
   LINK_SLOT,
@@ -47,6 +50,7 @@ import { createAnimationList } from "./animation-list.ts";
 import { statesByAnimation } from "./animation-states.ts";
 import {
   MS_PER_TICK,
+  createTickClock,
   effectiveTickDuration,
   isBlankFrame,
 } from "./animation-timing.ts";
@@ -105,12 +109,13 @@ export function computeClsnRect(
   box: ClsnBox,
   axisX: number,
   axisY: number,
+  scale = 1,
 ): ClsnRect {
   return {
-    x: axisX + box.left,
-    y: axisY + box.top,
-    width: box.right - box.left,
-    height: box.bottom - box.top,
+    x: axisX + box.left * scale,
+    y: axisY + box.top * scale,
+    width: (box.right - box.left) * scale,
+    height: (box.bottom - box.top) * scale,
   };
 }
 
@@ -132,14 +137,15 @@ function drawClsnBoxes(
   axisX: number,
   axisY: number,
   style: { stroke: string; fill: string; dash: number[] },
+  scale: number,
 ): void {
   ctx.save();
-  ctx.setLineDash(style.dash);
-  ctx.lineWidth = 1;
+  ctx.setLineDash(style.dash.map((length) => length * scale));
+  ctx.lineWidth = scale;
   ctx.strokeStyle = style.stroke;
   ctx.fillStyle = style.fill;
   for (const box of boxes) {
-    const rect = computeClsnRect(box, axisX, axisY);
+    const rect = computeClsnRect(box, axisX, axisY, scale);
     ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
     ctx.strokeRect(rect.x, rect.y, rect.width, rect.height);
   }
@@ -160,16 +166,19 @@ function defaultDrawClsnOverlay(
   clsn2: readonly ClsnBox[],
   axisX: number,
   axisY: number,
+  scale = 1,
 ): void {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
-  drawClsnBoxes(ctx, clsn2, axisX, axisY, CLSN2_STYLE);
-  drawClsnBoxes(ctx, clsn1, axisX, axisY, CLSN1_STYLE);
+  drawClsnBoxes(ctx, clsn2, axisX, axisY, CLSN2_STYLE, scale);
+  drawClsnBoxes(ctx, clsn1, axisX, axisY, CLSN1_STYLE, scale);
 }
 
 export interface AnimationPlayerOptions {
   /** Draws a 3D frame's pose into the stage canvas. Defaults to the real three.js renderer (loaded on first use); injectable for testing: jsdom has no WebGL. */
   renderModelFrame?: RenderModelFrame;
+  /** Measures what the poses of an action cover, to frame the stage on it. Defaults to the real three.js measure; injectable for testing. */
+  measureModelExtent?: MeasureModelExtent;
   /** Plays a sound of the character when the switch is on; absent, there is no switch. */
   soundEffects?: SoundEffects;
   /** How a name in this section opens what it names in another; absent, the names stay plain text. */
@@ -199,6 +208,8 @@ export interface AnimationPlayerOptions {
     clsn2: readonly ClsnBox[],
     axisX: number,
     axisY: number,
+    /** Canvas pixels per character unit; 1 for a sprite. */
+    scale?: number,
   ) => void;
   /** Encodes an Animation to GIF bytes (item 014's "Export GIF"/"Export Stand"). Defaults to the real gifenc-based encoder; injectable for testing. */
   encodeAnimationGif?: GifExportControlsOptions["encodeAnimationGif"];
@@ -301,8 +312,12 @@ export function renderAnimationPlayer(
   panel.appendChild(header);
 
   if (character.animations.length === 0) {
-    const empty = document.createElement("p");
+    const empty = document.createElement("wuik-empty-state");
     empty.className = "animation-player__empty";
+    empty.setAttribute(
+      "heading",
+      t("animationPlayer.emptyHeading", "No animation"),
+    );
     empty.textContent = t("animationPlayer.empty", "No animations found.");
     panel.appendChild(empty);
     root.appendChild(panel);
@@ -413,6 +428,12 @@ export function renderAnimationPlayer(
 
   const stage = document.createElement("wuik-viewport");
   stage.className = "animation-player__stage";
+  const poseStage = createPoseStage({
+    character,
+    stage,
+    render: options.renderModelFrame,
+    measure: options.measureModelExtent,
+  });
   const canvas = document.createElement("canvas");
   canvas.className = "animation-player__canvas";
   canvas.hidden = true; // until a first frame is drawn
@@ -447,6 +468,7 @@ export function renderAnimationPlayer(
   root.appendChild(panel);
 
   let currentAnimation: Animation = sortedAnimations[0];
+  poseStage.setFrames(currentAnimation.frames);
   // One box for the whole animation, so the character keeps one scale and
   // stands on a fixed origin whatever each frame's sprite size or offset
   // (item 031). Recomputed when the animation changes or the collision
@@ -466,7 +488,9 @@ export function renderAnimationPlayer(
   let looping = false;
   let showClsn = false;
   let facing: Facing = 1;
+  let lastPoseSize = "";
   let paletteSlot = 1;
+  const tickClock = createTickClock();
   let timer: ReturnType<typeof setTimeout> | null = null;
   rebuildBox();
   // Guards against a slower, superseded decode overwriting a newer frame's
@@ -511,7 +535,6 @@ export function renderAnimationPlayer(
     stepButton.toggleAttribute("disabled", playing);
   }
 
-  const characterNonNull: CharacterData = character;
   const allStates = character.stateDefs;
   const statesOfAnimation = statesByAnimation(allStates);
   planCuesFor(currentAnimation);
@@ -619,33 +642,39 @@ export function renderAnimationPlayer(
       status.textContent = t("animationPlayer.loading", "Loading…");
       status.className = "animation-player__preview-status";
     }
-    drawPose(
-      canvas,
-      characterNonNull,
-      frame,
-      facing,
-      paletteSlot,
-      () => token === selectionToken,
-      options.renderModelFrame,
-    )
-      .then(() => {
+    poseStage
+      .draw(canvas, frame, {
+        facing,
+        paletteSlot,
+        includeClsn: showClsn,
+        isCurrent: () => token === selectionToken,
+      })
+      .then((drawn) => {
         if (token !== selectionToken) return; // superseded by a later frame
         canvas.hidden = false;
-        if (needsFit) {
+        // Where the axis is and how many pixels a character unit takes: what
+        // the collision boxes hang from, and what a real-browser test reads.
+        canvas.dataset.originX = String(drawn.originX);
+        canvas.dataset.originY = String(drawn.originY);
+        canvas.dataset.scale = String(drawn.scale);
+        const size = `${canvas.width}x${canvas.height}`;
+        if (needsFit || size !== lastPoseSize) {
           needsFit = false;
+          lastPoseSize = size;
           viewportFit.fit();
         }
         previewStatusKind = "shown";
         status.textContent = "";
         status.className = "animation-player__preview-status";
         if (showClsn) {
-          const overlay = poseClsnOverlay(frame, facing);
+          const boxes = poseClsn(frame, facing);
           drawClsnOverlay(
             canvas,
-            overlay.clsn1,
-            overlay.clsn2,
-            overlay.axisX,
-            overlay.axisY,
+            boxes.clsn1,
+            boxes.clsn2,
+            drawn.originX,
+            drawn.originY,
+            drawn.scale,
           );
         }
       })
@@ -666,6 +695,7 @@ export function renderAnimationPlayer(
       showPoseFrame(frame, token);
       return;
     }
+    delete canvas.dataset.model;
 
     if (isBlankFrame(frame)) {
       canvas.hidden = true;
@@ -744,8 +774,9 @@ export function renderAnimationPlayer(
       });
   }
 
-  function scheduleNextTick(): void {
+  function scheduleNextTick(fromTimer = false): void {
     clearTimer();
+    if (!fromTimer) tickClock.reset();
     const ticks = effectiveTickDuration(currentFrame());
     timer = setTimeout(() => {
       const next = computeNextFrameIndex(
@@ -762,8 +793,8 @@ export function renderAnimationPlayer(
       currentFrameIndex = next;
       showFrame();
       cues.frameShown(next);
-      scheduleNextTick();
-    }, ticks * MS_PER_TICK);
+      scheduleNextTick(true);
+    }, tickClock.delay(ticks));
   }
 
   /** Ticks the animation has been through before the frame shown. */
@@ -788,6 +819,7 @@ export function renderAnimationPlayer(
     clearTimer();
     planCuesFor(animation);
     currentAnimation = animation;
+    poseStage.setFrames(animation.frames);
     rebuildBox();
     currentFrameIndex = 0;
     playing = false;

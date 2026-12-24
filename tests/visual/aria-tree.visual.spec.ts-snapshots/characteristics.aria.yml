@@ -1,0 +1,28 @@
+- tabpanel "Characteristics":
+  - heading "Visual Test Character" [level=1]
+  - text: "Author: OpenKakutou"
+  - term: Animations
+  - definition: "2"
+  - term: Sprites
+  - definition: "1"
+  - heading "States (5)" [level=3]
+  - list:
+    - listitem: "-1"
+    - listitem: "0"
+    - listitem: /\d+/
+    - listitem: /\d+/
+    - listitem: /\d+/
+  - heading "Files" [level=3]
+  - term: "Sprite file:"
+  - definition: character.sff
+  - term: "Animation file:"
+  - definition: character.air
+  - term: "Sound file:"
+  - definition: character.snd
+  - term: "Command file:"
+  - definition: character.cmd
+  - term: "Constants file:"
+  - definition: character.cns
+  - heading "State files" [level=3]
+  - list:
+    - listitem: "st: cues.cns, read"

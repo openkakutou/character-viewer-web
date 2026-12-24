@@ -536,6 +536,12 @@ wuik-app-shell {
   image-rendering: pixelated;
 }
 
+/* A 3D model is drawn at twice the size or more: scaled down smoothly it is
+   supersampled; pixelated it would show the stairs of the larger grid. */
+canvas[data-model="3d"] {
+  image-rendering: auto;
+}
+
 .sprite-browser__preview-status,
 .animation-player__preview-status,
 .animation-triggers__status,
