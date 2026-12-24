@@ -125,6 +125,52 @@ export interface StateDef {
   controllers: Controller[];
 }
 
+/** One top-level block of a `.zss` script, as the library gives it (`zss.Block`). Only Statedef blocks matter here. */
+export interface ZssBlock {
+  kind: "Statedef" | "Function";
+  /** The state number of a Statedef with a plain integer, else 0. */
+  number: number;
+  /** The number token when it is symbolic or relative (`const(StateDizzy)`, `+1`). */
+  numberRaw?: string;
+  /** The `;`-separated `key: value` fields of a Statedef header, keys in lower case, values as written. */
+  headerParams: Record<string, string>;
+  /** The script text of the block, unevaluated. */
+  body: string;
+}
+
+/** One file's definition of a state: a `.cns` (or `.cmd`) state or a `.zss` Statedef block. */
+export interface StatePart {
+  file: string;
+  cns?: StateDef;
+  zss?: ZssBlock;
+}
+
+/** A state of the merged states the library gives: one part per defining file. */
+export interface MergedState {
+  number: number;
+  parts: StatePart[];
+}
+
+/**
+ * What became of one state file entry of the `.def` (`st`, `stN`, `stcommon`),
+ * built by this app when it gathers the files, then completed with what the
+ * library says of each (see `input/state-files.ts`). A file the folder does
+ * not hold (such as `common1.cns`, which Ikemen GO takes from its own
+ * `data/` folder) is `not-in-folder`: said, not an error.
+ */
+export interface StateFileReport {
+  key: string;
+  /** The entry as written in the `.def`. */
+  path: string;
+  status: "read" | "not-in-folder" | "ambiguous" | "unreadable" | "error";
+  /** The name of the file read, for `read`. */
+  file?: string;
+  /** The files sharing the name, for `ambiguous`. */
+  candidates?: string[];
+  /** Why, for `unreadable` and `error`. */
+  message?: string;
+}
+
 /** The full character graph returned by `OpenKakutouCharacter.load`. */
 export interface CharacterData {
   name: string;
@@ -132,7 +178,19 @@ export interface CharacterData {
   author: string;
   animations: Animation[];
   sprites: SpriteGroup[];
+  /**
+   * Every state the character defines: those of the `cns` entry, merged with
+   * those of every state file read (`states`, see `wasm/merge-states.ts`).
+   */
   stateDefs: StateDef[];
+  /** The states of the state files given to the load, one entry per state number (the library's `states`). */
+  states?: MergedState[];
+  /** State files the library could not parse (its `stateErrors`). */
+  stateErrors?: { file: string; error: string }[];
+  /** The `.zss` scripts the library read, each with its own error when it could not parse it. */
+  scripts?: { file: string; error?: string }[];
+  /** One entry per state file of the `.def`, set by the folder loader; absent on a character loaded some other way. */
+  stateFileReports?: StateFileReport[];
   /** File paths referenced by the `.def`'s `[Files]` section for player-color variants (e.g. "kfm1.act") — metadata only, this app never has their bytes since it only loads the 4 required files. See the palette picker (item 006). */
   palettes: string[];
   /** Path to this character's sprite sheet (`.sff`) file, as referenced in the `.def` `[Files]` section ("sprite") — metadata only, exactly as written there. */

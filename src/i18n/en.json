@@ -19,6 +19,7 @@
   },
   "shell": {
     "loadCharacter": "Load character…",
+    "loadCharacterShort": "Load",
     "loadCharacterDialog": {
       "heading": "Load a different character"
     },
@@ -72,7 +73,14 @@
     "constantsFileLabel": "Constants file",
     "stateFileLabel": "State file",
     "tooltipStatedefLabel": "What is a Statedef?",
-    "tooltipStatedefText": "A named mode of the character's behavior — standing, an attack, a hit reaction…"
+    "tooltipStatedefText": "A named mode of the character's behavior — standing, an attack, a hit reaction…",
+    "stateFilesHeading": "State files",
+    "stateFileRead": "read",
+    "stateFileNotInFolder": "not in the folder",
+    "stateFileError": "could not be parsed: {{message}}",
+    "stateFileUnreadable": "could not be read: {{message}}",
+    "stateFileAmbiguous": "none read, {{count}} files share this name: {{files}}",
+    "two": "two"
   },
   "spriteBrowser": {
     "heading": "Sprites ({{count}})",

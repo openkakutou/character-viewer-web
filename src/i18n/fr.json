@@ -19,6 +19,7 @@
   },
   "shell": {
     "loadCharacter": "Charger un personnage…",
+    "loadCharacterShort": "Charger",
     "loadCharacterDialog": {
       "heading": "Charger un autre personnage"
     },
@@ -72,7 +73,14 @@
     "constantsFileLabel": "Fichier de constantes",
     "stateFileLabel": "Fichier d'état",
     "tooltipStatedefLabel": "Qu'est-ce qu'un Statedef ?",
-    "tooltipStatedefText": "Un mode nommé du comportement du personnage — debout, une attaque, une réaction à un coup…"
+    "tooltipStatedefText": "Un mode nommé du comportement du personnage — debout, une attaque, une réaction à un coup…",
+    "stateFilesHeading": "Fichiers d'états",
+    "stateFileRead": "lu",
+    "stateFileNotInFolder": "absent du dossier",
+    "stateFileError": "n'a pas pu être analysé : {{message}}",
+    "stateFileUnreadable": "n'a pas pu être lu : {{message}}",
+    "stateFileAmbiguous": "aucun lu, {{count}} fichiers portent ce nom : {{files}}",
+    "two": "deux"
   },
   "spriteBrowser": {
     "heading": "Sprites ({{count}})",

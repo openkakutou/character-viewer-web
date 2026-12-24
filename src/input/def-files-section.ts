@@ -71,3 +71,56 @@ export function parseDefFileReferences(defText: string): DefFileReferences {
 
   return result;
 }
+
+/** One state file entry of the `[Files]` section: `st`, `st0` to `stN` or `stcommon`, with its value as written. */
+export interface StateFileEntry {
+  key: string;
+  path: string;
+}
+
+const STATE_KEY = /^st(\d*)$/;
+
+/**
+ * The state files a `.def` names, in the order Ikemen GO compiles them: `st`
+ * and the numbered `stN` first (keys matching `^st[0-9]*$`, sorted with `st`
+ * first and then by number), `stcommon` last (compiler.go l.8594-8600 and
+ * l.8776-8800, ref 54d4148a). An empty value names nothing. `cns` is not
+ * listed: it is the constants file, already read for itself.
+ */
+export function parseDefStateFiles(defText: string): StateFileEntry[] {
+  const numbered: { order: number; entry: StateFileEntry }[] = [];
+  let common: StateFileEntry | null = null;
+  let inFilesSection = false;
+
+  for (const rawLine of defText.split(/\r\n|\r|\n/)) {
+    const line = rawLine.trim();
+    const sectionMatch = line.match(/^\[([^\]]*)\]/);
+    if (sectionMatch) {
+      inFilesSection = sectionMatch[1].trim().toLowerCase() === "files";
+      continue;
+    }
+    if (!inFilesSection) continue;
+
+    const separatorIndex = line.indexOf("=");
+    if (separatorIndex === -1) continue;
+    const key = line.slice(0, separatorIndex).trim().toLowerCase();
+    const path = (line.slice(separatorIndex + 1).split(";")[0] ?? "").trim();
+    if (path === "") continue;
+
+    if (key === "stcommon") {
+      common = { key, path };
+      continue;
+    }
+    const match = key.match(STATE_KEY);
+    if (match === null) continue;
+    const digits = match[1] ?? "";
+    // "st" comes before "st0".
+    const order = digits === "" ? -1 : Number(digits);
+    numbered.push({ order, entry: { key, path } });
+  }
+
+  numbered.sort((a, b) => a.order - b.order);
+  const entries = numbered.map((item) => item.entry);
+  if (common !== null) entries.push(common);
+  return entries;
+}

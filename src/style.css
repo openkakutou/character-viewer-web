@@ -65,10 +65,20 @@ wuik-app-shell {
  */
 .launch-screen {
   display: flex;
+  flex-direction: column;
   height: 100%;
   overflow-y: auto;
   padding: var(--wuik-space-4);
   box-sizing: border-box;
+}
+
+/* The language and the theme, in the corner: chosen before a character is open. */
+.launch-screen__chrome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--wuik-space-2);
 }
 
 .launch-screen__card {
@@ -257,26 +267,6 @@ wuik-app-shell {
   width: min(36rem, 100%);
 }
 
-/*
- * Standard "visually hidden but still announced" technique (backlog item
- * 022's Preferences toolbar button: an icon-only `<wuik-button>` still
- * needs a real accessible name, not just an icon — see
- * .ux/screens/workspace-shell.md's "icon alone is not a name" note).
- * Positioned off-screen rather than `display: none`/`hidden`, both of which
- * would remove it from the accessibility tree along with the visual layout.
- */
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
 .preferences-popup__toggle {
   display: flex;
   flex-direction: column;
@@ -398,7 +388,8 @@ wuik-app-shell {
  * flex row.
  */
 .characteristics-panel__states h3,
-.characteristics-panel__files h3 {
+.characteristics-panel__files h3,
+.characteristics-panel__state-files h3 {
   margin: 0;
   font-size: var(--wuik-font-size-md);
   font-weight: var(--wuik-font-weight-medium);
@@ -430,6 +421,22 @@ wuik-app-shell {
   grid-template-columns: max-content minmax(0, 1fr);
   gap: var(--wuik-space-1) var(--wuik-space-4);
   margin: 0;
+}
+
+.characteristics-panel__state-files-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--wuik-font-family-mono);
+  font-size: var(--wuik-font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.characteristics-panel__state-file--problem {
+  color: var(--wuik-color-error);
 }
 
 .characteristics-panel__files-item {

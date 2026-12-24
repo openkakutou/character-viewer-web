@@ -156,7 +156,7 @@ test.describe("animation list", () => {
       page,
     }) => {
       await loadFixtureCharacter(page);
-      await page.locator('[data-action="theme-toggle"]').click();
+      await page.locator("wuik-theme-switch").click();
       await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
       await page.reload();
@@ -291,6 +291,30 @@ test.describe("commands", () => {
     await expect(page.locator(".command-list__notice")).toHaveText(
       "This character has no command file.",
     );
+  });
+});
+
+test.describe("launch screen", () => {
+  test("the launch screen offers the theme and the language, and both stay once a character is open", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await page.locator("wuik-theme-switch").click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await page.locator("wuik-locale-switcher select").selectOption("fr");
+    await expect(page.locator(".launch-screen__intro")).toContainText(
+      "Explorez les sprites",
+    );
+
+    await page
+      .locator("wuik-file-drop-zone input[type=file]")
+      .setInputFiles(characterPackDir);
+    await expect(page.locator(".characteristics-panel")).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await expect(
+      page.getByRole("tab", { name: "Caractéristiques" }),
+    ).toBeVisible();
   });
 });
 

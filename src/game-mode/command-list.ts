@@ -13,6 +13,7 @@
 // for why it is its own section with its own stage instead of a second
 // list feeding item 008's own state machine, and
 // .vibe/decisions/027-commands-section-grown-from-special-moves.md.
+import { attachListNavigation } from "@openkakutou/web-ui-kit";
 import { onLocaleChange, t } from "../i18n/i18n.ts";
 import { composeAnimationBox } from "../viewer/animation-box.ts";
 import type { AnimationBox } from "../viewer/animation-box.ts";
@@ -29,7 +30,6 @@ import {
   buildMoves,
   matchesMove,
 } from "../viewer/command-moves.ts";
-import { attachListNavigation } from "../viewer/list-navigation.ts";
 import {
   type StagePlacement,
   defaultDrawStagePixels,
@@ -247,6 +247,7 @@ export function renderCommandList(
 
   const search = document.createElement("wuik-text-input");
   search.className = "command-list__search";
+  search.setAttribute("type", "search");
 
   const count = document.createElement("p");
   count.className = "command-list__count";
@@ -652,6 +653,7 @@ export function renderCommandList(
     const toggle = document.createElement("wuik-list-row");
     toggle.className = "command-list__group-toggle";
     toggle.setAttribute("expandable", "");
+    toggle.setAttribute("heading-level", "3");
     const labelSpan = document.createElement("span");
     const countSpan = document.createElement("span");
     countSpan.className = "command-list__group-count";
@@ -718,6 +720,13 @@ export function renderCommandList(
     return parts.join(" · ");
   }
 
+  /** The kit's second text of a row, only when there is one: it makes the row taller. */
+  function paintExtra(extra: HTMLElement, move: Move): void {
+    const text = extraText(move);
+    extra.textContent = text;
+    extra.slot = text === "" ? "" : "secondary";
+  }
+
   for (const move of moves) {
     const row = document.createElement("wuik-list-row");
     row.className = "command-list__move";
@@ -734,7 +743,7 @@ export function renderCommandList(
     }
     const extra = document.createElement("span");
     extra.className = "command-list__move-extra";
-    extra.textContent = extraText(move);
+    paintExtra(extra, move);
     row.append(nameSpan, drawn, extra);
     row.addEventListener("click", () => selectMove(move, row));
     const view = groupView(move.kind);
@@ -1133,7 +1142,7 @@ export function renderCommandList(
     );
   }
 
-  attachListNavigation(groupsRoot, () => activeButton);
+  attachListNavigation(groupsRoot, { preferredRow: () => activeButton });
   search.setAttribute("label", t("commandList.searchLabel", "Find a command"));
   search.setAttribute(
     "placeholder",
@@ -1175,7 +1184,7 @@ export function renderCommandList(
     paintNotices();
     paintRemap();
     for (const view of moveViews) {
-      view.extra.textContent = extraText(view.move);
+      paintExtra(view.extra, view.move);
     }
     if (detailMove !== null) showMoveDetail(detailMove.move, detailMove.row);
     filter();

@@ -85,4 +85,30 @@ declare module "@openkakutou/web-ui-kit" {
     /** `"navigation"`: arrow keys, Home, End. `"activation"`: click, Enter, Space (also on the already selected tab). */
     trigger: "navigation" | "activation";
   }
+
+  /** The page's theme: `"dark"` unless `data-theme` says `"light"` (kit 0.25). */
+  export type Theme = "dark" | "light";
+
+  /** Kit 0.25's `createThemeController` result: sets `data-theme`, remembers the choice under the app's key. */
+  export interface ThemeController {
+    /** Sets `data-theme` to the remembered choice, else the system's; call it first in the entry module. */
+    start(): void;
+    current(): Theme;
+    set(theme: Theme): void;
+    toggle(): void;
+    onChange(listener: (theme: Theme) => void): () => void;
+  }
+  export function createThemeController(storageKey?: string): ThemeController;
+
+  /** What `attachListNavigation` can be given (kit 0.25). */
+  export interface ListNavigationOptions {
+    /** The row that holds the tab stop before any has been used. */
+    preferredRow?: () => HTMLElement | null;
+    onChoose?: (rows: HTMLElement[]) => void;
+  }
+  /** Makes the `<wuik-list-row>`s of `list` one tab stop (arrows, Home, End, type to find); returns the way to detach it. */
+  export function attachListNavigation(
+    list: HTMLElement,
+    options?: ListNavigationOptions,
+  ): () => void;
 }

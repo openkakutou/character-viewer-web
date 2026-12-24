@@ -6,6 +6,7 @@
 // start of the number, of a word of the name or of a state number, every
 // word typed having to match. The list is one tab stop for the arrow keys
 // (list-navigation.ts); Enter in the search field chooses the first match.
+import { attachListNavigation } from "@openkakutou/web-ui-kit";
 import { t } from "../i18n/i18n.ts";
 import type { Animation, StateDef } from "../wasm/types.ts";
 import {
@@ -15,7 +16,6 @@ import {
   reservedAnimation,
 } from "./animation-names.ts";
 import { statesByAnimation } from "./animation-states.ts";
-import { attachListNavigation } from "./list-navigation.ts";
 
 /** What the search looks at in an animation. */
 export interface SearchableAnimation {
@@ -167,6 +167,7 @@ export function createAnimationList(
 
   const search = document.createElement("wuik-text-input");
   search.className = "animation-list__search";
+  search.setAttribute("type", "search");
 
   const count = document.createElement("p");
   count.className = "animation-list__count";
@@ -212,6 +213,7 @@ export function createAnimationList(
     const toggle = document.createElement("wuik-list-row");
     toggle.className = "animation-list__group-toggle";
     toggle.setAttribute("expandable", "");
+    toggle.setAttribute("heading-level", "3");
     const labelSpan = document.createElement("span");
     labelSpan.className = "animation-list__group-label";
     const countSpan = document.createElement("span");
@@ -412,7 +414,10 @@ export function createAnimationList(
     for (const entry of entries) {
       entry.name = animationName(entry.number);
       entry.nameSpan.textContent = entry.name ?? "";
-      entry.statesSpan.textContent = statesText(entry.states);
+      const states = statesText(entry.states);
+      entry.statesSpan.textContent = states;
+      // The kit's second text of a row, only when there is one: it makes the row taller.
+      entry.statesSpan.slot = states === "" ? "" : "secondary";
       entry.words = searchWords(entry);
     }
     for (const group of groups) {
@@ -449,8 +454,8 @@ export function createAnimationList(
     return group.wrapper.hidden || group.items.hidden;
   }
 
-  attachListNavigation(groupsRoot, () => {
-    return entryByNumber.get(selected)?.row ?? null;
+  attachListNavigation(groupsRoot, {
+    preferredRow: () => entryByNumber.get(selected)?.row ?? null,
   });
   paintTexts();
   paintSelection();

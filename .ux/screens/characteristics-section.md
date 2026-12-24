@@ -45,3 +45,7 @@ A `<wuik-section-header>` whose heading is the character's name and whose descri
 - **Announcements:** none beyond what already exists; tooltip content is exposed via `aria-describedby` on the info icon, not only on hover, so it's available to screen-reader and keyboard users alike.
 - **Contrast & targets:** unchanged, already AA.
 - **Motion:** none.
+
+## State files (item 033)
+
+A `<wuik-panel>` "State files" after "Files": one line per state file the `.def` names (`st`, `st0` to `stN`, `stcommon`): `key: file, read`; `not in the folder` (a fact, not an error: the engine's own `common1.cns` is taken from Ikemen GO's `data/` folder); a problem in the danger colour (could not be parsed, could not be read, or two files share the name, none read). One line never hides another. The "States (N)" list holds the states of every file read. See `.vibe/decisions/028-states-of-every-state-file-the-def-names.md`.

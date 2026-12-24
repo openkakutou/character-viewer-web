@@ -4,6 +4,7 @@
 // .vibe/decisions/002-wasm-bridge-loading-and-result-shape.md for the
 // loading strategy (injectable fetch, `Function`-executed `wasm_exec.js`,
 // unawaited `go.run`) and result-shape rationale.
+import { mergeStateDefs } from "./merge-states.ts";
 import type { CharacterData, CharacterResult } from "./types.ts";
 
 const DEFAULT_WASM_EXEC_URL = "./wasm/wasm_exec.js";
@@ -37,6 +38,7 @@ interface OpenKakutouCharacterGlobal {
     cnsBytes: Uint8Array,
     sndBytes: Uint8Array | null,
     cmdBytes: Uint8Array | null,
+    stateFiles: Record<string, Uint8Array> | null,
   ): RawLoadResult;
   resolveSprites(
     sffBytes: Uint8Array,
@@ -133,7 +135,8 @@ export function resetWasmBridgeForTests(): void {
 
 /**
  * Loads a character from raw `.def`/`.air`/`.sff`/`.cns` file bytes, and its
- * `.cmd` when it has one (`null` for none), via the
+ * `.cmd` when it has one (`null` for none), and the state files its `.def`
+ * names (by `.def` entry; `null` for none), via the
  * `character` WASM module, returning a typed result instead of throwing on
  * malformed/missing input.
  */
@@ -143,6 +146,7 @@ export async function loadCharacter(
   sffBytes: Uint8Array,
   cnsBytes: Uint8Array,
   cmdBytes: Uint8Array | null,
+  stateFiles: Record<string, Uint8Array> | null,
   options: WasmBridgeOptions = {},
 ): Promise<CharacterResult> {
   await ensureGoRuntimeReady(options);
@@ -154,6 +158,7 @@ export async function loadCharacter(
     cnsBytes,
     null,
     cmdBytes,
+    stateFiles,
   );
 
   if (raw.error !== null) {
@@ -168,6 +173,8 @@ export async function loadCharacter(
   }
 
   const character = JSON.parse(raw.character) as CharacterData;
+  // From here `stateDefs` is every state of every state file read.
+  character.stateDefs = mergeStateDefs(character);
   return { ok: true, character };
 }
 

@@ -57,6 +57,7 @@ describe("loadCharacter", () => {
       sffBytes,
       cnsBytes,
       null,
+      null,
       testOptions,
     );
 
@@ -75,6 +76,7 @@ describe("loadCharacter", () => {
       airBytes,
       sffBytes,
       cnsBytes,
+      null,
       null,
       testOptions,
     );
@@ -157,6 +159,7 @@ describe("loadCharacter", () => {
       sffBytes,
       cnsBytes,
       null,
+      null,
       testOptions,
     );
     if (!result.ok) throw new Error("expected ok result");
@@ -203,6 +206,7 @@ describe("loadCharacter", () => {
       sffBytes,
       cnsBytes,
       null,
+      null,
       testOptions,
     );
     if (!result.ok) throw new Error("expected ok result");
@@ -229,6 +233,7 @@ describe("loadCharacter", () => {
       garbageSffBytes,
       cnsBytes,
       null,
+      null,
       testOptions,
     );
 
@@ -245,6 +250,7 @@ describe("loadCharacter", () => {
       empty,
       empty,
       empty,
+      null,
       null,
       testOptions,
     );
@@ -263,6 +269,7 @@ describe("loadCharacter", () => {
       garbageSffBytes,
       cnsBytes,
       null,
+      null,
       testOptions,
     );
     expect(errorResult.ok).toBe(false);
@@ -272,6 +279,7 @@ describe("loadCharacter", () => {
       airBytes,
       sffBytes,
       cnsBytes,
+      null,
       null,
       testOptions,
     );
@@ -291,6 +299,7 @@ describe("loadCharacter", () => {
       airBytes,
       sffBytes,
       cnsBytes,
+      null,
       null,
       testOptions,
     );
@@ -312,6 +321,7 @@ describe("loadCharacter", () => {
       airBytes,
       sffBytes,
       cnsBytes,
+      null,
       null,
       testOptions,
     );
@@ -346,6 +356,7 @@ describe("loadCharacter", () => {
       sffBytes,
       cnsBytes,
       null,
+      null,
       countingOptions,
     );
     await loadCharacter(
@@ -353,6 +364,7 @@ describe("loadCharacter", () => {
       airBytes,
       sffBytes,
       cnsBytes,
+      null,
       null,
       countingOptions,
     );

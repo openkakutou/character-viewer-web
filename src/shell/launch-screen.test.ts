@@ -23,6 +23,21 @@ describe("renderLaunchScreen", () => {
     expect(root.querySelector("wuik-toolbar")).toBeNull();
   });
 
+  it("offers the theme and the language before a character is open, in a corner of its own", () => {
+    const root = document.createElement("div");
+
+    renderLaunchScreen(root, { onLoaded: vi.fn() });
+
+    const chrome = root.querySelector(".launch-screen__chrome");
+    expect(
+      chrome?.querySelector("wuik-theme-switch")?.getAttribute("storage-key"),
+    ).toBe("character-viewer-web-theme-choice");
+    const locale = chrome?.querySelector("wuik-locale-switcher");
+    expect(locale?.getAttribute("label")).toBe("Language");
+    expect(root.querySelectorAll("wuik-theme-switch")).toHaveLength(1);
+    expect(root.querySelectorAll("wuik-locale-switcher")).toHaveLength(1);
+  });
+
   it("replaces previous content instead of appending on repeated renders", () => {
     const root = document.createElement("div");
 

@@ -1,9 +1,9 @@
 import "@openkakutou/web-ui-kit/tokens.css";
-import "@openkakutou/web-ui-kit";
+import { createThemeController } from "@openkakutou/web-ui-kit";
 import "./style.css";
 import { getI18n, initAppI18n, onLocaleChange } from "./i18n/i18n.ts";
 import type { CharacterFileInputOptions } from "./input/character-file-input.ts";
-import { applyInitialTheme } from "./preferences/theme-toggle.ts";
+import { THEME_STORAGE_KEY } from "./shell/chrome-controls.ts";
 import { renderLaunchScreen } from "./shell/launch-screen.ts";
 import { renderWorkspaceShell } from "./shell/workspace-shell.ts";
 import { appVersion } from "./version.ts";
@@ -70,7 +70,7 @@ async function mount(): Promise<void> {
 
 // The theme is set as soon as the script runs, before the load event that
 // starts `mount`, so a light page never paints dark first.
-applyInitialTheme();
+createThemeController(THEME_STORAGE_KEY).start();
 if (document.readyState === "complete") {
   void mount();
 } else {

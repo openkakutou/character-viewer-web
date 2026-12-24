@@ -58,3 +58,7 @@ Under the card, one line per section of the viewer (its name, then what it shows
 - **Announcements (live regions / screen reader):** the existing status line (`aria-live`-equivalent per current implementation) continues to announce slot fills and errors; add an announcement for the transition itself ("Character loaded, showing Characteristics") so a screen-reader user isn't left wondering why the screen changed.
 - **Contrast & targets:** unchanged — already meets `web-ui-kit`'s AA baseline.
 - **Motion:** the transition to the workspace should be a simple cross-fade or instant swap, never a scripted animation the user can't skip — no motion tokens exist in the kit yet (inventory known gap), so keep this transition CSS-free (instant) until one does.
+
+## Language and theme (item 033)
+
+A corner of the frame, top right, holds the theme switch (`<wuik-theme-switch>`, short under 640px) and the language selector, the same two controls as the workspace toolbar: both are chosen before a character is open, and both stay once it is.

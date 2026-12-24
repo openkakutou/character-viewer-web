@@ -25,20 +25,16 @@
 // function on its *existing* container, which is what naturally resets that
 // section's own state to default while the sidebar's current selection,
 // being untouched, stays exactly where it was.
-import type {
-  TabChangeDetail,
-  WuikLocaleSwitcherElement,
-} from "@openkakutou/web-ui-kit";
+import type { TabChangeDetail } from "@openkakutou/web-ui-kit";
 import { renderAnimationTriggers } from "../game-mode/animation-triggers.ts";
 import type { AnimationTriggersHandle } from "../game-mode/animation-triggers.ts";
 import { renderCommandList } from "../game-mode/command-list.ts";
 import type { CommandListHandle } from "../game-mode/command-list.ts";
-import { getI18n, onLocaleChange, t } from "../i18n/i18n.ts";
+import { onLocaleChange, t } from "../i18n/i18n.ts";
 import { renderCharacterFileInput } from "../input/character-file-input-view.ts";
 import type { CharacterFileInputOptions } from "../input/character-file-input.ts";
 import type { GatheredFile } from "../input/folder-entries.ts";
 import { renderBeginnerModeToggle } from "../preferences/beginner-mode-toggle.ts";
-import { createThemeToggle } from "../preferences/theme-toggle.ts";
 import { renderAnimationPlayer } from "../viewer/animation-player.ts";
 import type { AnimationPlayerHandle } from "../viewer/animation-player.ts";
 import { renderCharacteristicsPanel } from "../viewer/characteristics-panel.ts";
@@ -46,6 +42,7 @@ import { renderPalettePicker } from "../viewer/palette-picker.ts";
 import { renderSpriteBrowser } from "../viewer/sprite-browser.ts";
 import type { SpriteBrowserHandle } from "../viewer/sprite-browser.ts";
 import type { CharacterData } from "../wasm/types.ts";
+import { createLocaleSwitcher, createThemeSwitch } from "./chrome-controls.ts";
 
 // The app's own brand name -- a proper noun, deliberately never translated
 // (see .vibe/decisions/019-i18n-integration-approach.md).
@@ -147,12 +144,9 @@ function focusSectionHeading(panel: HTMLElement): void {
  * `window.matchMedia` is absent in some test environments: the list then
  * simply stays vertical.
  */
-function followNarrowViewport(tabs: HTMLElement): () => void {
+function followNarrowViewport(apply: (narrow: boolean) => void): () => void {
   if (typeof window.matchMedia !== "function") return () => {};
   const query = window.matchMedia(NARROW_VIEWPORT_QUERY);
-  const apply = (narrow: boolean): void => {
-    tabs.setAttribute("orientation", narrow ? "horizontal" : "vertical");
-  };
   const onChange = (event: { matches: boolean }): void => apply(event.matches);
   apply(query.matches);
   query.addEventListener("change", onChange);
@@ -171,7 +165,7 @@ let currentUnsubscribeLocaleChange: (() => void) | undefined;
 /** Same "torn down at the top of every call" shape, for the narrow-viewport listener. */
 let currentStopFollowingViewport: (() => void) | undefined;
 /** Same shape, for the theme switch's own listeners. */
-let currentDestroyThemeToggle: (() => void) | undefined;
+let currentDestroyChromeControls: (() => void) | undefined;
 
 /**
  * Renders the workspace shell into `root`, replacing its previous content.
@@ -190,8 +184,8 @@ export function renderWorkspaceShell(
   currentUnsubscribeLocaleChange = undefined;
   currentStopFollowingViewport?.();
   currentStopFollowingViewport = undefined;
-  currentDestroyThemeToggle?.();
-  currentDestroyThemeToggle = undefined;
+  currentDestroyChromeControls?.();
+  currentDestroyChromeControls = undefined;
   root.replaceChildren();
 
   const shell = document.createElement("wuik-app-shell");
@@ -227,7 +221,20 @@ export function renderWorkspaceShell(
   loadCharacterButton.className = "workspace-shell__load-character-button";
   loadCharacterButton.setAttribute("variant", "secondary");
   loadCharacterButton.dataset.action = "load-character";
-  loadCharacterButton.textContent = t("shell.loadCharacter", "Load character…");
+  // On a viewport as narrow as a phone the toolbar has no room for the long
+  // label: a short visible one, the full name kept for assistive technology.
+  let narrowViewport = false;
+  function paintLoadLabel(): void {
+    const full = t("shell.loadCharacter", "Load character…");
+    if (narrowViewport) {
+      loadCharacterButton.textContent = t("shell.loadCharacterShort", "Load");
+      loadCharacterButton.setAttribute("aria-label", full);
+    } else {
+      loadCharacterButton.textContent = full;
+      loadCharacterButton.removeAttribute("aria-label");
+    }
+  }
+  paintLoadLabel();
 
   const loadCharacterDialog = document.createElement("wuik-dialog");
   loadCharacterDialog.className = "workspace-shell__load-character-dialog";
@@ -263,10 +270,13 @@ export function renderWorkspaceShell(
     '<circle cx="5" cy="4" r="1.75" fill="currentColor"></circle>' +
     '<circle cx="11" cy="8" r="1.75" fill="currentColor"></circle>' +
     '<circle cx="7" cy="12" r="1.75" fill="currentColor"></circle>';
-  const preferencesButtonLabel = document.createElement("span");
-  preferencesButtonLabel.className = "visually-hidden";
-  preferencesButtonLabel.textContent = t("shell.preferences", "Preferences");
-  preferencesButton.append(preferencesIcon, preferencesButtonLabel);
+  // The kit's button of one glyph: no side padding, named by `aria-label`.
+  preferencesButton.setAttribute("icon", "");
+  preferencesButton.setAttribute(
+    "aria-label",
+    t("shell.preferences", "Preferences"),
+  );
+  preferencesButton.append(preferencesIcon);
 
   const preferencesTooltip = document.createElement("wuik-tooltip");
   preferencesTooltip.setAttribute(
@@ -295,21 +305,19 @@ export function renderWorkspaceShell(
     preferencesDialog.toggleAttribute("open", true);
   });
 
-  const localeSwitcher = document.createElement(
-    "wuik-locale-switcher",
-  ) as unknown as WuikLocaleSwitcherElement;
-  localeSwitcher.className = "locale-switcher";
-  localeSwitcher.setAttribute("label", t("app.languageLabel", "Language"));
-  localeSwitcher.i18n = getI18n();
-  const themeToggle = createThemeToggle();
-  currentDestroyThemeToggle = themeToggle.destroy;
+  const localeSwitcher = createLocaleSwitcher();
+  const themeSwitch = createThemeSwitch();
+  currentDestroyChromeControls = () => {
+    localeSwitcher.destroy();
+    themeSwitch.destroy();
+  };
   actions.append(
     loadCharacterButton,
     loadCharacterDialog,
     preferencesTooltip,
     preferencesDialog,
-    themeToggle.element,
-    localeSwitcher,
+    themeSwitch.element,
+    localeSwitcher.element,
   );
   toolbarRow.append(brand, characterName, actions);
   toolbar.appendChild(toolbarRow);
@@ -318,7 +326,17 @@ export function renderWorkspaceShell(
   const tabs = document.createElement("wuik-tabs");
   tabs.setAttribute("orientation", "vertical");
   tabs.className = "workspace-shell__nav";
-  currentStopFollowingViewport = followNarrowViewport(tabs);
+  const stopFollowingTabs = followNarrowViewport((narrow) => {
+    tabs.setAttribute("orientation", narrow ? "horizontal" : "vertical");
+  });
+  const stopFollowingLoadLabel = followNarrowViewport((narrow) => {
+    narrowViewport = narrow;
+    paintLoadLabel();
+  });
+  currentStopFollowingViewport = () => {
+    stopFollowingTabs();
+    stopFollowingLoadLabel();
+  };
 
   // Order matters: `<wuik-tabs>` selects index 0 by default with no
   // programmatic API to change it (see the ADR above), so Characteristics
@@ -533,18 +551,17 @@ export function renderWorkspaceShell(
   // via its own internal subscription (see
   // .vibe/decisions/019-i18n-integration-approach.md).
   currentUnsubscribeLocaleChange = onLocaleChange(() => {
-    localeSwitcher.setAttribute("label", t("app.languageLabel", "Language"));
     retranslateSectionTabs(tabs, allPanels);
     renderCharacteristicsPanel(characteristics.container, currentCharacter);
-    loadCharacterButton.textContent = t(
-      "shell.loadCharacter",
-      "Load character…",
-    );
+    paintLoadLabel();
     loadCharacterHeading.textContent = t(
       "shell.loadCharacterDialog.heading",
       "Load a different character",
     );
-    preferencesButtonLabel.textContent = t("shell.preferences", "Preferences");
+    preferencesButton.setAttribute(
+      "aria-label",
+      t("shell.preferences", "Preferences"),
+    );
     preferencesTooltip.setAttribute(
       "text",
       t("shell.preferences", "Preferences"),

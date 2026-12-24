@@ -5,7 +5,7 @@
 // yet, see .vibe/decisions/005-characteristics-panel-inline-no-tab-navigation-yet.md.
 import { t } from "../i18n/i18n.ts";
 import { createInfoTooltip } from "../preferences/info-tooltip.ts";
-import type { CharacterData } from "../wasm/types.ts";
+import type { CharacterData, StateFileReport } from "../wasm/types.ts";
 
 /**
  * `renderCharacteristicsPanel` has no state/subscription of its own beyond
@@ -134,9 +134,11 @@ export function renderCharacteristicsPanel(
   }
 
   const filesSection = buildFilesSection(character);
+  const stateFilesSection = buildStateFilesSection(character);
 
   panel.append(header, statsPanel, statesSection);
   if (filesSection !== null) panel.append(filesSection);
+  if (stateFilesSection !== null) panel.append(stateFilesSection);
   root.appendChild(panel);
 }
 
@@ -171,10 +173,13 @@ function buildFilesSection(character: CharacterData): HTMLElement | null {
       label: t("characteristicsPanel.constantsFileLabel", "Constants file"),
       value: character.constantsFile,
     },
-    ...character.stateFiles.map((value) => ({
-      label: t("characteristicsPanel.stateFileLabel", "State file"),
-      value,
-    })),
+    // The "State files" section says more of them, when the loader knew.
+    ...(hasStateFileReports(character) ? [] : character.stateFiles).map(
+      (value) => ({
+        label: t("characteristicsPanel.stateFileLabel", "State file"),
+        value,
+      }),
+    ),
   ]
     .map((entry) => ({ label: entry.label, value: basename(entry.value) }))
     .filter((entry) => entry.value !== "");
@@ -196,6 +201,92 @@ function buildFilesSection(character: CharacterData): HTMLElement | null {
   }
   section.appendChild(list);
 
+  return section;
+}
+
+function hasStateFileReports(character: CharacterData): boolean {
+  return (character.stateFileReports ?? []).length > 0;
+}
+
+function stateFileStatusText(report: StateFileReport): string {
+  switch (report.status) {
+    case "read":
+      return t("characteristicsPanel.stateFileRead", "read");
+    case "not-in-folder":
+      return t(
+        "characteristicsPanel.stateFileNotInFolder",
+        "not in the folder",
+      );
+    case "error":
+      return t(
+        "characteristicsPanel.stateFileError",
+        "could not be parsed: {{message}}",
+        { message: report.message ?? "" },
+      );
+    case "unreadable":
+      return t(
+        "characteristicsPanel.stateFileUnreadable",
+        "could not be read: {{message}}",
+        { message: report.message ?? "" },
+      );
+    case "ambiguous":
+      return t(
+        "characteristicsPanel.stateFileAmbiguous",
+        "none read, {{count}} files share this name: {{files}}",
+        {
+          count: spelledCount(report.candidates?.length ?? 0),
+          files: (report.candidates ?? []).join(", "),
+        },
+      );
+  }
+}
+
+/** "two" for 2, else the number: the line reads "two files share this name". */
+function spelledCount(count: number): string {
+  if (count === 2) return t("characteristicsPanel.two", "two");
+  return String(count);
+}
+
+/**
+ * Builds the "State files" section: one line per state file the `.def` names
+ * (`st`, `stN`, `stcommon`), with what became of it. A file the folder does
+ * not hold is a fact, not a problem (Ikemen GO takes the engine's own
+ * `common1.cns` from its `data/` folder); a file that could not be parsed or
+ * read, or whose name two files share, is marked as a problem, and none of
+ * them hides the others. `null` when the `.def` names none.
+ */
+function buildStateFilesSection(character: CharacterData): HTMLElement | null {
+  const reports = character.stateFileReports ?? [];
+  if (reports.length === 0) return null;
+
+  const section = document.createElement("wuik-panel");
+  section.className = "characteristics-panel__state-files";
+
+  const heading = document.createElement("h3");
+  heading.slot = "header";
+  heading.textContent = t(
+    "characteristicsPanel.stateFilesHeading",
+    "State files",
+  );
+  section.appendChild(heading);
+
+  const list = document.createElement("ul");
+  list.className = "characteristics-panel__state-files-list";
+  for (const report of reports) {
+    const item = document.createElement("li");
+    item.className = "characteristics-panel__state-file";
+    const problem =
+      report.status === "error" ||
+      report.status === "unreadable" ||
+      report.status === "ambiguous";
+    if (problem) {
+      item.classList.add("characteristics-panel__state-file--problem");
+    }
+    const name = report.file ?? basename(report.path);
+    item.textContent = `${report.key}: ${name}, ${stateFileStatusText(report)}`;
+    list.appendChild(item);
+  }
+  section.appendChild(list);
   return section;
 }
 

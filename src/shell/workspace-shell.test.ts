@@ -216,6 +216,16 @@ describe("renderWorkspaceShell", () => {
     expect(tooltip?.getAttribute("text")).toBe("Preferences");
   });
 
+  it("makes the Preferences button the kit's icon button, named by aria-label", () => {
+    const root = document.createElement("div");
+    renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+
+    const button = root.querySelector('[data-action="preferences"]');
+    expect(button?.hasAttribute("icon")).toBe(true);
+    expect(button?.getAttribute("aria-label")).toBe("Preferences");
+    expect(button?.querySelector(".visually-hidden")).toBeNull();
+  });
+
   it("leaves the app-shell's named sidebar slot empty (the section list is composed inside the vertical wuik-tabs unit in main — see decision 011)", () => {
     const root = document.createElement("div");
     renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
@@ -647,18 +657,26 @@ describe("renderWorkspaceShell", () => {
     );
   });
 
-  it("renders a theme switch in the toolbar that changes the page's theme", () => {
+  it("renders the kit's theme switch in the toolbar, which changes the page's theme and remembers it", () => {
     const root = document.createElement("div");
     document.body.append(root);
     renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
 
-    const toggle = root.querySelector<HTMLElement>(
-      '[slot="toolbar"] [data-action="theme-toggle"]',
+    const themeSwitch = root.querySelector<HTMLElement>(
+      '[slot="toolbar"] wuik-theme-switch',
     );
-    expect(toggle).not.toBeNull();
+    expect(themeSwitch?.getAttribute("storage-key")).toBe(
+      "character-viewer-web-theme-choice",
+    );
     document.documentElement.setAttribute("data-theme", "dark");
-    toggle?.click();
+    themeSwitch?.shadowRoot
+      ?.querySelector("wuik-button")
+      ?.shadowRoot?.querySelector("button")
+      ?.click();
     expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+    expect(
+      window.localStorage.getItem("character-viewer-web-theme-choice"),
+    ).toBe("light");
     document.documentElement.removeAttribute("data-theme");
     window.localStorage.clear();
     root.remove();
@@ -1221,6 +1239,27 @@ describe("renderWorkspaceShell on a narrow viewport", () => {
 
     for (const listener of listeners) listener({ matches: false });
     expect(tabs?.getAttribute("orientation")).toBe("vertical");
+  });
+
+  it("keeps the full Load character label on a wide viewport", () => {
+    const root = document.createElement("div");
+    renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+    const load = root.querySelector('[data-action="load-character"]');
+    expect(load?.textContent).toBe("Load character…");
+    expect(load?.hasAttribute("aria-label")).toBe(false);
+  });
+
+  it("shortens the Load character label to Load on a narrow viewport, keeping its full name for assistive technology, and follows the viewport", () => {
+    matches = true;
+    const root = document.createElement("div");
+    renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+    const load = root.querySelector('[data-action="load-character"]');
+    expect(load?.textContent).toBe("Load");
+    expect(load?.getAttribute("aria-label")).toBe("Load character…");
+
+    for (const listener of listeners) listener({ matches: false });
+    expect(load?.textContent).toBe("Load character…");
+    expect(load?.hasAttribute("aria-label")).toBe(false);
   });
 
   it("stops following the viewport once the shell is rendered again", () => {

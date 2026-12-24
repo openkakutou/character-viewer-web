@@ -10,6 +10,7 @@ import {
   renderCharacterFileInput,
 } from "../input/character-file-input-view.ts";
 import type { CharacterFileInputOptions } from "../input/character-file-input.ts";
+import { createLocaleSwitcher, createThemeSwitch } from "./chrome-controls.ts";
 
 // The app's own brand name -- a proper noun, deliberately never translated
 // (see .vibe/decisions/019-i18n-integration-approach.md).
@@ -66,6 +67,8 @@ const FEATURES: readonly {
 
 /** Same "torn down at the top of every call" shape as every other screen's locale subscription. */
 let currentUnsubscribeLocaleChange: (() => void) | undefined;
+/** Same shape, for the language and theme controls of the screen's corner. */
+let currentDestroyChromeControls: (() => void) | undefined;
 
 export interface LaunchScreenOptions {
   /** Called once the 4 required files have validated and the character has loaded. */
@@ -86,10 +89,23 @@ export function renderLaunchScreen(
 ): void {
   currentUnsubscribeLocaleChange?.();
   currentUnsubscribeLocaleChange = undefined;
+  currentDestroyChromeControls?.();
+  currentDestroyChromeControls = undefined;
   root.replaceChildren();
 
   const frame = document.createElement("div");
   frame.className = "launch-screen";
+
+  // The language and the theme are chosen before a character is open.
+  const chrome = document.createElement("div");
+  chrome.className = "launch-screen__chrome";
+  const themeSwitch = createThemeSwitch();
+  const localeSwitcher = createLocaleSwitcher();
+  chrome.append(themeSwitch.element, localeSwitcher.element);
+  currentDestroyChromeControls = () => {
+    themeSwitch.destroy();
+    localeSwitcher.destroy();
+  };
 
   const card = document.createElement("div");
   card.className = "launch-screen__card";
@@ -137,7 +153,7 @@ export function renderLaunchScreen(
   renderFeatures();
 
   card.append(header, input, features);
-  frame.appendChild(card);
+  frame.append(chrome, card);
   root.appendChild(frame);
 
   currentUnsubscribeLocaleChange = onLocaleChange(() => {

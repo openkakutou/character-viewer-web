@@ -215,6 +215,75 @@ describe("loadCharacterFromChosenDef / loadCharacterFromFolderFiles", () => {
     expect(result.character.commands.commands[0]?.name).toBe("波動拳");
   });
 
+  it("reads the state files the .def names, .cns and .zss alike, and gives their states with the character's", async () => {
+    const files = [
+      gathered(
+        "ryu/ryu.def",
+        `${defText()}st = ryu.cns\nst1 = extra.cns\nst2 = script.zss\n`,
+      ),
+      ...completeFolder().slice(1),
+      gathered("ryu/extra.cns", "[Statedef 1000]\ntype = S\nanim = 1000\n"),
+      gathered(
+        "ryu/script.zss",
+        "[Statedef 1100; type: S; movetype: A; anim: 1100;]\nchangeAnim{value: 1105}\n",
+      ),
+    ];
+    const result = await loadCharacterFromFolderFiles(files, testOptions);
+
+    expect(result.status).toBe("success");
+    if (result.status !== "success") throw new Error("expected success");
+    const byNumber = Object.fromEntries(
+      result.character.stateDefs.map((s) => [s.number, s]),
+    );
+    expect(byNumber[1000]?.anim).toBe(1000);
+    expect(byNumber[1100]).toMatchObject({ anim: 1100, moveType: "A" });
+    expect(byNumber[1100]?.controllers[0]).toMatchObject({
+      type: "ChangeAnim",
+      parameters: { value: "1105" },
+    });
+    // The states of the cns entry are still there.
+    expect(byNumber[0]).toBeDefined();
+    expect(
+      result.character.stateFileReports?.map((r) => [r.key, r.status]),
+    ).toEqual([
+      ["st", "read"],
+      ["st1", "read"],
+      ["st2", "read"],
+    ]);
+  });
+
+  it("says a state file the folder lacks is not in the folder, without failing the load or hiding the others", async () => {
+    const files = [
+      gathered(
+        "ryu/ryu.def",
+        `${defText()}st1 = extra.cns\nstcommon = common1.cns\n`,
+      ),
+      ...completeFolder().slice(1),
+      gathered("ryu/extra.cns", "[Statedef 1000]\nanim = 1000\n"),
+    ];
+    const result = await loadCharacterFromFolderFiles(files, testOptions);
+
+    expect(result.status).toBe("success");
+    if (result.status !== "success") throw new Error("expected success");
+    expect(result.character.stateDefs.some((s) => s.number === 1000)).toBe(
+      true,
+    );
+    expect(result.character.stateFileReports).toEqual([
+      { key: "st1", path: "extra.cns", status: "read", file: "extra.cns" },
+      { key: "stcommon", path: "common1.cns", status: "not-in-folder" },
+    ]);
+  });
+
+  it("reports no state file for a .def that names none", async () => {
+    const result = await loadCharacterFromFolderFiles(
+      completeFolder(),
+      testOptions,
+    );
+    expect(result.status).toBe("success");
+    if (result.status !== "success") throw new Error("expected success");
+    expect(result.character.stateFileReports).toEqual([]);
+  });
+
   it("also returns the raw .sff bytes on success, for on-demand sprite pixel decoding", async () => {
     const result = await loadCharacterFromFolderFiles(
       completeFolder(),

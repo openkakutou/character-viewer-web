@@ -8,6 +8,7 @@ import type {
   CharacterData,
   SpriteGroup,
   StateDef,
+  StateFileReport,
 } from "../wasm/types.ts";
 import { renderCharacteristicsPanel } from "./characteristics-panel.ts";
 
@@ -264,6 +265,105 @@ describe("renderCharacteristicsPanel", () => {
       "State file: kfm1.st",
       "State file: kfm2.st",
     ]);
+  });
+
+  describe("state files", () => {
+    function withReports(reports: StateFileReport[]): HTMLElement {
+      const root = document.createElement("div");
+      renderCharacteristicsPanel(
+        root,
+        characterWith({
+          constantsFile: "kfm.cns",
+          stateFiles: ["a.cns", "b.zss"],
+          stateFileReports: reports,
+        }),
+      );
+      return root;
+    }
+
+    function items(root: HTMLElement): string[] {
+      return Array.from(
+        root.querySelectorAll(".characteristics-panel__state-file"),
+      ).map((el) => (el.textContent ?? "").replace(/\s+/g, " ").trim());
+    }
+
+    it("lists each state file the .def names with what became of it", () => {
+      const root = withReports([
+        { key: "st", path: "cns/a.cns", status: "read", file: "a.cns" },
+        { key: "st1", path: "b.zss", status: "read", file: "b.zss" },
+        { key: "stcommon", path: "common1.cns", status: "not-in-folder" },
+      ]);
+      expect(
+        root.querySelector(".characteristics-panel__state-files h3")
+          ?.textContent,
+      ).toBe("State files");
+      expect(items(root)).toEqual([
+        "st: a.cns, read",
+        "st1: b.zss, read",
+        "stcommon: common1.cns, not in the folder",
+      ]);
+    });
+
+    it("says why a file was not read, in its own line, and keeps the others", () => {
+      const root = withReports([
+        {
+          key: "st",
+          path: "a.cns",
+          status: "error",
+          file: "a.cns",
+          message: "line 4: bad",
+        },
+        { key: "st1", path: "b.cns", status: "unreadable", message: "denied" },
+        {
+          key: "st2",
+          path: "c.cns",
+          status: "ambiguous",
+          candidates: ["x/c.cns", "y/c.cns"],
+        },
+        { key: "st3", path: "d.cns", status: "read", file: "d.cns" },
+      ]);
+      expect(items(root)).toEqual([
+        "st: a.cns, could not be parsed: line 4: bad",
+        "st1: b.cns, could not be read: denied",
+        "st2: c.cns, none read, two files share this name: x/c.cns, y/c.cns",
+        "st3: d.cns, read",
+      ]);
+    });
+
+    it("marks a problem apart from a file that is simply not in the folder", () => {
+      const root = withReports([
+        {
+          key: "st",
+          path: "a.cns",
+          status: "error",
+          file: "a.cns",
+          message: "bad",
+        },
+        { key: "stcommon", path: "common1.cns", status: "not-in-folder" },
+      ]);
+      const problems = root.querySelectorAll(
+        ".characteristics-panel__state-file--problem",
+      );
+      expect(problems).toHaveLength(1);
+      expect(problems[0]?.textContent).toContain("a.cns");
+    });
+
+    it("replaces the plain state file lines of the Files section", () => {
+      const root = withReports([
+        { key: "st", path: "a.cns", status: "read", file: "a.cns" },
+      ]);
+      const labels = Array.from(
+        root.querySelectorAll(".characteristics-panel__files-item"),
+      ).map((el) => el.textContent);
+      expect(labels).toEqual(["Constants file: kfm.cns"]);
+    });
+
+    it("shows no State files section when the .def names no state file", () => {
+      const root = withReports([]);
+      expect(
+        root.querySelector(".characteristics-panel__state-files"),
+      ).toBeNull();
+    });
   });
 
   it("omits the Files section entirely when no file metadata is present", () => {

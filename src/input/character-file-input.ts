@@ -16,9 +16,13 @@
 import { loadCharacter } from "../wasm/bridge.ts";
 import type { WasmBridgeOptions } from "../wasm/bridge.ts";
 import type { CharacterData } from "../wasm/types.ts";
-import { parseDefFileReferences } from "./def-files-section.ts";
+import {
+  parseDefFileReferences,
+  parseDefStateFiles,
+} from "./def-files-section.ts";
 import type { GatheredFile } from "./folder-entries.ts";
 import { toUtf8 } from "./legacy-text.ts";
+import { applyLibraryErrors, gatherStateFiles } from "./state-files.ts";
 
 /** The 4 file kinds the WASM `load` call itself requires to produce a character. */
 export type RequiredFileKind = "def" | "air" | "sff" | "cns";
@@ -347,15 +351,26 @@ export async function loadCharacterFromChosenDef(
     readFileBytes,
   );
 
+  const gathered = await gatherStateFiles(
+    parseDefStateFiles(new TextDecoder().decode(defBytes)),
+    files,
+    readFileBytes,
+  );
+
   const result = await loadCharacter(
     bytesByKind.def,
     bytesByKind.air,
     bytesByKind.sff,
     bytesByKind.cns,
     cmdBytes,
+    gathered.stateFiles,
     options,
   );
   if (!result.ok) return { status: "bridge-error", message: result.error };
+  result.character.stateFileReports = applyLibraryErrors(
+    gathered.reports,
+    result.character,
+  );
 
   return {
     status: "success",

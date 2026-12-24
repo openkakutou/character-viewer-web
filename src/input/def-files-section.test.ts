@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { parseDefFileReferences } from "./def-files-section.ts";
+import {
+  parseDefFileReferences,
+  parseDefStateFiles,
+} from "./def-files-section.ts";
 
 describe("parseDefFileReferences", () => {
   it("reads the sprite/anim/cns keys from a [Files] section, ignoring [Info] and unrelated keys", () => {
@@ -84,5 +87,56 @@ sprite = kfm.sff ; the sprite sheet
 `;
 
     expect(parseDefFileReferences(src).spriteFile).toBe("kfm.sff");
+  });
+});
+
+describe("parseDefStateFiles", () => {
+  it("lists st, st0 to st9 and stcommon as Ikemen GO reads them: st first, then the numbered ones in number order, stcommon last", () => {
+    const src = `[Files]
+cns = kfm.cns
+stcommon = common1.cns
+st2 = c.cns
+st10 = z.cns
+st = a.cns
+st1 = b.cns
+st0 = a0.cns
+sprite = kfm.sff
+`;
+
+    expect(parseDefStateFiles(src)).toEqual([
+      { key: "st", path: "a.cns" },
+      { key: "st0", path: "a0.cns" },
+      { key: "st1", path: "b.cns" },
+      { key: "st2", path: "c.cns" },
+      { key: "st10", path: "z.cns" },
+      { key: "stcommon", path: "common1.cns" },
+    ]);
+  });
+
+  it("matches the keys case-insensitively, strips comments and ignores empty values and other sections", () => {
+    const src = `[Info]
+st5 = not-here.cns
+
+[FILES]
+ST = Main.CNS ; the states
+St1 =   
+stcommon=
+`;
+
+    expect(parseDefStateFiles(src)).toEqual([{ key: "st", path: "Main.CNS" }]);
+  });
+
+  it("leaves out keys that only look like a state file, such as stand or state", () => {
+    const src = `[Files]
+stand = x.cns
+state = y.cns
+stx = z.cns
+st = ok.cns
+`;
+    expect(parseDefStateFiles(src)).toEqual([{ key: "st", path: "ok.cns" }]);
+  });
+
+  it("returns nothing when the .def names no state file", () => {
+    expect(parseDefStateFiles("[Files]\ncns = a.cns\n")).toEqual([]);
   });
 });

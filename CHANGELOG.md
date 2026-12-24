@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-24
+
+### Added
+
+- The states of every state file the `.def` names are read, as Ikemen GO reads them: `st`, `st0` to `stN` and `stcommon`, `.cns` and `.zss` alike (the `<name>.zss` sibling of a missing file too), each found by its name in the picked folder. The moves of Takuma XIII, Riesz, Yoshi, Juri and others now play the animation of the state they lead to (Takuma 3 of 58 moves before, 40 now; on ten characters of the collection 143 of 622 moves before, 249 now). A `.zss` state is read from its header and from the `ChangeState` and `ChangeAnim` of its script, each with the conditions around it; the script is not evaluated.
+- A "State files" section in Characteristics says what became of each state file: read, not in the folder (the engine's own `common1.cns`, which Ikemen GO takes from its `data/` folder, is a fact and not an error), could not be parsed or read, or named by two files. One file never hides the others.
+- The animations of an Ikemen GO character name their states: Akiha went from 0 of 1593 animations naming a state to 127 listing at least one ("state" in the search).
+- The launch screen has the theme switch and the language selector in its corner.
+
+### Changed
+
+- At 390 px the toolbar takes two rows instead of three: "Load character…" is "Load" on a narrow viewport (its full name stays for assistive technology), and the Preferences icon is now three sliders, no longer a sun beside the theme switch.
+- Moved to web-ui-kit 0.25. The copies of the app are gone: `list-navigation.ts` and `theme-toggle.ts` (the kit's `attachListNavigation`, `createThemeController` and `<wuik-theme-switch>`; the choice already made is kept, same storage key). The search fields are the kit's search input, with its clear button; a row's second line (the states of an animation, what a move leads to) is the kit's `secondary` slot; a group header is a row with `heading-level`; the Preferences button is the kit's icon button. The hand-written `src/types/web-ui-kit.d.ts` stays: the 0.25.0 package on npm ships no declarations (the repository's 0.26.0 does).
+
 ## [0.22.0] - 2026-12-24
 
 ### Added
@@ -173,7 +187,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Added the internal bridge that loads a character's data (name, animations, sprites, combat states) from `.def`/`.air`/`.sff`/`.cns` files via the `character` WebAssembly module, laying the groundwork for the viewer's upcoming screens.
 - Adopted the org's shared `web-ui-kit` design system: the app now uses its standard layout frame (toolbar + main content area) and design tokens, so upcoming screens will look and behave consistently with the rest of the OpenKakutou tools.
 
-[Unreleased]: https://github.com/openkakutou/character-viewer-web/compare/v0.22.0...HEAD
+[Unreleased]: https://github.com/openkakutou/character-viewer-web/compare/v0.23.0...HEAD
+[0.23.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.19.0...v0.20.0
