@@ -680,8 +680,9 @@ describe("renderAnimationPlayer", () => {
     expect(canvasArg).toBeInstanceOf(HTMLCanvasElement);
     expect(clsn1Arg).toEqual(clsn1);
     expect(clsn2Arg).toEqual(clsn2);
-    expect(axisXArg).toBe(10);
-    expect(axisYArg).toBe(10);
+    // The 4 pixels of the axis mark and the stage margin of 8 above it.
+    expect(axisXArg).toBe(18);
+    expect(axisYArg).toBe(18);
   });
 
   it("builds the loop and collision toggles as wuik-switch elements carrying their own visible label", () => {
@@ -988,20 +989,21 @@ describe("one box for the whole animation (backlog item 031)", () => {
     await vi.waitFor(() => expect(drawPixels).toHaveBeenCalledTimes(2));
 
     const [first, second] = drawPixels.mock.calls.map((call) => call[4]);
-    const box = { width: 65, height: 104, originX: 25, originY: 99 };
+    // The sprites' own box (65 by 104, axis at 25, 99) and the stage margin of 8 on every side.
+    const box = { width: 81, height: 120, originX: 33, originY: 107 };
     expect(first.box).toMatchObject(box);
     expect(second.box).toMatchObject(box);
     expect(first.placement).toEqual({
-      x: 0,
-      y: 0,
+      x: 8,
+      y: 8,
       width: 57,
       height: 103,
       flipH: false,
       flipV: false,
     });
     expect(second.placement).toEqual({
-      x: 45,
-      y: 29,
+      x: 53,
+      y: 37,
       width: 20,
       height: 20,
       flipH: false,
@@ -1031,12 +1033,12 @@ describe("one box for the whole animation (backlog item 031)", () => {
     await vi.waitFor(() => expect(drawPixels).toHaveBeenCalledTimes(2));
 
     expect(resetToFit).toHaveBeenCalledTimes(2);
-    // 20x20, axis (10,10), with the origin: exactly the sprite.
+    // 20x20, axis (10,10), with the origin: the sprite and 8 pixels of margin on every side.
     expect(drawPixels.mock.calls[1][4].box).toMatchObject({
-      width: 20,
-      height: 20,
-      originX: 10,
-      originY: 10,
+      width: 36,
+      height: 36,
+      originX: 18,
+      originY: 18,
     });
   });
 
@@ -1055,12 +1057,12 @@ describe("one box for the whole animation (backlog item 031)", () => {
     const { root, drawPixels, resetToFit } = mount([withClsn]);
     await vi.waitFor(() => expect(drawPixels).toHaveBeenCalledTimes(1));
     // sprite -25..32, clsn 0..80 -> 105 wide when shown, 57 when not
-    expect(drawPixels.mock.calls[0][4].box.width).toBe(57);
+    expect(drawPixels.mock.calls[0][4].box.width).toBe(73);
 
     toggleSwitch(root, "animation-player__collision", true);
     await vi.waitFor(() => expect(drawPixels).toHaveBeenCalledTimes(2));
 
-    expect(drawPixels.mock.calls[1][4].box.width).toBe(105);
+    expect(drawPixels.mock.calls[1][4].box.width).toBe(121);
     expect(resetToFit).toHaveBeenCalledTimes(2);
   });
 
@@ -1081,7 +1083,7 @@ describe("one box for the whole animation (backlog item 031)", () => {
     await vi.waitFor(() => expect(drawClsnOverlay).toHaveBeenCalled());
 
     const [, , , axisX, axisY] = drawClsnOverlay.mock.calls[0];
-    expect([axisX, axisY]).toEqual([25, 99]);
+    expect([axisX, axisY]).toEqual([33, 107]);
   });
 });
 

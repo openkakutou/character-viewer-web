@@ -114,6 +114,25 @@ describe("resolveReferencedFile", () => {
     expect(result).toEqual({ status: "not-found", referencedName: "kfm.sff" });
   });
 
+  it("tells two files of one name apart by the folders the reference names, as the engine reads the path from the .def", () => {
+    const top = gathered("link/Young_Link.cns", "1");
+    const inner = gathered("link/Young_Link_unotag/Young_Link.cns", "2");
+    expect(
+      resolveReferencedFile("Young_Link_unotag\\Young_Link.cns", [top, inner]),
+    ).toEqual({ status: "success", entry: inner });
+    expect(
+      resolveReferencedFile("young_link_unotag/young_link.cns", [top, inner]),
+    ).toEqual({ status: "success", entry: inner });
+  });
+
+  it("keeps a reference with folders ambiguous when its folders do not tell the files apart", () => {
+    const a = gathered("link/x/kfm.sff", "1");
+    const b = gathered("link/y/kfm.sff", "2");
+    expect(resolveReferencedFile("z/kfm.sff", [a, b])).toMatchObject({
+      status: "ambiguous",
+    });
+  });
+
   it("reports ambiguous, listing every candidate, when more than one file shares the exact basename", () => {
     const a = gathered("a/kfm.sff", "1");
     const b = gathered("b/kfm.sff", "2");

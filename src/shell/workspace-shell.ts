@@ -79,29 +79,16 @@ const SECTION_LABELS: readonly SectionLabel[] = [
 ];
 
 /**
- * Retranslates every already-mounted section tab in place: `<wuik-tabs>` has
- * no supported API to relabel a tab after its initial `slotchange`-driven
- * build, so this updates each `<wuik-tab-panel>`'s own `label` attribute
- * (the source of truth for any future rebuild) *and* reaches into
- * `<wuik-tabs>`'s shadow DOM to rewrite the already-rendered tab buttons'
- * `textContent` directly by index — only `textContent`, never the button
- * element itself, so `aria-selected` and keyboard focus survive untouched.
- * See .vibe/decisions/019-i18n-integration-approach.md.
+ * Retranslates every section tab: a `<wuik-tab-panel>`'s `label` is the tab's
+ * text and the panel's name, and the kit keeps the tab, its selection and its
+ * focus when it changes (kit 0.29).
  */
-function retranslateSectionTabs(
-  tabs: HTMLElement,
-  panels: readonly HTMLElement[],
-): void {
-  const tabButtons =
-    tabs.shadowRoot?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+function retranslateSectionTabs(panels: readonly HTMLElement[]): void {
   panels.forEach((panel, index) => {
-    const label = t(
-      SECTION_LABELS[index].key,
-      SECTION_LABELS[index].defaultValue,
+    panel.setAttribute(
+      "label",
+      t(SECTION_LABELS[index].key, SECTION_LABELS[index].defaultValue),
     );
-    panel.setAttribute("label", label);
-    const button = tabButtons?.[index];
-    if (button) button.textContent = label;
   });
 }
 
@@ -664,7 +651,7 @@ export function renderWorkspaceShell(
   // via its own internal subscription (see
   // .vibe/decisions/019-i18n-integration-approach.md).
   currentUnsubscribeLocaleChange = onLocaleChange(() => {
-    retranslateSectionTabs(tabs, allPanels);
+    retranslateSectionTabs(allPanels);
     renderCharacteristicsPanel(characteristics.container, currentCharacter);
     paintLoadLabel();
     loadCharacterHeading.textContent = t(

@@ -267,13 +267,13 @@ describe("renderAnimationTriggers", () => {
     expect(drawPixels).toHaveBeenCalledTimes(2);
     const [first, second] = drawPixels.mock.calls.map((call) => call[4]);
     expect(first.box).toMatchObject({
-      width: 65,
-      height: 104,
-      originX: 25,
-      originY: 99,
+      width: 81,
+      height: 120,
+      originX: 33,
+      originY: 107,
     });
     expect(second.box).toBe(first.box);
-    expect(second.placement).toMatchObject({ x: 45, y: 29 });
+    expect(second.placement).toMatchObject({ x: 53, y: 37 });
     expect(resetToFit).toHaveBeenCalledTimes(1);
   });
 
@@ -627,5 +627,138 @@ describe("renderAnimationTriggers", () => {
       }),
     });
     expect(resolveSpritePixels).not.toHaveBeenCalled();
+  });
+  describe("what a creator checks beside the animation", () => {
+    function attackAnimation(): Animation {
+      const attack = [{ left: 5, top: -50, right: 40, bottom: -40 }];
+      return {
+        number: 200,
+        loopStart: 0,
+        frames: [
+          frame({ time: 3 }),
+          frame({ time: 4, clsn1: attack }),
+          frame({ time: 5 }),
+        ],
+      };
+    }
+
+    function render(overrides: Partial<CharacterData> = {}) {
+      const root = document.createElement("div");
+      const drawClsnOverlay = vi.fn();
+      const character = {
+        ...characterWithAnimations([attackAnimation()]),
+        sprites: [
+          {
+            index: 0,
+            sprites: [
+              {
+                group: 0,
+                image: 0,
+                width: 20,
+                height: 20,
+                axisX: 10,
+                axisY: 10,
+                palette: 0,
+              },
+            ],
+          },
+        ],
+        ...overrides,
+      };
+      renderAnimationTriggers(root, character, sffBytes, {
+        resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
+        drawPixels: vi.fn(),
+        drawClsnOverlay,
+      });
+      return { root, drawClsnOverlay };
+    }
+
+    function press(root: HTMLElement, className: string): void {
+      root.querySelector<HTMLElement>(`.${className}`)?.click();
+    }
+
+    function switchOn(root: HTMLElement): void {
+      const control = root.querySelector<HTMLElement & { checked?: boolean }>(
+        ".stage-controls__collision",
+      );
+      if (control === null) throw new Error("no switch");
+      control.checked = true;
+      control.dispatchEvent(
+        new CustomEvent("wuik-change", {
+          detail: { checked: true },
+          bubbles: true,
+        }),
+      );
+    }
+
+    it("draws the hit boxes over the frame once the switch is on, from the stage's fixed axis", async () => {
+      const { root, drawClsnOverlay } = render();
+      press(root, "animation-triggers__trigger");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(drawClsnOverlay).not.toHaveBeenCalled();
+      switchOn(root);
+      await vi.advanceTimersByTimeAsync(0);
+      // Only the second frame carries a box: show it.
+      await vi.advanceTimersByTimeAsync(3 * MS_PER_TICK + 1);
+      expect(drawClsnOverlay).toHaveBeenCalled();
+      const [, clsn1] = drawClsnOverlay.mock.calls.at(-1) ?? [];
+      expect(clsn1).toEqual([{ left: 5, top: -50, right: 40, bottom: -40 }]);
+    });
+
+    it("says how long the animation takes before, during and after its attack, from its boxes", async () => {
+      const { root } = render();
+      press(root, "animation-triggers__trigger");
+      await vi.advanceTimersByTimeAsync(0);
+      const line = root.querySelector(".animation-triggers__move-data");
+      expect(line?.textContent).toBe(
+        "Startup 3 · Active 4 · Recovery 5 ticks (12 in all) — no HitDef in this state",
+      );
+    });
+
+    it("reads the damage and flags from the HitDef of the state that plays the animation", async () => {
+      const { root } = render({
+        stateDefs: [
+          {
+            number: 200,
+            anim: 200,
+            headerExprs: {},
+            controllers: [
+              {
+                type: "HitDef",
+                triggers: ["1"],
+                parameters: { damage: "23", hitflag: "MAF", guardflag: "MA" },
+              },
+            ],
+          },
+        ] as never,
+      });
+      press(root, "animation-triggers__trigger");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(
+        root.querySelector(".animation-triggers__move-data")?.textContent,
+      ).toBe(
+        "Startup 3 · Active 4 · Recovery 5 ticks (12 in all) — Damage 23 · Hits MAF · Guard MA",
+      );
+    });
+
+    it("steps a frame at a time once the animation is stopped, and not while it plays", async () => {
+      const { root } = render();
+      const step = () =>
+        root.querySelector<HTMLElement>(".stage-controls__step");
+      const counter = () =>
+        root.querySelector(".stage-controls__frame")?.textContent;
+      press(root, "animation-triggers__trigger");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(step()?.hasAttribute("disabled")).toBe(true);
+      expect(counter()).toBe("Frame 1 / 3");
+
+      press(root, "animation-triggers__trigger"); // stops it
+      expect(step()?.hasAttribute("disabled")).toBe(false);
+      step()?.click();
+      expect(counter()).toBe("Frame 2 / 3");
+      step()?.click();
+      step()?.click();
+      expect(counter()).toBe("Frame 1 / 3"); // round again
+    });
   });
 });

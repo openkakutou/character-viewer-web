@@ -16,9 +16,7 @@
   - switch "Loop"
   - text: Loop
   - switch "Show collision boxes"
-  - text: Show collision boxes
-  - paragraph: Frame 1 / 4
-  - text: Played by states
+  - text: Show collision boxes Played by states
   - link /State \d+/:
     - /url: "#commands/200"
     - text: ""
@@ -32,6 +30,7 @@
     - text: ""
   - switch "Play its sounds"
   - text: Play its sounds
+  - paragraph: Frame 1 / 4
   - application "Zoom and pan viewport"
   - paragraph: Use arrow keys to pan, plus and minus keys to zoom, and 0 or Home to reset the view to fit.
   - status: /View reset\. Zoom \d+%\./

@@ -256,4 +256,32 @@ describe("composeAnimationBox", () => {
 
     expect(box.placements.map((p) => p !== null)).toEqual([true, false, true]);
   });
+
+  it("leaves a margin on every side when asked, and none by default (the GIF keeps the sprites' own box)", () => {
+    const frames = [frame(0, 0, 0, 0)];
+    const map = sprites(ten20);
+    const bare = composeAnimationBox(frames, map, NO_EXTRAS);
+    const framed = composeAnimationBox(frames, map, {
+      ...NO_EXTRAS,
+      margin: 8,
+    });
+
+    expect(framed.width).toBe(bare.width + 16);
+    expect(framed.height).toBe(bare.height + 16);
+    expect(framed.originX).toBe(bare.originX + 8);
+    expect(framed.originY).toBe(bare.originY + 8);
+    expect(framed.placements[0]).toMatchObject({
+      x: (bare.placements[0]?.x ?? 0) + 8,
+      y: (bare.placements[0]?.y ?? 0) + 8,
+    });
+  });
+
+  it("adds no margin to a box with nothing to draw", () => {
+    const box = composeAnimationBox([frame(9, 9, 0, 0)], sprites(ten20), {
+      ...NO_EXTRAS,
+      margin: 8,
+    });
+    expect(box.width).toBe(1);
+    expect(box.height).toBe(1);
+  });
 });

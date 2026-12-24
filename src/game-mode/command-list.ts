@@ -4,7 +4,7 @@ import type {
   MeasureModelExtent,
   RenderModelFrame,
 } from "../model3d/model-renderer.ts";
-import { createPoseStage } from "../model3d/pose-frame.ts";
+import { createPoseStage, poseClsn } from "../model3d/pose-frame.ts";
 import {
   LINK_SLOT,
   type SectionNavigation,
@@ -34,7 +34,7 @@ import {
 } from "../sounds/sound-cues.ts";
 import { type SoundRef, soundReferences } from "../sounds/sound-references.ts";
 import { createSoundsSwitch } from "../sounds/sounds-switch.ts";
-import { composeAnimationBox } from "../viewer/animation-box.ts";
+import { STAGE_MARGIN, composeAnimationBox } from "../viewer/animation-box.ts";
 import type { AnimationBox } from "../viewer/animation-box.ts";
 import {
   MS_PER_TICK,
@@ -42,6 +42,7 @@ import {
   effectiveTickDuration,
   isBlankFrame,
 } from "../viewer/animation-player.ts";
+import { defaultDrawClsnOverlay } from "../viewer/animation-player.ts";
 import { createTickClock } from "../viewer/animation-timing.ts";
 import { renderInput } from "../viewer/command-input.ts";
 import {
@@ -63,14 +64,26 @@ import {
 import type {
   Animation,
   CharacterData,
+  ClsnBox,
   Frame,
   Sprite,
   StateDef,
 } from "../wasm/types.ts";
+import { hitDefOf, moveDataText, moveTiming } from "./move-data.ts";
+import { createStageControls } from "./stage-controls.ts";
 
 export interface CommandListOptions {
   /** Draws a 3D frame's pose into the stage canvas. Defaults to the real three.js renderer (loaded on first use); injectable for testing: jsdom has no WebGL. */
   renderModelFrame?: RenderModelFrame;
+  /** Draws the hit boxes over the stage canvas. Defaults to the real canvas 2D draw; injectable for testing. */
+  drawClsnOverlay?: (
+    canvas: HTMLCanvasElement,
+    clsn1: readonly ClsnBox[],
+    clsn2: readonly ClsnBox[],
+    axisX: number,
+    axisY: number,
+    scale?: number,
+  ) => void;
   /** Measures what the poses of an animation cover, to frame the stage on it. Defaults to the real three.js measure; injectable for testing. */
   measureModelExtent?: MeasureModelExtent;
   /** Plays a sound of the character when the switch is on; absent, there is no switch. */
@@ -226,6 +239,21 @@ function fillLegend(legend: HTMLElement): void {
   if (open) legend.setAttribute("open", "");
 }
 
+/** The base names of the files that define a negative state: the `.cmd` when its `[Statedef -1]` is there, and the state files. */
+function filesChoosingStates(data: CharacterData): string[] {
+  const base = (file: string): string =>
+    file.replace(/\\/g, "/").split("/").pop() ?? file;
+  const files = new Set<string>();
+  if (data.commands.states.length > 0 && data.commandFile !== "") {
+    files.add(base(data.commandFile));
+  }
+  for (const state of data.states ?? []) {
+    if (state.number >= 0) continue;
+    for (const part of state.parts) files.add(base(part.file));
+  }
+  return [...files];
+}
+
 /**
  * Renders the Commands section into `root`, replacing its previous
  * content (and any in-flight playback/decode state) entirely.
@@ -269,6 +297,10 @@ export function renderCommandList(
   panel.appendChild(header);
 
   const moves = buildMoves(data.commands, data.stateDefs);
+  // A move that leads to no state is not without one: the files that hold the
+  // character's negative states (-1, -2, -3: what runs every tick and picks the
+  // state a command leads to) pick it, in code the viewer does not follow.
+  const statesChosenIn = filesChoosingStates(data);
   const sortedStateDefs = [...data.stateDefs].sort(
     (a, b) => a.number - b.number,
   );
@@ -378,6 +410,9 @@ export function renderCommandList(
   soundsLine.className = "command-list__sounds";
   soundsLine.hidden = true;
 
+  // What to check a move frame by frame: the hit boxes, Step and the frame counted.
+  const drawClsnOverlay = options.drawClsnOverlay ?? defaultDrawClsnOverlay;
+  const controls = createStageControls();
   const stage = document.createElement("wuik-viewport");
   const poseStage = createPoseStage({
     character,
@@ -413,7 +448,14 @@ export function renderCommandList(
   playingRow.className = "command-list__playing-row";
   playingRow.append(nowPlaying, soundsSwitch.element);
 
-  preview.append(detail, playingRow, soundsLine, stage, status);
+  preview.append(
+    detail,
+    playingRow,
+    soundsLine,
+    controls.element,
+    stage,
+    status,
+  );
   body.append(browser, preview);
   panel.appendChild(body);
   root.appendChild(panel);
@@ -430,6 +472,7 @@ export function renderCommandList(
   let currentFrameIndex = 0;
   let currentStateNumber: number | null = null;
   let playing = false;
+  let showClsn = false;
   const tickClock = createTickClock();
   let timer: ReturnType<typeof setTimeout> | null = null;
   let activeButton: HTMLElement | null = null;
@@ -477,10 +520,10 @@ export function renderCommandList(
       .draw(canvas, frame, {
         facing: 1,
         paletteSlot,
-        includeClsn: false,
+        includeClsn: showClsn,
         isCurrent: () => token === selectionToken,
       })
-      .then(() => {
+      .then((drawn) => {
         if (token !== selectionToken) return; // superseded by a later trigger
         canvas.hidden = false;
         if (needsFit) {
@@ -490,6 +533,17 @@ export function renderCommandList(
         previewStatusKind = "shown";
         status.textContent = "";
         status.className = "command-list__status";
+        if (showClsn) {
+          const boxes = poseClsn(frame, 1);
+          drawClsnOverlay(
+            canvas,
+            boxes.clsn1,
+            boxes.clsn2,
+            drawn.originX,
+            drawn.originY,
+            drawn.scale,
+          );
+        }
       })
       .catch((err: unknown) => {
         showDecodeError(
@@ -503,6 +557,7 @@ export function renderCommandList(
     const frame = currentFrame();
     if (!frame) return;
     const token = ++selectionToken;
+    controls.setFrame(currentFrameIndex, currentAnimation?.frames.length ?? 0);
 
     if (frame.pose !== undefined) {
       showPoseFrame(frame, token);
@@ -560,6 +615,16 @@ export function renderCommandList(
         previewStatusKind = "shown";
         status.textContent = "";
         status.className = "command-list__status";
+        if (showClsn && box !== null && placement !== null) {
+          // Hit boxes hang from the fixed axis, not from the frame's sprite.
+          drawClsnOverlay(
+            canvas,
+            frame.clsn1,
+            frame.clsn2,
+            box.originX,
+            box.originY,
+          );
+        }
       })
       .catch((err: unknown) => {
         // A rejected promise (e.g. the WASM bridge itself failing to load)
@@ -673,11 +738,36 @@ export function renderCommandList(
     status.className = "command-list__status command-list__status--unavailable";
   }
 
+  controls.onCollisionChange((shown) => {
+    showClsn = shown;
+    if (currentAnimation === null) return;
+    box = composeAnimationBox(currentAnimation.frames, spriteByKey, {
+      includeClsn: showClsn,
+      includeOrigin: true,
+      margin: STAGE_MARGIN,
+    });
+    needsFit = true;
+    showFrame();
+  });
+  controls.onStep(() => {
+    if (playing || currentAnimation === null) return;
+    const next = computeNextFrameIndex(
+      currentFrameIndex,
+      currentAnimation.frames.length,
+      currentAnimation.loopStart,
+      true,
+    );
+    if (next === null) return;
+    currentFrameIndex = next;
+    showFrame();
+  });
+
   /** Stops playback, freezing the current frame, and clears the active button's pressed state. */
   function stopPlayback(): void {
     clearTimer();
     cues.stop();
     playing = false;
+    controls.setSteppable(currentAnimation !== null);
     if (activeButton) {
       activeButton.removeAttribute("selected");
     }
@@ -758,12 +848,14 @@ export function renderCommandList(
     // One box for the whole animation: one scale, a fixed origin; fitted
     // once per animation, never per frame (item 031).
     box = composeAnimationBox(resolvedAnimation.frames, spriteByKey, {
-      includeClsn: false,
+      includeClsn: showClsn,
       includeOrigin: true,
+      margin: STAGE_MARGIN,
     });
     needsFit = true;
     currentFrameIndex = 0;
     playing = true;
+    controls.setSteppable(false);
     nowPlayingState = {
       kind: "playing",
       state,
@@ -1030,6 +1122,29 @@ export function renderCommandList(
     name.textContent = move.name;
     detail.appendChild(name);
 
+    // Per state the move leads to: its timing, computed from the boxes of the
+    // animation it plays, and its damage and flags, read from its HitDef.
+    for (const number of move.states) {
+      const stateDef = stateByNumber.get(number);
+      const animation = playableState(number).animation;
+      const text = moveDataText(
+        animation === null ? null : moveTiming(animation),
+        hitDefOf(stateDef),
+        stateDef !== undefined,
+      );
+      if (text === null) continue;
+      const line = document.createElement("p");
+      line.className = "command-list__move-data";
+      line.textContent =
+        move.states.length > 1
+          ? t("commandList.moveDataState", "State {{number}}: {{text}}", {
+              number: String(number),
+              text,
+            })
+          : text;
+      detail.appendChild(line);
+    }
+
     const variants = document.createElement("ul");
     variants.className = "command-list__variants";
     for (const input of move.inputs) {
@@ -1058,10 +1173,14 @@ export function renderCommandList(
     const leadsLabel = document.createElement("span");
     leadsLabel.className = "command-list__leads-label";
     if (move.states.length === 0) {
-      leadsLabel.textContent = t(
-        "commandList.leadsNone",
-        "Leads to no state in the data.",
-      );
+      leadsLabel.textContent =
+        statesChosenIn.length === 0
+          ? t("commandList.leadsNone", "Leads to no state in the data.")
+          : t(
+              "commandList.leadsChosenIn",
+              "Its state is chosen in {{files}}, which the viewer does not follow.",
+              { files: statesChosenIn.join(", ") },
+            );
       leads.appendChild(leadsLabel);
     } else {
       leadsLabel.textContent = t("commandList.leadsTo", "Leads to");

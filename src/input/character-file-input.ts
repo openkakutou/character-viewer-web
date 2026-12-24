@@ -86,6 +86,36 @@ function referencedBasename(referencedPath: string): string {
   return segments[segments.length - 1];
 }
 
+/** The folders a `.def` reference names before the file, lower case: `a\\b\\x.cns` gives `a/b`. */
+function referencedFolders(referencedPath: string): string {
+  const segments = referencedPath
+    .trim()
+    .replace(/\\/g, "/")
+    .split("/")
+    .filter((segment) => segment !== "" && segment !== ".");
+  return segments.slice(0, -1).join("/").toLowerCase();
+}
+
+/**
+ * Of several files of one name, those whose path ends with the folders the
+ * reference names (the engine reads that path from the `.def`'s folder). When
+ * no file does, or the reference names no folder, they are all kept: the
+ * basename rule stays as it was.
+ */
+function narrowByFolders(
+  candidates: GatheredFile[],
+  folders: string,
+): GatheredFile[] {
+  if (candidates.length < 2 || folders === "") return candidates;
+  const ending = `/${folders}/`;
+  const narrowed = candidates.filter((candidate) =>
+    `/${candidate.relativePath.replace(/\\/g, "/").toLowerCase()}`.includes(
+      ending,
+    ),
+  );
+  return narrowed.length > 0 ? narrowed : candidates;
+}
+
 export type ReferenceResolution =
   | { status: "no-reference" }
   | { status: "success"; entry: GatheredFile }
@@ -108,8 +138,12 @@ export function resolveReferencedFile(
   }
 
   const targetBasename = referencedBasename(referencedPath);
+  const folders = referencedFolders(referencedPath);
 
-  const exact = files.filter((f) => f.file.name === targetBasename);
+  const exact = narrowByFolders(
+    files.filter((f) => f.file.name === targetBasename),
+    folders,
+  );
   if (exact.length === 1) return { status: "success", entry: exact[0] };
   if (exact.length > 1) {
     return {
@@ -120,8 +154,9 @@ export function resolveReferencedFile(
   }
 
   const targetLower = targetBasename.toLowerCase();
-  const caseInsensitive = files.filter(
-    (f) => f.file.name.toLowerCase() === targetLower,
+  const caseInsensitive = narrowByFolders(
+    files.filter((f) => f.file.name.toLowerCase() === targetLower),
+    folders,
   );
   if (caseInsensitive.length === 1) {
     return { status: "success", entry: caseInsensitive[0] };

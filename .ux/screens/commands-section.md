@@ -44,3 +44,7 @@ An input's drawing is decoration: its label is the input as written in the file.
 ## Sounds with the move (item 034)
 
 A "Play its sounds" switch (off at the start) in the preview panel, shown when the character has sounds: with it on, the move plays the sounds its `PlaySnd` puts at a plain time or frame of the state, at the Sounds section's volume. A line under the switch says how many sounds depend on a condition or an expression and are not played. The state and sound names of the panel are links (see the shell).
+
+## What a creator checks (item after 034)
+
+Under a move's name, one line per state it leads to: "Startup 3 · Active 4 · Recovery 5 ticks (12 in all) — Damage 23 (3 on guard) · Hits MAF · Guard MA". The timing is computed from the attack boxes of the animation, the rest is read from the HitDef (see decision 032). Beside the stage: a "Show collision boxes" switch, Step (when stopped) and the frame counted.

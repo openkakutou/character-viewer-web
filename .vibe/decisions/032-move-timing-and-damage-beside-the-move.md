@@ -1,0 +1,13 @@
+---
+date: 2026-12-24
+status: accepted
+---
+# What a creator checks beside a move: hit boxes, timing, damage and flags, Step
+
+**Context:** In-game preview and Commands played a move but showed nothing to check it with (the Animation section had the boxes, Play and Step).
+
+**Decision:** both sections get the Animation section's hit-box switch, a Step button once playback is stopped, and the frame counted (`game-mode/stage-controls.ts`); the boxes of a sprite hang from the stage's fixed axis (the box of the whole animation, `animation-box.ts`), those of a 3D frame from the model's axis. One line says, under a move's name in Commands (one line per state it leads to) and under the animation in In-game preview (the first state that plays it): **computed**, from the animation the state plays (`game-mode/move-data.ts`): startup = ticks of the frames before the first one with a `Clsn1`, active = the runs of frames with a `Clsn1`, written with the ticks between two runs in brackets ("Active 3 (12) 3 (12) 3": a move that hits three times), recovery = after the last; the total is the animation's, a frame of unlimited time counting one tick; **read**, from the state's first `HitDef`: `damage` (a plain number, and the second number when not zero, as damage on guard; otherwise "by an expression"), `hitflag` and `guardflag` as written; when the `HitDef` does not write one, the value the game takes, said to be the default (Ikemen GO char.go l.749-750: hitflag `MAF`, guardflag none), and how many other HitDefs the state has. What it does not follow: a state that changes animation, leaves early or sets a `HitDef` by a trigger (the first `HitDef` is read whatever its triggers), and the engine's own timing of when a `HitDef` hits (`animelem`, `time`): so the active parts are those of the attack boxes, not of the `HitDef` (the ticks of a `HitDef` that is not on a box are not claimed). A move that leads to no state says which files hold the character's negative states (the `.cmd`'s `[Statedef -1]`, the state files'), which pick the state in code the viewer does not follow: Akiha TL (`Akiha-command.zss`, `changeState{value: cond(...)}`); Farmer (Dragon Ball): its `[StateDef -1]` in `Command.cmd` only changes state by `Random`, `StateNo`, `Alive`: none on a `command`.
+
+**Stage margin (item 036):** `composeAnimationBox` takes a `margin` (8 pixels, `STAGE_MARGIN`) that the three stages pass and the GIF export does not, so the exported GIF keeps its size.
+
+**References with folders:** a `.def` reference that names folders tells two files of one name apart by them (`narrowByFolders`), as the engine reads the path from the `.def`'s folder; without folders, or when no file ends with them, the basename rule is as it was.

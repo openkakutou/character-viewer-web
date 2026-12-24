@@ -1,6 +1,5 @@
 {
   "app": {
-    "languageLabel": "Language",
     "themeToggleDark": "Switch to dark mode",
     "themeToggleLight": "Switch to light mode",
     "themeToggleDarkShort": "Dark",
@@ -162,7 +161,7 @@
   },
   "animationTriggers": {
     "heading": "In-game preview",
-    "description": "Click an animation to play it in a loop, click it again to stop.",
+    "description": "Click an animation to play it in a loop, click it again to stop. Under the animation: the same line for the first state that plays it. Flags: H high, L low, M both (standing and crouching), A in the air, F falling, D lying down, + only an opponent already being hit, - only one not being hit; the ticks between two parts of the attack are in brackets.",
     "empty": "No animations found.",
     "listLabel": "Animations",
     "nowPlayingNone": "No animation selected.",
@@ -175,7 +174,7 @@
   },
   "commandList": {
     "heading": "Commands",
-    "description": "Each command of the character's command file, with its input, its time and buffer and the state and animation it leads to. Click one to see it play.",
+    "description": "Each command of the character's command file, with its input, its time and buffer and the state and animation it leads to. Click one to see it play. Under a move: its startup, the parts of its attack (the ticks between two parts in brackets) and its recovery, in ticks, from the attack boxes; then the damage and the flags of its HitDef. Flags: H high, L low, M both (standing and crouching), A in the air, F falling, D lying down, + only an opponent already being hit, - only one not being hit. A flag the HitDef does not write is the game's default: hits MAF, no guard.",
     "empty": "No commands or states found.",
     "listLabel": "Commands and states",
     "searchLabel": "Find a command",
@@ -236,7 +235,9 @@
     "soundCommon": "common {{key}}",
     "soundsRest": " and {{count}} more",
     "noticeHeading": "No commands to show",
-    "emptyHeading": "Nothing to play"
+    "emptyHeading": "Nothing to play",
+    "moveDataState": "State {{number}}: {{text}}",
+    "leadsChosenIn": "Its state is chosen in {{files}}, which the viewer does not follow."
   },
   "animationNames": {
     "standing": "Standing",
@@ -385,11 +386,30 @@
     "group": "Group {{group}}",
     "reading": "Reading {{file}}…",
     "statesCount": "{{count}} states",
-    "noticeHeading": "No sounds to show"
+    "noticeHeading": "No sounds to show",
+    "readingGeneric": "Reading the sound file"
   },
   "soundsSwitch": {
     "label": "Play its sounds",
     "noteOne": "{{count}} sound depends on a condition or an expression, and is not played.",
     "noteMany": "{{count}} sounds depend on a condition or an expression, and are not played."
+  },
+  "stageControls": {
+    "collisionLabel": "Show collision boxes",
+    "stepButton": "Step",
+    "frame": "Frame {{current}} / {{total}}"
+  },
+  "moveData": {
+    "timing": "Startup {{startup}} · Active {{active}} · Recovery {{recovery}} ticks ({{total}} in all)",
+    "noAttackBox": "No attack box in its animation",
+    "noHitDef": "no HitDef in this state",
+    "damage": "Damage {{damage}}",
+    "damageExpression": "Damage by an expression",
+    "guardDamage": " ({{damage}} on guard)",
+    "hits": "Hits {{flags}}",
+    "guard": "Guard {{flags}}",
+    "more": " (and {{count}} more HitDef)",
+    "noGuard": "none",
+    "default": "{{value}} (default)"
   }
 }

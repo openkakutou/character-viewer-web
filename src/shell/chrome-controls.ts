@@ -1,7 +1,7 @@
 // The two controls of the page's chrome, on the launch screen and in the
 // workspace toolbar alike: the language and the theme.
 import type { WuikLocaleSwitcherElement } from "@openkakutou/web-ui-kit";
-import { getI18n, onLocaleChange, t } from "../i18n/i18n.ts";
+import { getI18n } from "../i18n/i18n.ts";
 
 /** The key the theme choice is remembered under (the kit's theme controller and switch both take it). */
 export const THEME_STORAGE_KEY = "character-viewer-web-theme-choice";
@@ -42,17 +42,13 @@ export function createThemeSwitch(): ChromeControl {
   };
 }
 
-/** The kit's locale switcher, on this app's i18n instance, its label following the language. */
+/** The kit's locale switcher, on this app's i18n instance. */
 export function createLocaleSwitcher(): ChromeControl {
   const element = document.createElement(
     "wuik-locale-switcher",
   ) as unknown as WuikLocaleSwitcherElement;
   element.className = "locale-switcher";
   element.i18n = getI18n();
-  const paint = (): void => {
-    element.setAttribute("label", t("app.languageLabel", "Language"));
-  };
-  paint();
-  const stop = onLocaleChange(paint);
-  return { element, destroy: stop };
+  // The kit names the switcher itself, in the language it follows.
+  return { element, destroy: () => undefined };
 }

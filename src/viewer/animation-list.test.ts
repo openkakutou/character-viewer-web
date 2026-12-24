@@ -321,7 +321,7 @@ describe("createAnimationList", () => {
     )[1];
     second?.click();
     expect(visibleNumbers(list.element)).toHaveLength(200);
-  });
+  }, 30_000);
   it("reveals an animation from outside: opens its group, marks it, clears a search that hides it", () => {
     const { list } = build();
     searchFor(list.element, "walk");

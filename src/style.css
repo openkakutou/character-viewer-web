@@ -1191,3 +1191,26 @@ canvas[data-model="3d"] {
   font-size: var(--wuik-font-size-sm);
   color: var(--wuik-color-text-muted);
 }
+
+/* What a creator checks beside a move (In-game preview, Commands): the hit
+   boxes, Step and the frame counted, and one line of timing and damage. */
+.stage-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wuik-space-2) var(--wuik-space-3);
+}
+
+.stage-controls__frame {
+  margin-left: auto;
+  font-family: var(--wuik-font-family-mono);
+  font-size: var(--wuik-font-size-sm);
+  color: var(--wuik-color-text-muted);
+}
+
+.command-list__move-data,
+.animation-triggers__move-data {
+  margin: 0;
+  font-size: var(--wuik-font-size-sm);
+  color: var(--wuik-color-text-muted);
+}

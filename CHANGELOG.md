@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-24
+
+### Added
+
+- In-game preview and Commands: a switch for the hit boxes (over the sprite or the 3D model, hung from the stage's fixed axis), a Step button for when playback is stopped, and the frame counted. Commands says under a move's name its startup, active and recovery in ticks, computed from the attack boxes of the animation its state plays (the parts of the attack with the gaps between them in brackets: "Active 3 (12) 3 (12) 3"), and the damage and the hit and guard flags the state's `HitDef` writes (an expression is said to be one, a flag the `HitDef` does not write is said to be the game's default, "MAF (default)" to hit and no guard; the letters are explained in the section's help); In-game preview says the same under the animation, for the first state that plays it.
+
+- A move whose state the viewer cannot read says where it is chosen ("Its state is chosen in Akiha-command.zss, which the viewer does not follow") instead of "Leads to no state".
+
+### Fixed
+
+- A file the `.def` names with folders (`Young_Link_unotag\Young_Link.cns`) is found by those folders when two files share its name, as the engine reads the path from the `.def`: Link (Young) did not load ("2 files share that name") and Nappa's commands were missing.
+- Kit warnings in the console are gone: the progress bars and the Sounds section's Play button are named when they are made (the Play button was connected empty).
+
+### Changed
+
+- Moved to web-ui-kit 0.29: the language switcher names itself and a section's tab is renamed by its panel's `label` alone (the app's copies are gone).
+
+- A sprite character has a margin of 8 pixels on every side of its stage in Animation, In-game preview and Commands (the hair of Kung Fu Man touched the top edge); the exported GIF keeps the sprites' own size.
+- Animation: the frame counter moved to the line below the controls, so that at 1024 pixels the toggles take one line (two for a 3D character, with "Facing left").
+
 ## [0.27.0] - 2026-12-24
 
 ### Changed
@@ -242,7 +262,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Added the internal bridge that loads a character's data (name, animations, sprites, combat states) from `.def`/`.air`/`.sff`/`.cns` files via the `character` WebAssembly module, laying the groundwork for the viewer's upcoming screens.
 - Adopted the org's shared `web-ui-kit` design system: the app now uses its standard layout frame (toolbar + main content area) and design tokens, so upcoming screens will look and behave consistently with the rest of the OpenKakutou tools.
 
-[Unreleased]: https://github.com/openkakutou/character-viewer-web/compare/v0.27.0...HEAD
+[Unreleased]: https://github.com/openkakutou/character-viewer-web/compare/v0.28.0...HEAD
+[0.28.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.24.0...v0.25.0

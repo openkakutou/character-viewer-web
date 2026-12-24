@@ -226,6 +226,10 @@ export function renderCharacterFileInput(
   // The folder is read and loaded in one go: no way to tell how far it is.
   const progress = document.createElement("wuik-progress");
   progress.className = "file-input__progress";
+  progress.setAttribute(
+    "label",
+    t("fileInput.loadingLabel", "Loading the character"),
+  );
   progress.hidden = true;
 
   const resetButton = document.createElement("wuik-button");

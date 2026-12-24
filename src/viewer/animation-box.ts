@@ -56,7 +56,12 @@ export interface AnimationBoxOptions {
   includeClsn: boolean;
   /** Grow the box to hold the origin and `ORIGIN_MARK_RADIUS` pixels around it (the stages draw an axis mark there). */
   includeOrigin: boolean;
+  /** Pixels of room left on every side of everything the box holds (the stages; the GIF has none, its size is the sprites'). */
+  margin?: number;
 }
+
+/** The room the stages leave around a character, in sprite pixels. */
+export const STAGE_MARGIN = 8;
 
 interface Bounds {
   left: number;
@@ -127,10 +132,11 @@ export function composeAnimationBox(
     };
   }
 
-  const left = Math.min(...all.map((b) => b.left));
-  const top = Math.min(...all.map((b) => b.top));
-  const right = Math.max(...all.map((b) => b.right));
-  const bottom = Math.max(...all.map((b) => b.bottom));
+  const margin = options.margin ?? 0;
+  const left = Math.min(...all.map((b) => b.left)) - margin;
+  const top = Math.min(...all.map((b) => b.top)) - margin;
+  const right = Math.max(...all.map((b) => b.right)) + margin;
+  const bottom = Math.max(...all.map((b) => b.bottom)) + margin;
 
   const placements = frames.map((frame, index) => {
     const rect = rects[index];

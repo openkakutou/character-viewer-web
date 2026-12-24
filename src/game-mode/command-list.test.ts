@@ -330,14 +330,14 @@ describe("renderCommandList", () => {
     expect(drawPixels).toHaveBeenCalledTimes(2);
     const [first, second] = drawPixels.mock.calls.map((call) => call[4]);
     expect(first.box).toMatchObject({
-      width: 26,
-      height: 24,
-      originX: 10,
-      originY: 10,
+      width: 42,
+      height: 40,
+      originX: 18,
+      originY: 18,
     });
     expect(second.placement).toEqual({
-      x: 6,
-      y: 4,
+      x: 14,
+      y: 12,
       width: 20,
       height: 20,
       flipH: true,
@@ -1544,5 +1544,200 @@ describe("renderCommandList: the commands", () => {
       await vi.advanceTimersByTimeAsync(2000);
       expect(play).not.toHaveBeenCalled();
     });
+  });
+  describe("renderCommandList: what a creator checks beside a move", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const attack = [{ left: 5, top: -50, right: 40, bottom: -40 }];
+
+    function striker(): CharacterData {
+      const character = characterWith(
+        [
+          stateDef({
+            number: 1000,
+            anim: 1000,
+            controllers: [
+              {
+                type: "HitDef",
+                triggers: ["animelem = 2"],
+                parameters: {
+                  damage: "23, 3",
+                  hitflag: "MAF",
+                  guardflag: "MA",
+                },
+              },
+            ],
+          }),
+          stateDef({ number: 1100, anim: 1100 }),
+        ],
+        [
+          {
+            number: 1000,
+            loopStart: 0,
+            frames: [
+              frame({ time: 3 }),
+              frame({ time: 4, clsn1: attack }),
+              frame({ time: 5 }),
+            ],
+          },
+          { number: 1100, loopStart: 0, frames: [frame({ time: 3 })] },
+        ],
+        {
+          commandFile: "striker.cmd",
+          commands: commandFile(
+            [
+              { name: "QCF_x", input: "~D, DF, F, x", time: 0, bufferTime: 0 },
+              { name: "Stand", input: "/D", time: 0, bufferTime: 0 },
+            ],
+            [changeState("1000", "QCF_x"), changeState("1100", "Stand")],
+          ),
+        },
+      );
+      character.sprites = [
+        {
+          index: 0,
+          sprites: [
+            {
+              group: 0,
+              image: 0,
+              width: 20,
+              height: 20,
+              axisX: 10,
+              axisY: 10,
+              palette: 0,
+            },
+          ],
+        },
+      ];
+      return character;
+    }
+
+    function open(character = striker()) {
+      const root = document.createElement("div");
+      const drawClsnOverlay = vi.fn();
+      renderCommandList(root, character, sffBytes, {
+        resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
+        drawPixels: vi.fn(),
+        drawClsnOverlay,
+      });
+      return { root, drawClsnOverlay };
+    }
+
+    function select(root: HTMLElement, name: string): void {
+      root
+        .querySelector<HTMLElement>(`.command-list__move[data-name="${name}"]`)
+        ?.click();
+    }
+
+    it("says under the move's name its timing, computed from the boxes, and its damage and flags, read from the HitDef", async () => {
+      const { root } = open();
+      select(root, "QCF_x");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(root.querySelector(".command-list__move-data")?.textContent).toBe(
+        "Startup 3 · Active 4 · Recovery 5 ticks (12 in all) — Damage 23 (3 on guard) · Hits MAF · Guard MA",
+      );
+    });
+
+    it("says a move with no attack box has none, and a state with no HitDef has none", async () => {
+      const { root } = open();
+      select(root, "Stand");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(root.querySelector(".command-list__move-data")?.textContent).toBe(
+        "No attack box in its animation — no HitDef in this state",
+      );
+    });
+
+    it("draws the hit boxes over the move once the switch is on", async () => {
+      const { root, drawClsnOverlay } = open();
+      select(root, "QCF_x");
+      await vi.advanceTimersByTimeAsync(0);
+      const control = root.querySelector<HTMLElement & { checked?: boolean }>(
+        ".stage-controls__collision",
+      );
+      if (control === null) throw new Error("no switch");
+      control.checked = true;
+      control.dispatchEvent(
+        new CustomEvent("wuik-change", {
+          detail: { checked: true },
+          bubbles: true,
+        }),
+      );
+      await vi.advanceTimersByTimeAsync(3 * MS_PER_TICK + 1);
+      expect(drawClsnOverlay).toHaveBeenCalled();
+      expect(drawClsnOverlay.mock.calls.at(-1)?.[1]).toEqual(attack);
+    });
+
+    it("steps through the frames of the move once it is stopped", async () => {
+      const { root } = open();
+      const step = () =>
+        root.querySelector<HTMLElement>(".stage-controls__step");
+      const counter = () =>
+        root.querySelector(".stage-controls__frame")?.textContent;
+      select(root, "QCF_x");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(step()?.hasAttribute("disabled")).toBe(true);
+      expect(counter()).toBe("Frame 1 / 3");
+      select(root, "QCF_x"); // a second click stops it
+      expect(step()?.hasAttribute("disabled")).toBe(false);
+      step()?.click();
+      expect(counter()).toBe("Frame 2 / 3");
+    });
+  });
+
+  it("says where the state is chosen when a move leads to none the viewer can read: the files of the negative states", () => {
+    const character = characterWith(
+      [stateDef({ number: 200, anim: 200 })],
+      [{ number: 200, frames: [frame()], loopStart: 0 }],
+      {
+        commandFile: "hero.cmd",
+        commands: {
+          ...commandFile([
+            { name: "Special", input: "~D, F, x", time: 0, bufferTime: 0 },
+          ]),
+          states: [],
+        },
+        states: [
+          {
+            number: -1,
+            parts: [{ file: "scripts\\hero-command.zss" }],
+          },
+          { number: 200, parts: [{ file: "hero.cns" }] },
+        ],
+      },
+    );
+    const root = document.createElement("div");
+    renderCommandList(root, character, sffBytes);
+    root
+      .querySelector<HTMLElement>('.command-list__move[data-name="Special"]')
+      ?.click();
+    expect(root.querySelector(".command-list__leads")?.textContent).toBe(
+      "Its state is chosen in hero-command.zss, which the viewer does not follow.",
+    );
+  });
+
+  it("keeps saying a move leads to no state when no file of the character chooses states", () => {
+    const character = characterWith([], [], {
+      commandFile: "hero.cmd",
+      commands: {
+        ...commandFile([
+          { name: "Special", input: "~D, F, x", time: 0, bufferTime: 0 },
+        ]),
+        states: [],
+      },
+      states: [],
+    });
+    const root = document.createElement("div");
+    renderCommandList(root, character, sffBytes);
+    root
+      .querySelector<HTMLElement>('.command-list__move[data-name="Special"]')
+      ?.click();
+    expect(root.querySelector(".command-list__leads")?.textContent).toBe(
+      "Leads to no state in the data.",
+    );
   });
 });

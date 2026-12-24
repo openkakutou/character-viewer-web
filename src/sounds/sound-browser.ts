@@ -357,6 +357,11 @@ export function renderSoundBrowser(
   reading.hidden = true;
   const readingText = document.createElement("span");
   const readingBar = document.createElement("wuik-progress");
+  // Named before the file is: kept in step by `paintAll`.
+  readingBar.setAttribute(
+    "label",
+    t("soundBrowser.readingGeneric", "Reading the sound file"),
+  );
   reading.append(readingText, readingBar);
   const groupsRoot = document.createElement("div");
   groupsRoot.className = "sound-browser__groups";
@@ -378,6 +383,8 @@ export function renderSoundBrowser(
   controls.className = "sound-browser__controls";
   const playButton = document.createElement("wuik-button");
   playButton.className = "sound-browser__play";
+  // Named before it is in the page: the kit warns of a button with no label.
+  playButton.textContent = t("soundBrowser.play", "Play");
   const volumeSlider = document.createElement("wuik-slider");
   volumeSlider.className = "sound-browser__volume";
   volumeSlider.setAttribute("min", "0");

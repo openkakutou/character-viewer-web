@@ -44,7 +44,7 @@ import type {
   Sprite,
   StateDef,
 } from "../wasm/types.ts";
-import { composeAnimationBox } from "./animation-box.ts";
+import { STAGE_MARGIN, composeAnimationBox } from "./animation-box.ts";
 import type { AnimationBox } from "./animation-box.ts";
 import { createAnimationList } from "./animation-list.ts";
 import { statesByAnimation } from "./animation-states.ts";
@@ -160,7 +160,7 @@ function drawClsnBoxes(
  * before attack boxes (Clsn1) so overlapping attack boxes stay visible on
  * top (see the ADR above).
  */
-function defaultDrawClsnOverlay(
+export function defaultDrawClsnOverlay(
   canvas: HTMLCanvasElement,
   clsn1: readonly ClsnBox[],
   clsn2: readonly ClsnBox[],
@@ -415,16 +415,8 @@ export function renderAnimationPlayer(
   facingWrapper.className = "animation-player__toggle";
   facingWrapper.appendChild(facingSwitch);
 
-  controls.append(
-    playPauseButton,
-    stepButton,
-    loopWrapper,
-    collisionWrapper,
-    frameCounter,
-  );
-  if (character.model3d !== undefined) {
-    controls.insertBefore(facingWrapper, frameCounter);
-  }
+  controls.append(playPauseButton, stepButton, loopWrapper, collisionWrapper);
+  if (character.model3d !== undefined) controls.append(facingWrapper);
 
   const stage = document.createElement("wuik-viewport");
   stage.className = "animation-player__stage";
@@ -461,7 +453,7 @@ export function renderAnimationPlayer(
   statesRef.className = "animation-player__states";
   const spriteRef = document.createElement("span");
   spriteRef.className = "animation-player__sprite";
-  refs.append(statesRef, " ", spriteRef, soundsSwitch.element);
+  refs.append(statesRef, " ", spriteRef, soundsSwitch.element, frameCounter);
   main.append(controls, refs, stage, status);
   workbench.append(animationList.element, main);
   panel.appendChild(workbench);
@@ -480,6 +472,7 @@ export function renderAnimationPlayer(
     box = composeAnimationBox(currentAnimation.frames, spriteByKey, {
       includeClsn: showClsn,
       includeOrigin: true,
+      margin: STAGE_MARGIN,
     });
     needsFit = true;
   }

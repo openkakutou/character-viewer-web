@@ -32,8 +32,6 @@ describe("renderLaunchScreen", () => {
     expect(
       chrome?.querySelector("wuik-theme-switch")?.getAttribute("storage-key"),
     ).toBe("character-viewer-web-theme-choice");
-    const locale = chrome?.querySelector("wuik-locale-switcher");
-    expect(locale?.getAttribute("label")).toBe("Language");
     expect(root.querySelectorAll("wuik-theme-switch")).toHaveLength(1);
     expect(root.querySelectorAll("wuik-locale-switcher")).toHaveLength(1);
   });

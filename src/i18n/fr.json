@@ -1,6 +1,5 @@
 {
   "app": {
-    "languageLabel": "Langue",
     "themeToggleDark": "Passer en mode sombre",
     "themeToggleLight": "Passer en mode clair",
     "themeToggleDarkShort": "Sombre",
@@ -162,7 +161,7 @@
   },
   "animationTriggers": {
     "heading": "Aperçu en jeu",
-    "description": "Cliquez sur une animation pour la jouer en boucle, recliquez pour l'arrêter.",
+    "description": "Cliquez sur une animation pour la jouer en boucle, recliquez pour l'arrêter. Sous l'animation : la même ligne pour le premier état qui la joue. Drapeaux : H haut, L bas, M les deux (debout et accroupi), A en l'air, F en chute, D au sol, + seulement un adversaire déjà touché, - seulement un adversaire non touché ; les ticks entre deux parties de l'attaque sont entre parenthèses.",
     "empty": "Aucune animation trouvée.",
     "listLabel": "Animations",
     "nowPlayingNone": "Aucune animation sélectionnée.",
@@ -175,7 +174,7 @@
   },
   "commandList": {
     "heading": "Commandes",
-    "description": "Chaque commande du fichier de commandes du personnage, avec sa saisie, son délai et son tampon, l'état et l'animation auxquels elle mène. Cliquez-en une pour la voir jouer.",
+    "description": "Chaque commande du fichier de commandes du personnage, avec sa saisie, son délai et son tampon, l'état et l'animation auxquels elle mène. Cliquez-en une pour la voir jouer. Sous un coup : son démarrage, les parties de son attaque (les ticks entre deux parties entre parenthèses) et sa récupération, en ticks, d'après les boîtes d'attaque ; puis les dégâts et les drapeaux de son HitDef. Drapeaux : H haut, L bas, M les deux (debout et accroupi), A en l'air, F en chute, D au sol, + seulement un adversaire déjà touché, - seulement un adversaire non touché. Un drapeau que le HitDef n'écrit pas prend la valeur par défaut du jeu : touche MAF, pas de garde.",
     "empty": "Aucune commande ni aucun état trouvé.",
     "listLabel": "Commandes et états",
     "searchLabel": "Trouver une commande",
@@ -236,7 +235,9 @@
     "soundCommon": "commun {{key}}",
     "soundsRest": " et {{count}} autres",
     "noticeHeading": "Aucune commande à afficher",
-    "emptyHeading": "Rien à jouer"
+    "emptyHeading": "Rien à jouer",
+    "moveDataState": "État {{number}} : {{text}}",
+    "leadsChosenIn": "Son état est choisi dans {{files}}, que la visionneuse ne suit pas."
   },
   "animationNames": {
     "standing": "Debout",
@@ -385,11 +386,30 @@
     "group": "Groupe {{group}}",
     "reading": "Lecture de {{file}}…",
     "statesCount": "{{count}} états",
-    "noticeHeading": "Aucun son à afficher"
+    "noticeHeading": "Aucun son à afficher",
+    "readingGeneric": "Lecture du fichier de sons"
   },
   "soundsSwitch": {
     "label": "Jouer ses sons",
     "noteOne": "{{count}} son dépend d'une condition ou d'une expression, et n'est pas joué.",
     "noteMany": "{{count}} sons dépendent d'une condition ou d'une expression, et ne sont pas joués."
+  },
+  "stageControls": {
+    "collisionLabel": "Afficher les boîtes de collision",
+    "stepButton": "Étape",
+    "frame": "Image {{current}} / {{total}}"
+  },
+  "moveData": {
+    "timing": "Démarrage {{startup}} · Actif {{active}} · Récupération {{recovery}} ticks ({{total}} au total)",
+    "noAttackBox": "Aucune boîte d'attaque dans son animation",
+    "noHitDef": "aucun HitDef dans cet état",
+    "damage": "Dégâts {{damage}}",
+    "damageExpression": "Dégâts par une expression",
+    "guardDamage": " ({{damage}} en garde)",
+    "hits": "Touche {{flags}}",
+    "guard": "Garde {{flags}}",
+    "more": " (et {{count}} autre HitDef)",
+    "noGuard": "aucune",
+    "default": "{{value}} (par défaut)"
   }
 }

@@ -84,25 +84,18 @@ describe("createThemeSwitch", () => {
 });
 
 describe("createLocaleSwitcher", () => {
-  it("is the kit's locale switcher, labelled and given the app's i18n instance", () => {
+  it("is the kit's locale switcher, given the app's i18n instance", () => {
     const control = createLocaleSwitcher();
     expect(control.element.tagName.toLowerCase()).toBe("wuik-locale-switcher");
-    expect(control.element.getAttribute("label")).toBe("Language");
     expect((control.element as unknown as { i18n: unknown }).i18n).toBe(
       getI18n(),
     );
     control.destroy();
   });
 
-  it("writes its label again in the new language", async () => {
+  it("sets no label of its own: the kit names it in the language it follows", () => {
     const control = createLocaleSwitcher();
-    await getI18n()?.changeLanguage("fr");
-    expect(control.element.getAttribute("label")).toBe("Langue");
+    expect(control.element.hasAttribute("label")).toBe(false);
     control.destroy();
-    await getI18n()?.changeLanguage("fr");
-    await getI18n()?.changeLanguage("en");
-    // Destroyed: no longer follows.
-    expect(control.element.getAttribute("label")).toBe("Langue");
-    window.localStorage.clear();
   });
 });

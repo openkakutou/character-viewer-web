@@ -141,3 +141,31 @@ test.describe("the palette the character starts with", () => {
     );
   });
 });
+
+test.describe("what a creator checks beside a move", () => {
+  test("Commands says its timing from the boxes of its animation and steps frame by frame", async ({
+    page,
+  }) => {
+    await loadPack(page);
+    await goTo(page, "Commands");
+    await page.locator(".command-list__move[data-name='QCF_x']").click();
+    // Action 200 of the pack: 5 + 4 ticks before its first attack box (frame
+    // 3, 3 ticks), 6 ticks after. State 710 has no HitDef.
+    await expect(page.locator(".command-list__move-data")).toHaveText(
+      "Startup 9 · Active 3 · Recovery 6 ticks (18 in all) — no HitDef in this state",
+    );
+    const step = page.locator(".command-list__preview .stage-controls__step");
+    await expect(step).toHaveAttribute("disabled", "");
+    // A second click on the move stops it: Step can be pressed.
+    await page.locator(".command-list__move[data-name='QCF_x']").click();
+    await expect(step).not.toHaveAttribute("disabled", "");
+    const counter = page.locator(
+      ".command-list__preview .stage-controls__frame",
+    );
+    // Step goes one frame on (the unit tests count them); the pack's action
+    // 200 loops on its last frame, where a step stays: here, only that it
+    // answers, with the frame it is on counted.
+    await step.click();
+    await expect(counter).toHaveText(/^Frame \d+ \/ 4$/);
+  });
+});

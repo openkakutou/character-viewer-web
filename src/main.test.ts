@@ -1,9 +1,34 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { renderApp } from "./main.ts";
 import { resetWasmBridgeForTests } from "./wasm/bridge.ts";
 import type { WasmBridgeOptions } from "./wasm/bridge.ts";
+
+/**
+ * Resolves the moment `root` holds what `found` looks for, as the page
+ * changes: the end of the load itself (a WASM call of a second or more on a
+ * busy machine), not a poll with a time of its own. The test's own timeout is
+ * the only bound.
+ */
+function untilFound(root: HTMLElement, found: () => boolean): Promise<void> {
+  return new Promise((resolve) => {
+    if (found()) {
+      resolve();
+      return;
+    }
+    const observer = new MutationObserver(() => {
+      if (!found()) return;
+      observer.disconnect();
+      resolve();
+    });
+    observer.observe(root, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+  });
+}
 
 describe("renderApp", () => {
   it("shows the launch screen (the character file input, full-frame) before any character is loaded", () => {
@@ -113,9 +138,10 @@ describe("renderApp — end-to-end character load", () => {
       }),
     );
 
-    await vi.waitFor(() => {
-      expect(root.querySelector(".characteristics-panel")).not.toBeNull();
-    });
+    await untilFound(
+      root,
+      () => root.querySelector(".characteristics-panel") !== null,
+    );
 
     // The launch screen is gone; the workspace shell (toolbar + sidebar)
     // has replaced it entirely.
@@ -155,10 +181,11 @@ describe("renderApp — end-to-end character load", () => {
 
     // sample.air declares 2 animations; the player defaults to the first.
     expect(root.querySelector(".animation-player")).not.toBeNull();
-    await vi.waitFor(() => {
-      expect(
-        root.querySelector(".animation-player__frame-counter")?.textContent,
-      ).toMatch(/^Frame 1 \/ \d+$/);
-    });
+    await untilFound(root, () =>
+      /^Frame 1 \/ \d+$/.test(
+        root.querySelector(".animation-player__frame-counter")?.textContent ??
+          "",
+      ),
+    );
   });
 });

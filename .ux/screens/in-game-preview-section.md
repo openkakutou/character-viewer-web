@@ -44,3 +44,7 @@ A `<wuik-section-header>` ("In-game preview", one sentence: click an animation t
 - **Announcements:** none beyond the section switch itself.
 - **Contrast & targets:** meets the existing `web-ui-kit` AA baseline via reused tokens.
 - **Motion:** none.
+
+## What a creator checks
+
+The same switch, Step and frame counter as Commands, and the timing line under the animation's name.

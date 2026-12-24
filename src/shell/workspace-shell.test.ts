@@ -705,7 +705,6 @@ describe("renderWorkspaceShell", () => {
 
     const switcher = root.querySelector("wuik-locale-switcher");
     expect(switcher).not.toBeNull();
-    expect(switcher?.getAttribute("label")).toBe("Language");
     expect(root.querySelector('[slot="toolbar"]')?.contains(switcher)).toBe(
       true,
     );
@@ -768,8 +767,8 @@ describe("renderWorkspaceShell", () => {
 
         await vi.waitFor(() => {
           expect(
-            root.querySelector("wuik-locale-switcher")?.getAttribute("label"),
-          ).toBe("Langue");
+            root.querySelector("wuik-tab-panel")?.getAttribute("label"),
+          ).toBe("Caractéristiques");
         });
         const tabs = root.querySelector("wuik-tabs");
         const tabTexts = Array.from(
