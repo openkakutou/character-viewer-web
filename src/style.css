@@ -417,6 +417,16 @@ wuik-app-shell {
   text-align: center;
 }
 
+/* Hundreds of numbers, each a link: the underline only when the pointer or the focus is on one. */
+.characteristics-panel__states-list .section-link {
+  text-decoration: none;
+}
+
+.characteristics-panel__states-list .section-link:hover,
+.characteristics-panel__states-list .section-link:focus-visible {
+  text-decoration: underline;
+}
+
 .characteristics-panel__files-list {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);

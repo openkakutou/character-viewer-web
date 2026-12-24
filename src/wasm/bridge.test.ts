@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  actionSpans,
   loadCharacter,
   resetWasmBridgeForTests,
   resolveSpritePixels,
@@ -541,8 +542,49 @@ describe("stateSpans", () => {
     expect(states[1]?.headerLine).toBe(8);
   });
 
+  it("gives the line of each controller of a state", async () => {
+    const result = await stateSpans(
+      textBytes(
+        "[Statedef 192]\ntype = S\n\n[State 191, 1]\ntype = ChangeAnim\nvalue = 191\n\n[State 191, 2]\ntype = ChangeState\nvalue = 3109\n",
+      ),
+      testOptions,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.spans[0]?.controllers?.map((c) => c.headerLine)).toEqual([
+      4, 8,
+    ]);
+  });
+
   it("gives no span for an empty file, and no error", async () => {
     const result = await stateSpans(textBytes(""), testOptions);
     expect(result).toEqual({ ok: true, spans: [] });
+  });
+});
+
+describe("actionSpans", () => {
+  it("says on which lines each action of an .air stands, and its frames", async () => {
+    const result = await actionSpans(
+      textBytes(
+        "[Begin Action 0]\nClsn2: 1\n Clsn2[0] = 0,0,1,1\n0,0, 0,0, 5\n0,1, 0,0, 5\n\n[Begin Action 5]\n0,0, 0,0, 5\n",
+      ),
+      testOptions,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.spans.map((span) => span.number)).toEqual([0, 5]);
+    expect(result.spans[0]?.frames.map((frame) => frame.line)).toEqual([4, 5]);
+    expect(result.spans[0]?.frames[0]?.clsn[0]).toEqual({
+      kind: "Clsn2",
+      line: 2,
+    });
+    expect(result.spans[1]?.headerLine).toBe(7);
+  });
+
+  it("gives no span for an empty file, and no error", async () => {
+    expect(await actionSpans(textBytes(""), testOptions)).toEqual({
+      ok: true,
+      spans: [],
+    });
   });
 });

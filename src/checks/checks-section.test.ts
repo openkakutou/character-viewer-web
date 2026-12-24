@@ -161,6 +161,41 @@ describe("renderChecksSection", () => {
     ).toEqual(["#animation/8881", "#animation/8884"]);
   });
 
+  it("opens the lines of the ChangeState behind a missing state, marked, and of the state that names a missing animation, its anim line marked", () => {
+    const character = complete();
+    character.stateDefs = [
+      state(200, 0, [
+        { type: "ChangeState", triggers: ["1"], parameters: { value: "3109" } },
+      ]),
+      state(210, 777),
+    ];
+    const showSource = vi.fn();
+    const root = document.createElement("div");
+    renderChecksSection(root, character, {
+      navigation: everything,
+      showSource,
+    });
+    const lines = [...root.querySelectorAll(".checks__problems li")];
+    const missingState = lines.find((li) => li.textContent?.includes("3109"));
+    missingState?.querySelector<HTMLElement>(".checks__source")?.click();
+    expect(showSource).toHaveBeenLastCalledWith([
+      { state: 200, mark: { kind: "changeState", target: 3109 } },
+    ]);
+    const noAnimation = lines.find((li) => li.textContent?.includes("777"));
+    noAnimation?.querySelector<HTMLElement>(".checks__source")?.click();
+    expect(showSource).toHaveBeenLastCalledWith([
+      { state: 210, mark: { kind: "anim" } },
+    ]);
+  });
+
+  it("has no source button when the page cannot show one", () => {
+    const character = complete();
+    character.stateDefs = [state(210, 777)];
+    const root = document.createElement("div");
+    renderChecksSection(root, character, { navigation: everything });
+    expect(root.querySelector(".checks__source")).toBeNull();
+  });
+
   it("renders nothing for a character not loaded", () => {
     const root = document.createElement("div");
     renderChecksSection(root, null, {});

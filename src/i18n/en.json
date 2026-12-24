@@ -422,7 +422,11 @@
     "headingOne": "Source of state {{states}}",
     "headingMany": "Source of the states {{states}}",
     "none": "No file the viewer can read defines state {{state}}.",
-    "lines": "{{file}}, lines {{first}} to {{last}}"
+    "lines": "{{file}}, lines {{first}} to {{last}}",
+    "headingAnimation": "Source of animation {{number}}",
+    "headingAnimations": "Source of the animations {{numbers}}",
+    "noneAnimation": "No file the viewer can read defines animation {{number}}.",
+    "buttonAnimation": "See the source of the animation"
   },
   "checks": {
     "heading": "Checks",

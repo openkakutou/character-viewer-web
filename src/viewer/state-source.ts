@@ -10,8 +10,11 @@ import {
 import type { GatheredFile } from "../input/folder-entries.ts";
 import { toUtf8 } from "../input/legacy-text.ts";
 import {
+  type ActionSpan,
+  type ActionSpansResult,
   type StateSpan,
   type StateSpansResult,
+  actionSpans,
   stateSpans,
 } from "../wasm/bridge.ts";
 import type { WasmBridgeOptions } from "../wasm/bridge.ts";
@@ -25,10 +28,21 @@ export interface StateSource {
   firstLine: number | null;
   lastLine: number | null;
   text: string;
+  /** The line (of the file) the person came for, when there is one in the block. */
+  markedLine: number | null;
 }
 
+/** What to point at in a state's lines. */
+export type StateMark =
+  /** The line that says which animation the state plays (`anim = 191`). */
+  | { kind: "anim" }
+  /** The line of the `ChangeState` that leads to this state. */
+  | { kind: "changeState"; target: number };
+
 export interface StateSourceReader {
-  read(state: number): Promise<StateSource[]>;
+  read(state: number, mark?: StateMark): Promise<StateSource[]>;
+  /** The lines of an action of the `.air`; `frame` (from 0) is the frame to point at. */
+  readAnimation(number: number, frame?: number): Promise<StateSource[]>;
 }
 
 export interface StateSourceReaderOptions {
@@ -37,11 +51,55 @@ export interface StateSourceReaderOptions {
   readFileBytes?: (file: File) => Promise<Uint8Array>;
   /** The library's `stateSpans`; injectable for testing. */
   spansOf?: (bytes: Uint8Array) => Promise<StateSpansResult>;
+  /** The library's `actionSpans`; injectable for testing. */
+  actionSpansOf?: (bytes: Uint8Array) => Promise<ActionSpansResult>;
   bridgeOptions?: WasmBridgeOptions;
 }
 
 function baseName(path: string): string {
   return path.replace(/\\/g, "/").split("/").pop() ?? path;
+}
+
+/**
+ * The line, in the block's own numbering, that a mark points at: the `anim =`
+ * line of a state's header, or the `value =` line of a `ChangeState` that names
+ * the target (`.cns`, `.cmd`) or the line that has both (`.zss`). `null` when
+ * the block has none, for the popup then to open at the top.
+ */
+export function markedLineOf(
+  lines: readonly string[],
+  firstLine: number,
+  kind: SourceKind,
+  mark: StateMark,
+): number | null {
+  if (mark.kind === "anim") {
+    const pattern = kind === "zss" ? /\banim\s*[=:]/i : /^\s*anim\s*=/i;
+    const at = lines.findIndex((line) => pattern.test(line));
+    return at < 0 ? null : firstLine + at;
+  }
+  const target = String(mark.target);
+  if (kind === "zss") {
+    const at = lines.findIndex(
+      (line) =>
+        /changestate/i.test(line) && new RegExp(`\\b${target}\\b`).test(line),
+    );
+    return at < 0 ? null : firstLine + at;
+  }
+  // A controller starts at a `[State` line: the value line to find is the one in a block whose type is ChangeState.
+  let blockStart = 0;
+  for (let at = 0; at <= lines.length; at += 1) {
+    const endOfBlock = at === lines.length || /^\s*\[/.test(lines[at] ?? "");
+    if (!endOfBlock) continue;
+    const block = lines.slice(blockStart, at);
+    if (block.some((line) => /^\s*type\s*=\s*changestate\b/i.test(line))) {
+      const valueAt = block.findIndex((line) =>
+        new RegExp(`^\\s*value\\s*=\\s*${target}\\b`, "i").test(line),
+      );
+      if (valueAt >= 0) return firstLine + blockStart + valueAt;
+    }
+    blockStart = at;
+  }
+  return null;
 }
 
 function lineAt(text: string, index: number): number {
@@ -96,7 +154,54 @@ export function createStateSourceReader(
     return found;
   }
 
-  async function read(state: number): Promise<StateSource[]> {
+  const airSpansOfFile = new Map<string, Promise<ActionSpan[]>>();
+  const airSpansOf =
+    options.actionSpansOf ??
+    ((bytes) => actionSpans(bytes, options.bridgeOptions));
+
+  function airSpans(path: string, source: string): Promise<ActionSpan[]> {
+    let found = airSpansOfFile.get(path);
+    if (found === undefined) {
+      found = (async () => {
+        const result = await airSpansOf(
+          new Uint8Array(new TextEncoder().encode(source)),
+        );
+        return result.ok ? result.spans : [];
+      })();
+      airSpansOfFile.set(path, found);
+    }
+    return found;
+  }
+
+  async function readAnimation(
+    number: number,
+    frame?: number,
+  ): Promise<StateSource[]> {
+    const path = options.character.animationFile;
+    if (path === "") return [];
+    const file = await text(path);
+    if (file === null) return [];
+    const lines = file.split(/\r\n|\r|\n/);
+    const sources: StateSource[] = [];
+    for (const span of await airSpans(path, file)) {
+      if (span.number !== number) continue;
+      const marked =
+        frame === undefined
+          ? undefined
+          : span.frames.find((candidate) => candidate.index === frame);
+      sources.push({
+        file: baseName(path),
+        kind: "cns",
+        firstLine: span.startLine,
+        lastLine: span.endLine,
+        text: lines.slice(span.startLine - 1, span.endLine).join("\n"),
+        markedLine: marked?.line ?? null,
+      });
+    }
+    return sources;
+  }
+
+  async function read(state: number, mark?: StateMark): Promise<StateSource[]> {
     const merged = options.character.states?.find((s) => s.number === state);
     const zssParts = (merged?.parts ?? []).filter((part) => part.zss);
     const zssFiles = new Set(zssParts.map((part) => part.file));
@@ -130,6 +235,10 @@ export function createStateSourceReader(
                 ? null
                 : firstLine + body.split("\n").length - 1,
             text: body,
+            markedLine:
+              mark === undefined || firstLine === null
+                ? null
+                : markedLineOf(body.split("\n"), firstLine, "zss", mark),
           });
         }
         continue;
@@ -139,17 +248,22 @@ export function createStateSourceReader(
       const lines = file.split(/\r\n|\r|\n/);
       for (const span of await spans(path, file)) {
         if (span.kind !== "state" || span.number !== state) continue;
+        const block = lines.slice(span.startLine - 1, span.endLine);
         sources.push({
           file: baseName(path),
           kind: "cns",
           firstLine: span.startLine,
           lastLine: span.endLine,
-          text: lines.slice(span.startLine - 1, span.endLine).join("\n"),
+          text: block.join("\n"),
+          markedLine:
+            mark === undefined
+              ? null
+              : markedLineOf(block, span.startLine, "cns", mark),
         });
       }
     }
     return sources;
   }
 
-  return { read };
+  return { read, readAnimation };
 }

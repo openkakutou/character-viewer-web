@@ -1678,6 +1678,56 @@ describe("the frame shown while the next one decodes (item 031 follow-up)", () =
     });
   });
 
+  describe("see the source of the animation", () => {
+    function open(show: (animation: number, frame: number) => void) {
+      const root = document.createElement("div");
+      const character = characterWithAnimations([
+        {
+          number: 5,
+          frames: [frame(), frame(), frame()],
+          loopStart: 0,
+        },
+      ]);
+      renderAnimationPlayer(root, character, sffBytes, {
+        resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
+        drawPixels: vi.fn(),
+        showAnimationSource: show,
+      });
+      return root;
+    }
+
+    it("opens the lines of the animation on the frame that is shown", () => {
+      const show = vi.fn();
+      const root = open(show);
+      const button = root.querySelector<HTMLElement>(
+        ".animation-player__animation-source",
+      );
+      button?.click();
+      expect(show).toHaveBeenLastCalledWith(5, 0);
+      root.querySelector<HTMLElement>(".animation-player__step")?.click();
+      button?.click();
+      expect(show).toHaveBeenLastCalledWith(5, 1);
+    });
+
+    it("has no button when the page gives no way to show a source", () => {
+      const root = document.createElement("div");
+      renderAnimationPlayer(
+        root,
+        characterWithAnimations([
+          { number: 5, frames: [frame()], loopStart: 0 },
+        ]),
+        sffBytes,
+        {
+          resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
+          drawPixels: vi.fn(),
+        },
+      );
+      expect(
+        root.querySelector(".animation-player__animation-source"),
+      ).toBeNull();
+    });
+  });
+
   describe("onion skin: the frames beside the one shown", () => {
     function open(frames: Frame[]) {
       const root = document.createElement("div");

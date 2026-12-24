@@ -189,6 +189,8 @@ export interface AnimationPlayerOptions {
   ) => void;
   /** Shows the source of the states named (the shell's popup); absent, there is no "See the source" button. */
   showStateSource?: (states: number[]) => void;
+  /** Shows the lines of an action of the `.air`, pointing at a frame (from 0). */
+  showAnimationSource?: (animation: number, frame: number) => void;
   /** Measures what the poses of an action cover, to frame the stage on it. Defaults to the real three.js measure; injectable for testing. */
   measureModelExtent?: MeasureModelExtent;
   /** Plays a sound of the character when the switch is on; absent, there is no switch. */
@@ -479,7 +481,20 @@ export function renderAnimationPlayer(
   statesRef.className = "animation-player__states";
   const spriteRef = document.createElement("span");
   spriteRef.className = "animation-player__sprite";
-  refs.append(statesRef, " ", spriteRef, soundsSwitch.element, frameCounter);
+  const showAnimationSource = options.showAnimationSource;
+  const animationSource = document.createElement("wuik-button");
+  animationSource.className = "animation-player__animation-source";
+  animationSource.setAttribute("variant", "ghost");
+  animationSource.textContent = t(
+    "stateSource.buttonAnimation",
+    "See the source of the animation",
+  );
+  animationSource.addEventListener("click", () => {
+    showAnimationSource?.(currentAnimation.number, currentFrameIndex);
+  });
+  refs.append(statesRef, " ", spriteRef);
+  if (showAnimationSource !== undefined) refs.append(" ", animationSource);
+  refs.append(soundsSwitch.element, frameCounter);
   main.append(controls, refs, stage, status);
   workbench.append(animationList.element, main);
   panel.appendChild(workbench);
@@ -1029,6 +1044,10 @@ export function renderAnimationPlayer(
     );
     updatePlayPauseButton();
     updateFrameCounter();
+    animationSource.textContent = t(
+      "stateSource.buttonAnimation",
+      "See the source of the animation",
+    );
     if (previewStatusKind === "blank") {
       status.textContent = t(
         "animationPlayer.blankFrame",

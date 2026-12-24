@@ -49,6 +49,10 @@ interface OpenKakutouCharacterGlobal {
     spans: StateSpan[] | null;
     error: string | null;
   };
+  actionSpans(bytes: Uint8Array): {
+    spans: ActionSpan[] | null;
+    error: string | null;
+  };
 }
 
 /** Where a block of a `.cns` or `.cmd` stands: lines are 1-based, `endLine` inclusive (the library's `cns.Span`). */
@@ -59,6 +63,52 @@ export interface StateSpan {
   headerLine: number;
   startLine: number;
   endLine: number;
+  /** The lines of each `[State ...]` of a state (v0.41). */
+  controllers?: {
+    index: number;
+    headerLine: number;
+    startLine: number;
+    endLine: number;
+  }[];
+  /** The kind of a block of a `.cmd` that is not a state, such as `command`. */
+  section?: string;
+}
+
+/** Where an action of an `.air` stands: lines are 1-based, `endLine` inclusive. */
+export interface ActionSpan {
+  number: number;
+  index: number;
+  headerLine: number;
+  startLine: number;
+  endLine: number;
+  defaults: { kind: string; line: number }[];
+  /** The frames the action reads in its own text; an action that copies another has none. */
+  frames: {
+    index: number;
+    line: number;
+    startLine: number;
+    clsn: { kind: string; line: number }[];
+  }[];
+}
+
+export type ActionSpansResult =
+  | { ok: true; spans: ActionSpan[] }
+  | { ok: false; error: string };
+
+/** The lines each action of an `.air` stands on, and its frames, as the library counts them. */
+export async function actionSpans(
+  bytes: Uint8Array,
+  options: WasmBridgeOptions = {},
+): Promise<ActionSpansResult> {
+  await ensureGoRuntimeReady(options);
+  const raw = getOpenKakutouCharacter().actionSpans(bytes);
+  if (raw.error !== null || raw.spans === null) {
+    return {
+      ok: false,
+      error: raw.error ?? "OpenKakutouCharacter.actionSpans returned nothing",
+    };
+  }
+  return { ok: true, spans: raw.spans };
 }
 
 export type StateSpansResult =

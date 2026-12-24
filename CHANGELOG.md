@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-24
+
+### Added
+
+- "See the source" on an animation (Animation, beside the sprite of the frame): the lines of its action in the `.air`, opened on the line of the frame shown and marked. The lines come from `actionSpans` (`character` v0.41.0).
+- In Checks, a "See the source" after the line of a state that plays an animation the `.air` lacks (the `anim =` line is marked) and of a state named by a `ChangeState` no file defines (the `value =` line of that `ChangeState` is marked, in each state that names it). The popup marks the line it was opened for (kit 0.29.4, `marked-line`); Dizzy's missing state 3109 opens on line 38865 of `dizzy.cns`.
+- `character` pinned to v0.42.0 (nothing used of its lighter `load` yet: see decision 035).
+
 ## [0.31.0] - 2026-12-24
 
 ### Changed
@@ -296,7 +304,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Added the internal bridge that loads a character's data (name, animations, sprites, combat states) from `.def`/`.air`/`.sff`/`.cns` files via the `character` WebAssembly module, laying the groundwork for the viewer's upcoming screens.
 - Adopted the org's shared `web-ui-kit` design system: the app now uses its standard layout frame (toolbar + main content area) and design tokens, so upcoming screens will look and behave consistently with the rest of the OpenKakutou tools.
 
-[Unreleased]: https://github.com/openkakutou/character-viewer-web/compare/v0.31.0...HEAD
+[Unreleased]: https://github.com/openkakutou/character-viewer-web/compare/v0.32.0...HEAD
+[0.32.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.28.0...v0.29.0

@@ -422,7 +422,11 @@
     "headingOne": "Source de l'état {{states}}",
     "headingMany": "Source des états {{states}}",
     "none": "Aucun fichier que la visionneuse sait lire ne définit l'état {{state}}.",
-    "lines": "{{file}}, lignes {{first}} à {{last}}"
+    "lines": "{{file}}, lignes {{first}} à {{last}}",
+    "headingAnimation": "Source de l'animation {{number}}",
+    "headingAnimations": "Source des animations {{numbers}}",
+    "noneAnimation": "Aucun fichier que le visualiseur sait lire ne définit l'animation {{number}}.",
+    "buttonAnimation": "Voir la source de l'animation"
   },
   "checks": {
     "heading": "Vérifications",

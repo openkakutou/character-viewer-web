@@ -52,6 +52,7 @@ import { createLocaleSwitcher, createThemeSwitch } from "./chrome-controls.ts";
 import { type NavTarget, SECTION_IDS, type SectionId } from "./navigation.ts";
 import { createSectionRouter } from "./section-router.ts";
 import { createStateSourceDialog } from "./state-source-dialog.ts";
+import type { SourceRequest } from "./state-source-dialog.ts";
 
 // The app's own brand name -- a proper noun, deliberately never translated
 // (see .vibe/decisions/019-i18n-integration-approach.md).
@@ -336,8 +337,14 @@ export function renderWorkspaceShell(
   });
   const stateSourceDialog = createStateSourceDialog(() => stateSourceReader);
   shell.appendChild(stateSourceDialog.element);
+  const showSource = (requests: SourceRequest[]): void => {
+    void stateSourceDialog.show(requests);
+  };
   const showStateSource = (states: number[]): void => {
-    void stateSourceDialog.show(states);
+    showSource(states.map((state) => ({ state })));
+  };
+  const showAnimationSource = (animation: number, frame: number): void => {
+    showSource([{ animation, frame }]);
   };
 
   const tabs = document.createElement("wuik-tabs");
@@ -552,6 +559,7 @@ export function renderWorkspaceShell(
             navigation,
             soundEffects,
             showStateSource,
+            showAnimationSource,
           },
         );
         handles.animationPlayer = handle;
@@ -593,7 +601,10 @@ export function renderWorkspaceShell(
         );
         return;
       case "checks":
-        renderChecksSection(checks.container, character, { navigation });
+        renderChecksSection(checks.container, character, {
+          navigation,
+          showSource,
+        });
         return;
       case "palette":
         renderPalettePicker(palette.container, character, sff, {

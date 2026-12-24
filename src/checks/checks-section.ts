@@ -10,11 +10,14 @@ import {
   sentenceWithLinks,
 } from "../shell/navigation.ts";
 import { setSectionHeader } from "../shell/section-header.ts";
+import type { SourceRequest } from "../shell/state-source-dialog.ts";
 import type { CharacterData } from "../wasm/types.ts";
 import { type Finding, checkCharacter, isNote } from "./checks.ts";
 
 export interface ChecksSectionOptions {
   navigation?: SectionNavigation;
+  /** Opens the lines a problem is about, each with the line to point at. */
+  showSource?: (requests: SourceRequest[]) => void;
 }
 
 /** The sprites a note lists before saying how many more there are. */
@@ -87,6 +90,18 @@ export function renderChecksSection(
     );
   }
 
+  /** A ghost button after a line, that opens the lines the problem is about. */
+  function sourceButton(requests: SourceRequest[]): HTMLElement | null {
+    const show = options.showSource;
+    if (show === undefined) return null;
+    const button = document.createElement("wuik-button");
+    button.className = "checks__source";
+    button.setAttribute("variant", "ghost");
+    button.textContent = t("stateSource.button", "See the source");
+    button.addEventListener("click", () => show(requests));
+    return button;
+  }
+
   function lineFor(finding: Finding, index: number): DocumentFragment | null {
     const key = String(index);
     switch (finding.kind) {
@@ -129,11 +144,16 @@ export function renderChecksSection(
             : "Animation {{animation}} is played by states {{states}}, and the .air does not define it.",
           { animation: String(finding.animation), states: LINK_SLOT },
         );
-        return sentenceWithLinks(
+        const line = sentenceWithLinks(
           sentence,
           stateLinks(finding.states, key),
           ", ",
         );
+        const button = sourceButton(
+          finding.states.map((state) => ({ state, mark: { kind: "anim" } })),
+        );
+        if (button !== null) line.append(" ", button);
+        return line;
       }
       case "missing-sprites": {
         const line = document.createDocumentFragment();
@@ -206,7 +226,19 @@ export function renderChecksSection(
             : "State {{state}} is named by a ChangeState of states {{from}}, and no file defines it.",
           { state: String(finding.state), from: LINK_SLOT },
         );
-        return sentenceWithLinks(sentence, stateLinks(finding.from, key), ", ");
+        const line = sentenceWithLinks(
+          sentence,
+          stateLinks(finding.from, key),
+          ", ",
+        );
+        const button = sourceButton(
+          finding.from.map((state) => ({
+            state,
+            mark: { kind: "changeState", target: finding.state },
+          })),
+        );
+        if (button !== null) line.append(" ", button);
+        return line;
       }
       case "unused-sprite":
         return null;

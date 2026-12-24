@@ -4,11 +4,16 @@
 // opening, so a new character is read without rebuilding the popup.
 import { onLocaleChange, t } from "../i18n/i18n.ts";
 import { highlightSource } from "../viewer/source-highlight.ts";
-import type { StateSourceReader } from "../viewer/state-source.ts";
+import type { StateMark, StateSourceReader } from "../viewer/state-source.ts";
+
+/** What to open: the lines of a state (with a line to mark) or of an action of the `.air` (with the frame to mark). */
+export type SourceRequest =
+  | { state: number; mark?: StateMark }
+  | { animation: number; frame?: number };
 
 export interface StateSourceDialog {
   element: HTMLElement;
-  show(states: readonly number[]): Promise<void>;
+  show(requests: readonly SourceRequest[]): Promise<void>;
   destroy(): void;
 }
 
@@ -23,15 +28,33 @@ export function createStateSourceDialog(
   body.className = "state-source__body";
   dialog.append(heading, body);
 
-  let shown: readonly number[] = [];
+  let shown: readonly SourceRequest[] = [];
+
+  function numbersOf(requests: readonly SourceRequest[]): number[] {
+    return requests.map((request) =>
+      "animation" in request ? request.animation : request.state,
+    );
+  }
 
   function headingText(): string {
-    return shown.length === 1
+    const numbers = numbersOf(shown);
+    if (shown.some((request) => "animation" in request)) {
+      return numbers.length === 1
+        ? t("stateSource.headingAnimation", "Source of animation {{number}}", {
+            number: String(numbers[0]),
+          })
+        : t(
+            "stateSource.headingAnimations",
+            "Source of the animations {{numbers}}",
+            { numbers: numbers.join(", ") },
+          );
+    }
+    return numbers.length === 1
       ? t("stateSource.headingOne", "Source of state {{states}}", {
-          states: String(shown[0]),
+          states: String(numbers[0]),
         })
       : t("stateSource.headingMany", "Source of the states {{states}}", {
-          states: shown.join(", "),
+          states: numbers.join(", "),
         });
   }
 
@@ -42,21 +65,31 @@ export function createStateSourceDialog(
   return {
     element: dialog,
     destroy: unsubscribe,
-    async show(states) {
-      shown = states;
+    async show(requests) {
+      shown = requests;
       heading.textContent = headingText();
       body.replaceChildren();
       const current = reader();
-      for (const state of states) {
-        const sources = await current.read(state);
+      for (const request of requests) {
+        const sources =
+          "animation" in request
+            ? await current.readAnimation(request.animation, request.frame)
+            : await current.read(request.state, request.mark);
         if (sources.length === 0) {
           const none = document.createElement("p");
           none.className = "state-source__none";
-          none.textContent = t(
-            "stateSource.none",
-            "No file the viewer can read defines state {{state}}.",
-            { state: String(state) },
-          );
+          none.textContent =
+            "animation" in request
+              ? t(
+                  "stateSource.noneAnimation",
+                  "No file the viewer can read defines animation {{number}}.",
+                  { number: String(request.animation) },
+                )
+              : t(
+                  "stateSource.none",
+                  "No file the viewer can read defines state {{state}}.",
+                  { state: String(request.state) },
+                );
           body.appendChild(none);
           continue;
         }
@@ -85,6 +118,9 @@ export function createStateSourceDialog(
           field.setAttribute("readonly", "");
           if (source.firstLine !== null) {
             field.setAttribute("first-line", String(source.firstLine));
+          }
+          if (source.markedLine !== null) {
+            field.setAttribute("marked-line", String(source.markedLine));
           }
           field.setAttribute("value", source.text);
           field.highlight = (text) => highlightSource(text, source.kind);

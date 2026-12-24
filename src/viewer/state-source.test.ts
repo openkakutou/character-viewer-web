@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import type { GatheredFile } from "../input/folder-entries.ts";
 import type { StateSpan } from "../wasm/bridge.ts";
+import type { ActionSpan } from "../wasm/bridge.ts";
 import type { CharacterData } from "../wasm/types.ts";
-import { createStateSourceReader } from "./state-source.ts";
+import { createStateSourceReader, markedLineOf } from "./state-source.ts";
 
 const CNS = [
   "; the constants", // 1
@@ -78,6 +79,7 @@ describe("createStateSourceReader", () => {
       firstLine: 5,
       lastLine: 9,
       text: "[Statedef 200]\ntype = S\n\n[State 200, hit]\ntype = HitDef",
+      markedLine: null,
     });
   });
 
@@ -183,7 +185,14 @@ describe("createStateSourceReader", () => {
     });
     const sources = await reader.read(3000);
     expect(sources).toEqual([
-      { file: "hero.zss", kind: "zss", firstLine: 3, lastLine: 5, text: body },
+      {
+        file: "hero.zss",
+        kind: "zss",
+        firstLine: 3,
+        lastLine: 5,
+        text: body,
+        markedLine: null,
+      },
     ]);
   });
 
@@ -203,5 +212,128 @@ describe("createStateSourceReader", () => {
       spansOf: async () => ({ ok: false as const, error: "cns: bad" }),
     });
     expect(await reader.read(200)).toEqual([]);
+  });
+});
+
+describe("the line a mark points at", () => {
+  const block = [
+    "[Statedef 192]", // 1
+    "type = S",
+    "anim = 191", // 3
+    "",
+    "[State 191, 1]", // 5
+    "type = ChangeAnim",
+    "value = 3109", // 7: not a ChangeState
+    "",
+    "[State 191, 2]", // 9
+    "type = ChangeState",
+    "trigger1 = time = 30",
+    "value = 3109", // 12
+  ];
+
+  it("is the anim line of the state's header, in the file's numbers", () => {
+    expect(markedLineOf(block, 9621, "cns", { kind: "anim" })).toBe(9623);
+  });
+
+  it("is the value line of the ChangeState that names the target, not of another controller that has the same number", () => {
+    expect(
+      markedLineOf(block, 100, "cns", { kind: "changeState", target: 3109 }),
+    ).toBe(111);
+  });
+
+  it("is nothing when the block has no such line", () => {
+    expect(
+      markedLineOf(block, 1, "cns", { kind: "changeState", target: 999 }),
+    ).toBeNull();
+    expect(
+      markedLineOf(["[Statedef 1]"], 1, "cns", { kind: "anim" }),
+    ).toBeNull();
+  });
+
+  it("finds them in a .zss block too, by the line that says it", () => {
+    const zss = [
+      "StateDef 192 {",
+      "  anim = 191;",
+      "  ChangeState{ value = 3109 }",
+      "}",
+    ];
+    expect(markedLineOf(zss, 10, "zss", { kind: "anim" })).toBe(11);
+    expect(
+      markedLineOf(zss, 10, "zss", { kind: "changeState", target: 3109 }),
+    ).toBe(12);
+  });
+
+  it("is given with the lines of a state the reader reads", async () => {
+    const reader = createStateSourceReader({
+      character: character(),
+      files: [gathered("hero/hero.cns", `${CNS}\nanim = 7`)],
+      spansOf: async () => ({ ok: true, spans: SPANS }),
+    });
+    const [source] = await reader.read(200, { kind: "anim" });
+    expect(source?.markedLine).toBeNull();
+  });
+});
+
+describe("createStateSourceReader: an animation", () => {
+  const AIR = [
+    "; hero", // 1
+    "[Begin Action 0]", // 2
+    "0,0, 0,0, 5", // 3
+    "0,1, 0,0, 5", // 4
+    "",
+    "[Begin Action 5]", // 6
+    "0,2, 0,0, 5", // 7
+  ].join("\n");
+  const spans: ActionSpan[] = [
+    {
+      number: 0,
+      index: 0,
+      headerLine: 2,
+      startLine: 1,
+      endLine: 5,
+      defaults: [],
+      frames: [
+        { index: 0, line: 3, startLine: 3, clsn: [] },
+        { index: 1, line: 4, startLine: 4, clsn: [] },
+      ],
+    },
+    {
+      number: 5,
+      index: 1,
+      headerLine: 6,
+      startLine: 6,
+      endLine: 7,
+      defaults: [],
+      frames: [{ index: 0, line: 7, startLine: 7, clsn: [] }],
+    },
+  ];
+  const make = (animationFile = "hero.air") =>
+    createStateSourceReader({
+      character: character({ animationFile }),
+      files: [gathered("hero/hero.air", AIR)],
+      actionSpansOf: async () => ({ ok: true, spans }),
+    });
+
+  it("gives the lines of an action as written and the line of the frame it is asked for", async () => {
+    const [source] = await make().readAnimation(0, 1);
+    expect(source).toEqual({
+      file: "hero.air",
+      kind: "cns",
+      firstLine: 1,
+      lastLine: 5,
+      text: "; hero\n[Begin Action 0]\n0,0, 0,0, 5\n0,1, 0,0, 5\n",
+      markedLine: 4,
+    });
+  });
+
+  it("marks nothing when no frame is asked for, or the frame is not in the action's own text", async () => {
+    expect((await make().readAnimation(5))[0]?.markedLine).toBeNull();
+    expect((await make().readAnimation(5, 3))[0]?.markedLine).toBeNull();
+  });
+
+  it("says nothing of an action the file lacks, or when the character has no .air to read", async () => {
+    expect(await make().readAnimation(99)).toEqual([]);
+    expect(await make("").readAnimation(0)).toEqual([]);
+    expect(await make("missing.air").readAnimation(0)).toEqual([]);
   });
 });
