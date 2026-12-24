@@ -35,6 +35,9 @@ import { renderCharacterFileInput } from "../input/character-file-input-view.ts"
 import type { CharacterFileInputOptions } from "../input/character-file-input.ts";
 import type { GatheredFile } from "../input/folder-entries.ts";
 import { renderBeginnerModeToggle } from "../preferences/beginner-mode-toggle.ts";
+import { renderSoundBrowser } from "../sounds/sound-browser.ts";
+import type { SoundBrowserHandle } from "../sounds/sound-browser.ts";
+import type { SoundDecoderOptions } from "../sounds/sound-decoder.ts";
 import { renderAnimationPlayer } from "../viewer/animation-player.ts";
 import type { AnimationPlayerHandle } from "../viewer/animation-player.ts";
 import { renderCharacteristicsPanel } from "../viewer/characteristics-panel.ts";
@@ -69,6 +72,7 @@ const SECTION_LABELS: readonly SectionLabel[] = [
   { key: "shell.section.animation", defaultValue: "Animation" },
   { key: "shell.section.inGamePreview", defaultValue: "In-game preview" },
   { key: "shell.section.commands", defaultValue: "Commands" },
+  { key: "shell.section.sounds", defaultValue: "Sounds" },
 ];
 
 /**
@@ -103,6 +107,8 @@ export interface WorkspaceShellOptions {
   bridgeOptions?: CharacterFileInputOptions;
   /** Every file of the folder the character was loaded from; the palette page looks the palette files the character names up in it. */
   folderFiles?: GatheredFile[];
+  /** Forwarded to the Sounds section's decoder (snd's WASM build); injectable for testing. */
+  soundDecoderOptions?: SoundDecoderOptions;
 }
 
 interface Section {
@@ -366,6 +372,10 @@ export function renderWorkspaceShell(
     tabs,
     t(SECTION_LABELS[5].key, SECTION_LABELS[5].defaultValue),
   );
+  const sounds = createSection(
+    tabs,
+    t(SECTION_LABELS[6].key, SECTION_LABELS[6].defaultValue),
+  );
 
   shell.appendChild(tabs);
   root.appendChild(shell);
@@ -382,6 +392,7 @@ export function renderWorkspaceShell(
     animationPlayer: AnimationPlayerHandle;
     animationTriggers: AnimationTriggersHandle;
     commandList: CommandListHandle;
+    soundBrowser: SoundBrowserHandle;
   }
   let handles: SectionHandles | undefined;
   // Tracks whichever character is currently loaded — updated by
@@ -411,6 +422,7 @@ export function renderWorkspaceShell(
     handles?.animationPlayer.pause();
     handles?.animationTriggers.pause();
     handles?.commandList.pause();
+    handles?.soundBrowser.pause();
 
     currentCharacter = nextCharacter;
     characterName.textContent = nextCharacter.name;
@@ -440,6 +452,12 @@ export function renderWorkspaceShell(
       nextSffBytes,
       { bridgeOptions: options.bridgeOptions },
     );
+    const soundBrowser = renderSoundBrowser(
+      sounds.container,
+      nextCharacter,
+      nextFolderFiles,
+      { soundDecoderOptions: options.soundDecoderOptions },
+    );
     renderPalettePicker(palette.container, nextCharacter, nextSffBytes, {
       bridgeOptions: options.bridgeOptions,
       folderFiles: nextFolderFiles,
@@ -454,6 +472,7 @@ export function renderWorkspaceShell(
       animationPlayer,
       animationTriggers,
       commandList,
+      soundBrowser,
     };
   }
 
@@ -503,6 +522,9 @@ export function renderWorkspaceShell(
         if (panel === commands.panel) {
           handles?.commandList.pause();
         }
+        if (panel === sounds.panel) {
+          handles?.soundBrowser.pause();
+        }
       }
     }
   });
@@ -513,6 +535,7 @@ export function renderWorkspaceShell(
     animation,
     inGamePreview,
     commands,
+    sounds,
   ]) {
     observer.observe(section.panel, {
       attributes: true,
@@ -542,6 +565,7 @@ export function renderWorkspaceShell(
     animation,
     inGamePreview,
     commands,
+    sounds,
   ].map((section) => section.panel);
 
   // Live locale switching (backlog item 018): the characteristics panel

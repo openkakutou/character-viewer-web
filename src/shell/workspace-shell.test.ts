@@ -233,7 +233,7 @@ describe("renderWorkspaceShell", () => {
     expect(root.querySelector('[slot="sidebar"]')).toBeNull();
   });
 
-  it("builds a vertical wuik-tabs sidebar with exactly the 6 in-scope sections, in order", () => {
+  it("builds a vertical wuik-tabs sidebar with exactly the 7 in-scope sections, in order", () => {
     const root = document.createElement("div");
     renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
 
@@ -247,7 +247,18 @@ describe("renderWorkspaceShell", () => {
       "Animation",
       "In-game preview",
       "Commands",
+      "Sounds",
     ]);
+  });
+
+  it("mounts the Sounds section, which says a character with no sound file has none", () => {
+    const root = document.createElement("div");
+    renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+
+    expect(root.querySelector(".sound-browser")).not.toBeNull();
+    expect(root.querySelector(".sound-browser__notice")?.textContent).toBe(
+      "This character has no sound file.",
+    );
   });
 
   it("lands on Characteristics by default, with its content visible and every other section already mounted but hidden", () => {
@@ -728,6 +739,7 @@ describe("renderWorkspaceShell", () => {
           "Animation",
           "Aperçu en jeu",
           "Commandes",
+          "Sons",
         ]);
         expect(
           Array.from(root.querySelectorAll("wuik-tab-panel")).map((panel) =>
@@ -740,6 +752,7 @@ describe("renderWorkspaceShell", () => {
           "Animation",
           "Aperçu en jeu",
           "Commandes",
+          "Sons",
         ]);
         // The Sprites tab is still the selected one, and its own expanded
         // group survived the retranslation untouched.

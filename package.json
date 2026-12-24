@@ -1,7 +1,7 @@
 {
   "name": "character-viewer-web",
   "private": true,
-  "version": "0.23.0",
+  "version": "0.24.0",
   "description": "Static web viewer for OpenKakutou MUGEN/Ikemen GO character files — sprites, palettes, animations, and an in-game preview mode.",
   "type": "module",
   "engines": {
@@ -28,7 +28,7 @@
     "vitest": "^4.1.10"
   },
   "dependencies": {
-    "@openkakutou/web-ui-kit": "^0.25.0",
+    "@openkakutou/web-ui-kit": "^0.26.0",
     "gifenc": "^1.0.3"
   }
 }

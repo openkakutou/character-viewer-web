@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-24
+
+### Added
+
+- A Sounds section: the sounds of the character's `.snd` by group and number, each with its format and length, played at the click and stopped (button, or Escape), one at a time, at a volume that is kept from one visit to the next. Those that snd cannot decode are listed with the reason (Blanka's and Zelda's each have one, a truncated chunk); a character with no `.snd` says so, and so does one whose file is missing or is not a `.snd`. Search by group and sample ("5 1"), by a state ("state 200"), "unused" or "undecodable". The largest `.snd` of the collection (122 MB, 524 sounds) opens without a task of the page over 100 ms, and a sound is decoded, by snd's own WASM build, only when it is played.
+- Who plays each sound: the states whose `PlaySnd` names it (a plain `group, sample` value, in a `.cns` or a `.zss`; the engine's common `F` sounds are told apart), as animations name their states. A sound no state plays is said so. The Commands section shows the sounds of a state, and of the states a move leads to.
+
+### Changed
+
+- Moved to web-ui-kit 0.26, whose package ships its type declarations: the hand-written `src/types/web-ui-kit.d.ts` is gone.
+- `scripts/download-wasm.mjs` is character-editor's, which takes `--repo` and `--out`: the workflow downloads snd's WASM build (v0.7.2, the editor's pin) into `public/wasm/snd/`.
+
 ## [0.23.0] - 2026-12-24
 
 ### Added
@@ -187,7 +199,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Added the internal bridge that loads a character's data (name, animations, sprites, combat states) from `.def`/`.air`/`.sff`/`.cns` files via the `character` WebAssembly module, laying the groundwork for the viewer's upcoming screens.
 - Adopted the org's shared `web-ui-kit` design system: the app now uses its standard layout frame (toolbar + main content area) and design tokens, so upcoming screens will look and behave consistently with the rest of the OpenKakutou tools.
 
-[Unreleased]: https://github.com/openkakutou/character-viewer-web/compare/v0.23.0...HEAD
+[Unreleased]: https://github.com/openkakutou/character-viewer-web/compare/v0.24.0...HEAD
+[0.24.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.20.0...v0.21.0

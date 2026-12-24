@@ -1136,4 +1136,63 @@ describe("renderCommandList: the commands", () => {
     expect(resolveSpritePixels).not.toHaveBeenCalled();
     expect(root.textContent).toContain("State 4000 selected — no animation");
   });
+  describe("the sounds a state plays", () => {
+    function playSnd(value: string): Controller {
+      return { type: "PlaySnd", triggers: [], parameters: { value } };
+    }
+
+    function withSounds(): CharacterData {
+      return characterWith(
+        [
+          stateDef({
+            number: 200,
+            anim: 200,
+            controllers: [playSnd("5, 0"), playSnd("F1, 2")],
+          }),
+          stateDef({ number: 210, anim: 200 }),
+        ],
+        [{ number: 200, frames: [frame()], loopStart: 0 }],
+        {
+          commandFile: "x.cmd",
+          commands: commandFile(
+            [{ name: "Jab", input: "a", time: 0, bufferTime: 0 }],
+            [changeState("200", "Jab")],
+          ),
+        },
+      );
+    }
+
+    it("shows on a state's row the sounds it plays, the engine's common ones told apart", () => {
+      const root = document.createElement("div");
+      renderCommandList(root, withSounds(), sffBytes);
+      const rows = Array.from(
+        root.querySelectorAll<HTMLElement>(".command-list__trigger"),
+      );
+      expect(rows[0]?.textContent).toContain("Sounds 5, 0; common 1, 2");
+      expect(rows[1]?.textContent).not.toContain("Sounds");
+    });
+
+    it("names, for a move, the sounds of the states it leads to", () => {
+      const root = document.createElement("div");
+      renderCommandList(root, withSounds(), sffBytes);
+      const line = root.querySelector<HTMLElement>(".command-list__sounds");
+      expect(line?.hidden).toBe(true);
+      moveRows(root)[0]?.click();
+      expect(line?.hidden).toBe(false);
+      expect(line?.textContent).toBe("Sounds: 5, 0; common 1, 2");
+    });
+
+    it("names, for a state chosen from the list, its sounds, and hides the line for one that plays none", () => {
+      const root = document.createElement("div");
+      renderCommandList(root, withSounds(), sffBytes);
+      const rows = Array.from(
+        root.querySelectorAll<HTMLElement>(".command-list__trigger"),
+      );
+      const line = root.querySelector<HTMLElement>(".command-list__sounds");
+      rows[0]?.click();
+      expect(line?.textContent).toBe("Sounds: 5, 0; common 1, 2");
+      rows[1]?.click();
+      expect(line?.hidden).toBe(true);
+    });
+  });
 });

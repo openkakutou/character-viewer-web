@@ -14,7 +14,8 @@
       "sprites": "browse the whole .sff sheet, group by group, with zoom and pan.",
       "animation": "play any animation frame by frame, show its collision boxes, export a GIF.",
       "inGamePreview": "trigger animations as in a match.",
-      "commands": "see each command's input, time and buffer, the state it leads to, and play its animation."
+      "commands": "see each command's input, time and buffer, the state it leads to, and play its animation.",
+      "sounds": "hear each sound of the .snd by group and number, with the states that play it."
     }
   },
   "shell": {
@@ -33,7 +34,8 @@
       "sprites": "Sprites",
       "animation": "Animation",
       "inGamePreview": "In-game preview",
-      "commands": "Commands"
+      "commands": "Commands",
+      "sounds": "Sounds"
     }
   },
   "preferences": {
@@ -206,7 +208,11 @@
     "loading": "Loading…",
     "blankFrame": "Blank frame (no sprite for this frame).",
     "triggerButton": "State {{number}}",
-    "hintNoAnimation": "no animation"
+    "hintNoAnimation": "no animation",
+    "sounds": "Sounds: {{sounds}}",
+    "soundsRow": "Sounds {{sounds}}",
+    "soundsMore": "{{sounds}} and {{count}} more",
+    "soundCommon": "common {{key}}"
   },
   "animationNames": {
     "standing": "Standing",
@@ -312,5 +318,47 @@
       "fall": "Falling, lying down and dizzy",
       "block": "{{from}} to {{to}}"
     }
+  },
+  "soundBrowser": {
+    "mono": "mono",
+    "stereo": "stereo",
+    "channelsMany": "{{count}} channels",
+    "format": "{{rate}} Hz, {{channels}}, {{bits}}-bit, {{seconds}} s",
+    "statesMore": "States {{states}} and {{count}} more",
+    "stateOne": "State {{states}}",
+    "statesMany": "States {{states}}",
+    "playedByNone": "No state of this character plays this sound.",
+    "playedByMore": "Played by states {{states}} and {{count}} more.",
+    "playedByOne": "Played by state {{states}}.",
+    "playedByMany": "Played by states {{states}}.",
+    "noStateShort": "No state plays it",
+    "stateWord": "state",
+    "unusedWord": "unused",
+    "undecodableWord": "undecodable",
+    "heading": "Sounds",
+    "description": "The sounds of the character, by group and number: play one, stop it with Escape. The states that play each are listed.",
+    "searchLabel": "Find a sound",
+    "searchPlaceholder": "Group, sample or state",
+    "listLabel": "Sounds by group",
+    "volumeLabel": "Volume",
+    "play": "Play",
+    "stop": "Stop",
+    "noFile": "This character has no sound file.",
+    "fileMissing": "The sound file {{file}} is not in the folder.",
+    "fileAmbiguous": "{{count}} files are named {{file}}, so none was read: {{paths}}.",
+    "fileUnreadable": "The sound file {{file}} could not be read: {{error}}",
+    "fileEmpty": "{{file}} holds no sound.",
+    "countFiltered": "Sounds: {{shown}} of {{total}}",
+    "countWithProblems": "Sounds: {{total}}, {{count}} cannot be decoded",
+    "count": "Sounds: {{total}}",
+    "emptySearch": "No sound matches “{{query}}”.",
+    "nothingSelected": "Select a sound to play it.",
+    "soundName": "Sound {{key}}",
+    "decoding": "Decoding…",
+    "playing": "Playing {{key}}",
+    "cannotPlay": "{{key}} cannot be played: {{error}}",
+    "group": "Group {{group}}",
+    "reading": "Reading {{file}}…",
+    "statesCount": "{{count}} states"
   }
 }

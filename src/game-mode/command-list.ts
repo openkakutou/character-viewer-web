@@ -15,6 +15,7 @@
 // .vibe/decisions/027-commands-section-grown-from-special-moves.md.
 import { attachListNavigation } from "@openkakutou/web-ui-kit";
 import { onLocaleChange, t } from "../i18n/i18n.ts";
+import { type SoundRef, soundReferences } from "../sounds/sound-references.ts";
 import { composeAnimationBox } from "../viewer/animation-box.ts";
 import type { AnimationBox } from "../viewer/animation-box.ts";
 import {
@@ -116,6 +117,8 @@ export function resolveStateAnimation(
 
 /** The states a row names one by one: the others are counted. */
 const STATES_SHOWN = 3;
+/** The sounds a line names one by one: the others are counted. */
+const SOUNDS_SHOWN = 6;
 
 function descriptionText(): string {
   return t(
@@ -230,6 +233,42 @@ export function renderCommandList(
     stateByNumber.set(stateDef.number, stateDef);
   }
 
+  const soundRefs = soundReferences(data.stateDefs);
+
+  function soundText(ref: SoundRef): string {
+    const key = `${ref.group}, ${ref.sample}`;
+    if (ref.source === "own") return key;
+    return t("commandList.soundCommon", "common {{key}}", { key });
+  }
+
+  /** The sounds the given states play, each once, the character's own first. */
+  function soundsOfStates(numbers: readonly number[]): SoundRef[] {
+    const found: SoundRef[] = [];
+    for (const number of numbers) {
+      for (const ref of soundRefs.byState.get(number) ?? []) {
+        const known = found.some(
+          (other) =>
+            other.group === ref.group &&
+            other.sample === ref.sample &&
+            other.source === ref.source,
+        );
+        if (!known) found.push(ref);
+      }
+    }
+    return found.sort(
+      (a, b) => Number(a.source === "common") - Number(b.source === "common"),
+    );
+  }
+
+  function soundsList(refs: readonly SoundRef[]): string {
+    const shown = refs.slice(0, SOUNDS_SHOWN).map(soundText).join("; ");
+    if (refs.length <= SOUNDS_SHOWN) return shown;
+    return t("commandList.soundsMore", "{{sounds}} and {{count}} more", {
+      sounds: shown,
+      count: String(refs.length - SOUNDS_SHOWN),
+    });
+  }
+
   if (moves.length === 0 && sortedStateDefs.length === 0) {
     const empty = document.createElement("p");
     empty.className = "command-list__empty";
@@ -286,6 +325,11 @@ export function renderCommandList(
     "Select a command or a state to see it play.",
   );
 
+  // The sounds of the state, or of the states of the move, being shown.
+  const soundsLine = document.createElement("p");
+  soundsLine.className = "command-list__sounds";
+  soundsLine.hidden = true;
+
   const stage = document.createElement("wuik-viewport");
   stage.className = "command-list__stage";
   const canvas = document.createElement("canvas");
@@ -298,7 +342,7 @@ export function renderCommandList(
   const status = document.createElement("p");
   status.className = "command-list__status";
 
-  preview.append(detail, nowPlaying, stage, status);
+  preview.append(detail, nowPlaying, soundsLine, stage, status);
   body.append(browser, preview);
   panel.appendChild(body);
   root.appendChild(panel);
@@ -796,15 +840,32 @@ export function renderCommandList(
     });
   }
 
+  /** The states whose sounds the sounds line shows; none hides it. */
+  let soundsSubject: readonly number[] = [];
+
+  function showSounds(states: readonly number[]): void {
+    soundsSubject = states;
+    const refs = soundsOfStates(states);
+    soundsLine.hidden = refs.length === 0;
+    soundsLine.textContent =
+      refs.length === 0
+        ? ""
+        : t("commandList.sounds", "Sounds: {{sounds}}", {
+            sounds: soundsList(refs),
+          });
+  }
+
   function showMoveDetail(move: Move | null, row?: HTMLElement): void {
     detail.replaceChildren();
     if (move === null || row === undefined) {
       detailMove = null;
       detail.hidden = true;
+      showSounds([]);
       return;
     }
     detailMove = { move, row };
     detail.hidden = false;
+    showSounds(move.states);
 
     const name = document.createElement("h3");
     name.className = "command-list__detail-name";
@@ -901,6 +962,7 @@ export function renderCommandList(
 
   // States (item 009's list)
 
+  const rowSounds: Array<{ element: HTMLElement; number: number }> = [];
   const triggerButtons: Array<{
     button: HTMLElement;
     label: HTMLElement;
@@ -928,6 +990,23 @@ export function renderCommandList(
       });
       button.appendChild(label);
 
+      // The kit's second text of a row: what the state plays, when it plays.
+      const stateSounds = soundsOfStates([stateDefEntry.number]);
+      if (stateSounds.length > 0) {
+        const soundsText = document.createElement("span");
+        soundsText.slot = "secondary";
+        soundsText.className = "command-list__row-sounds";
+        soundsText.textContent = t(
+          "commandList.soundsRow",
+          "Sounds {{sounds}}",
+          {
+            sounds: soundsList(stateSounds),
+          },
+        );
+        button.appendChild(soundsText);
+        rowSounds.push({ element: soundsText, number: stateDefEntry.number });
+      }
+
       let hint: HTMLElement | null = null;
       if (resolvedAnimation === null) {
         hint = document.createElement("span");
@@ -944,7 +1023,10 @@ export function renderCommandList(
       });
 
       button.addEventListener("click", () => {
-        if (activeButton !== button) showMoveDetail(null);
+        if (activeButton !== button) {
+          showMoveDetail(null);
+          showSounds([stateDefEntry.number]);
+        }
         triggerState(stateDefEntry.number, resolvedAnimation, button);
       });
       item.appendChild(button);
@@ -1187,6 +1269,16 @@ export function renderCommandList(
       paintExtra(view.extra, view.move);
     }
     if (detailMove !== null) showMoveDetail(detailMove.move, detailMove.row);
+    showSounds(soundsSubject);
+    for (const entry of rowSounds) {
+      entry.element.textContent = t(
+        "commandList.soundsRow",
+        "Sounds {{sounds}}",
+        {
+          sounds: soundsList(soundsOfStates([entry.number])),
+        },
+      );
+    }
     filter();
     for (const entry of triggerButtons) {
       entry.label.textContent = t(

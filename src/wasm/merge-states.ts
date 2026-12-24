@@ -16,6 +16,12 @@ import type {
 } from "./types.ts";
 
 const LITERAL_NUMBER = /^-?\d+$/;
+/** The controllers of a `.zss` script that the screens read, by lower case name. */
+const CONTROLLER_TYPES: Readonly<Record<string, string>> = {
+  changestate: "ChangeState",
+  changeanim: "ChangeAnim",
+  playsnd: "PlaySnd",
+};
 const STATE_TYPES = ["S", "C", "A", "L", "U"];
 const MOVE_TYPES = ["A", "I", "H", "U"];
 const PHYSICS_TYPES = ["S", "C", "A", "N", "U"];
@@ -77,7 +83,7 @@ function valueParameter(parameters: string): string {
 }
 
 /**
- * The `ChangeState` and `ChangeAnim` of a `.zss` block's script, in order,
+ * The `ChangeState`, `ChangeAnim` and `PlaySnd` of a `.zss` block's script, in order,
  * each with the conditions of the `if` and `else if` blocks around it (outer
  * first) as its triggers, so that the screens read them as they read a
  * `.cns` controller. The script is not evaluated: a `value` is the text as
@@ -132,9 +138,10 @@ export function zssControllers(body: string): Controller[] {
     } else if (/^\s*\{/.test(text.slice(after))) {
       const open = text.indexOf("{", after);
       const close = matchingBrace(text, open);
-      if (lower === "changestate" || lower === "changeanim") {
+      const type = CONTROLLER_TYPES[lower];
+      if (type !== undefined) {
         controllers.push({
-          type: lower === "changestate" ? "ChangeState" : "ChangeAnim",
+          type,
           triggers: scopes.flat(),
           parameters: { value: valueParameter(text.slice(open + 1, close)) },
         });

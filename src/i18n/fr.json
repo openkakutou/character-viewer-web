@@ -14,7 +14,8 @@
       "sprites": "parcourir toute la planche .sff, groupe par groupe, avec zoom et déplacement.",
       "animation": "lire une animation image par image, afficher ses boîtes de collision, exporter un GIF.",
       "inGamePreview": "déclencher les animations comme en combat.",
-      "commands": "voir la saisie, le délai et le tampon de chaque commande, l'état auquel elle mène, et jouer son animation."
+      "commands": "voir la saisie, le délai et le tampon de chaque commande, l'état auquel elle mène, et jouer son animation.",
+      "sounds": "écouter chaque son du .snd par groupe et numéro, avec les états qui le jouent."
     }
   },
   "shell": {
@@ -33,7 +34,8 @@
       "sprites": "Sprites",
       "animation": "Animation",
       "inGamePreview": "Aperçu en jeu",
-      "commands": "Commandes"
+      "commands": "Commandes",
+      "sounds": "Sons"
     }
   },
   "preferences": {
@@ -206,7 +208,11 @@
     "blankFrame": "Image vide (aucun sprite pour cette image).",
     "triggerButton": "État {{number}}",
     "hintNoAnimation": "aucune animation",
-    "unavailableNoState": "Les données ne nomment aucun état auquel cette commande mène."
+    "unavailableNoState": "Les données ne nomment aucun état auquel cette commande mène.",
+    "sounds": "Sons : {{sounds}}",
+    "soundsRow": "Sons {{sounds}}",
+    "soundsMore": "{{sounds}} et {{count}} autres",
+    "soundCommon": "commun {{key}}"
   },
   "animationNames": {
     "standing": "Debout",
@@ -312,5 +318,47 @@
       "fall": "Chutes, au sol et étourdi",
       "block": "{{from}} à {{to}}"
     }
+  },
+  "soundBrowser": {
+    "mono": "mono",
+    "stereo": "stéréo",
+    "channelsMany": "{{count}} canaux",
+    "format": "{{rate}} Hz, {{channels}}, {{bits}} bits, {{seconds}} s",
+    "statesMore": "États {{states}} et {{count}} autres",
+    "stateOne": "État {{states}}",
+    "statesMany": "États {{states}}",
+    "playedByNone": "Aucun état de ce personnage ne joue ce son.",
+    "playedByMore": "Joué par les états {{states}} et {{count}} autres.",
+    "playedByOne": "Joué par l'état {{states}}.",
+    "playedByMany": "Joué par les états {{states}}.",
+    "noStateShort": "Aucun état ne le joue",
+    "stateWord": "état",
+    "unusedWord": "inutilisé",
+    "undecodableWord": "indécodable",
+    "heading": "Sons",
+    "description": "Les sons du personnage, par groupe et numéro : jouez-en un, arrêtez-le avec Échap. Les états qui jouent chacun sont indiqués.",
+    "searchLabel": "Trouver un son",
+    "searchPlaceholder": "Groupe, numéro ou état",
+    "listLabel": "Sons par groupe",
+    "volumeLabel": "Volume",
+    "play": "Jouer",
+    "stop": "Arrêter",
+    "noFile": "Ce personnage n'a pas de fichier de sons.",
+    "fileMissing": "Le fichier de sons {{file}} n'est pas dans le dossier.",
+    "fileAmbiguous": "{{count}} fichiers s'appellent {{file}}, aucun n'a été lu : {{paths}}.",
+    "fileUnreadable": "Le fichier de sons {{file}} n'a pas pu être lu : {{error}}",
+    "fileEmpty": "{{file}} ne contient aucun son.",
+    "countFiltered": "Sons : {{shown}} sur {{total}}",
+    "countWithProblems": "Sons : {{total}}, dont {{count}} impossibles à décoder",
+    "count": "Sons : {{total}}",
+    "emptySearch": "Aucun son ne correspond à « {{query}} ».",
+    "nothingSelected": "Choisissez un son pour le jouer.",
+    "soundName": "Son {{key}}",
+    "decoding": "Décodage…",
+    "playing": "Lecture de {{key}}",
+    "cannotPlay": "{{key}} ne peut pas être joué : {{error}}",
+    "group": "Groupe {{group}}",
+    "reading": "Lecture de {{file}}…",
+    "statesCount": "{{count}} états"
   }
 }

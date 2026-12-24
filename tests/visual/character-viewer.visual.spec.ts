@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { waitForVisualReady } from "@openkakutou/web-ui-kit/testing/visual-preset";
 import { expect, test } from "@playwright/test";
+import { snd, wav } from "../../src/sounds/snd-fixtures.ts";
 
 /**
  * Visual-regression baselines for this app's three real rendered surfaces
@@ -290,6 +291,137 @@ test.describe("commands", () => {
     await switchToSection(page, "Commands");
     await expect(page.locator(".command-list__notice")).toHaveText(
       "This character has no command file.",
+    );
+  });
+});
+
+/**
+ * Loads the fixture character with a sound file and a state file that plays
+ * one of its sounds: a folder made for the test from the pack's own files, a
+ * `.snd` of four hand-made sounds (one that cannot be decoded), and
+ * `fixtures/character-sounds.cns`.
+ */
+async function loadFixtureCharacterWithSounds(
+  page: import("@playwright/test").Page,
+): Promise<void> {
+  const folder = mkdtempSync(path.join(tmpdir(), "character-viewer-snd-"));
+  try {
+    for (const name of ["character.air", "character.sff", "character.cns"]) {
+      copyFileSync(path.join(characterPackDir, name), path.join(folder, name));
+    }
+    const def = readFileSync(
+      path.join(characterPackDir, "character.def"),
+      "utf8",
+    );
+    writeFileSync(
+      path.join(folder, "character.def"),
+      `${def}\nsound = character.snd\nst = character-sounds.cns\n`,
+    );
+    copyFileSync(
+      path.join(characterPackDir, "..", "character-sounds.cns"),
+      path.join(folder, "character-sounds.cns"),
+    );
+    writeFileSync(
+      path.join(folder, "character.snd"),
+      snd([
+        { group: 0, sample: 0, blob: wav({ rate: 22050, frames: 110250 }) },
+        {
+          group: 0,
+          sample: 1,
+          blob: wav({ rate: 44100, channels: 2, frames: 22050 }),
+        },
+        { group: 5, sample: 0, blob: wav({ tag: 85 }) },
+        { group: 5, sample: 1, blob: wav({ bits: 8, frames: 4000 }) },
+      ]),
+    );
+    await page.goto("/");
+    await page
+      .locator("wuik-file-drop-zone input[type=file]")
+      .setInputFiles(folder);
+    await expect(page.locator(".characteristics-panel")).toBeVisible();
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+test.describe("sounds", () => {
+  async function openSounds(page: import("@playwright/test").Page) {
+    await loadFixtureCharacterWithSounds(page);
+    await switchToSection(page, "Sounds");
+    await expect(page.locator(".sound-browser__sound").first()).toBeVisible();
+  }
+
+  test("matches its baseline in the dark theme, the first sound chosen but not played", async ({
+    page,
+  }) => {
+    await openSounds(page);
+    await page
+      .locator(".sound-browser__group-toggle", { hasText: "Group 5" })
+      .click();
+    await waitForVisualReady(page);
+    await expect(page.locator(".sound-browser__body")).toHaveScreenshot(
+      "sounds-dark.png",
+    );
+  });
+
+  test.describe("with a system that prefers light", () => {
+    test.use({ colorScheme: "light" });
+
+    test("matches its baseline in the light theme, with the sound that cannot be decoded chosen", async ({
+      page,
+    }) => {
+      await openSounds(page);
+      await page
+        .locator(".sound-browser__group-toggle", { hasText: "Group 5" })
+        .click();
+      await page
+        .locator('.sound-browser__sound[data-group="5"][data-sample="0"]')
+        .click();
+      await expect(page.locator(".sound-browser__status")).toContainText(
+        "cannot be played",
+      );
+      await waitForVisualReady(page);
+      await expect(page.locator(".sound-browser__body")).toHaveScreenshot(
+        "sounds-light.png",
+      );
+    });
+  });
+
+  test("plays a sound at the click, with the real snd decoder, and stops it with Escape", async ({
+    page,
+  }) => {
+    await openSounds(page);
+    await page
+      .locator('.sound-browser__sound[data-group="0"][data-sample="0"]')
+      .click();
+    await expect(page.locator(".sound-browser__status")).toHaveText(
+      "Playing 0, 0",
+    );
+    await expect(page.locator(".sound-browser__played-by")).toHaveText(
+      "Played by state 700.",
+    );
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".sound-browser__status")).toHaveText("");
+    await expect(page.locator(".sound-browser__play")).toContainText("Play");
+  });
+
+  test("keeps the volume from one visit to the next", async ({ page }) => {
+    await openSounds(page);
+    const slider = page.locator(".sound-browser__volume input");
+    await slider.fill("35");
+    await page.reload();
+    await loadFixtureCharacterWithSounds(page);
+    await switchToSection(page, "Sounds");
+    await expect(page.locator(".sound-browser__volume input")).toHaveValue(
+      "35",
+    );
+  });
+
+  test("says a character with no sound file has none", async ({ page }) => {
+    await loadFixtureCharacter(page);
+    await switchToSection(page, "Sounds");
+    await expect(page.locator(".sound-browser__notice")).toHaveText(
+      "This character has no sound file.",
     );
   });
 });

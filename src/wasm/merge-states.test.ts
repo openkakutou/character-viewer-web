@@ -69,6 +69,20 @@ describe("zssControllers", () => {
     ]);
   });
 
+  it("reads a PlaySnd with its value as written, a prefix included", () => {
+    const controllers = zssControllers(
+      "if AnimElem = 5 {\n  playSnd{value: s7000,46; volume: cond(a, 1, 2)}\n}\nplaySnd{value:F5,0}",
+    );
+    expect(controllers).toEqual([
+      {
+        type: "PlaySnd",
+        triggers: ["AnimElem = 5"],
+        parameters: { value: "s7000,46" },
+      },
+      { type: "PlaySnd", triggers: [], parameters: { value: "F5,0" } },
+    ]);
+  });
+
   it("gives a controller the conditions of the ifs around it, outer first", () => {
     const controllers = zssControllers(
       `if command = "x" && ctrl {

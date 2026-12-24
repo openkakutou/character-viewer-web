@@ -238,7 +238,8 @@ wuik-app-shell {
 .palette-picker,
 .animation-player,
 .animation-triggers,
-.command-list {
+.command-list,
+.sound-browser {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -471,7 +472,8 @@ wuik-app-shell {
 
 .sprite-browser__body,
 .animation-triggers__body,
-.command-list__body {
+.command-list__body,
+.sound-browser__body {
   display: grid;
   flex: 1;
   grid-template-columns: minmax(14rem, 20rem) minmax(0, 1fr);
@@ -510,7 +512,8 @@ wuik-app-shell {
 
 .sprite-browser__preview,
 .animation-triggers__preview,
-.command-list__preview {
+.command-list__preview,
+.sound-browser__preview {
   display: flex;
   flex-direction: column;
   gap: var(--wuik-space-2);
@@ -714,7 +717,8 @@ wuik-app-shell {
  * move's row is its name, its first input drawn and, muted, how many inputs
  * and which states.
  */
-.command-list__browser {
+.command-list__browser,
+.sound-browser__browser {
   display: flex;
   flex-direction: column;
   gap: var(--wuik-space-2);
@@ -722,6 +726,10 @@ wuik-app-shell {
   min-width: 0;
 }
 
+.sound-browser__count,
+.sound-browser__notice,
+.sound-browser__reading,
+.sound-browser__empty-search,
 .command-list__count,
 .command-list__notice,
 .command-list__remap,
@@ -731,7 +739,8 @@ wuik-app-shell {
   color: var(--wuik-color-text-muted);
 }
 
-.command-list__groups {
+.command-list__groups,
+.sound-browser__groups {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -1023,13 +1032,15 @@ wuik-app-shell {
 @media (max-width: 640px) {
   .sprite-browser__body,
   .animation-triggers__body,
-  .command-list__body {
+  .command-list__body,
+  .sound-browser__body {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .sprite-browser__list,
   .animation-triggers__list,
-  .command-list__groups {
+  .command-list__groups,
+  .sound-browser__groups {
     max-height: 14rem;
   }
 
@@ -1062,4 +1073,75 @@ wuik-app-shell {
 /* The beginner-mode info icon (a `<wuik-help-hint>`) beside the term it explains. */
 .info-tooltip {
   margin-left: var(--wuik-space-1);
+}
+
+/*
+ * The Sounds section (backlog item 024): the search and the groups of sounds on
+ * the left, the sound chosen, its play and volume controls on the right. A
+ * row is the sound's group and sample and, under it, its format and length
+ * (or why it cannot be decoded) and the states that play it.
+ */
+.sound-browser__group-toggle,
+.sound-browser__sound {
+  font-size: var(--wuik-font-size-sm);
+}
+
+.sound-browser__group-count {
+  color: var(--wuik-color-text-muted);
+}
+
+.sound-browser__group-items {
+  padding-left: var(--wuik-space-4);
+}
+
+.sound-browser__sound-key {
+  font-family: var(--wuik-font-family-mono);
+}
+
+.sound-browser__sound--undecodable .sound-browser__sound-detail {
+  color: var(--wuik-color-error);
+}
+
+.sound-browser__detail-name {
+  margin: 0;
+  font-size: var(--wuik-font-size-md);
+}
+
+.sound-browser__format,
+.sound-browser__played-by,
+.sound-browser__status {
+  margin: 0;
+}
+
+.sound-browser__format,
+.sound-browser__played-by {
+  color: var(--wuik-color-text-muted);
+}
+
+.sound-browser__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wuik-space-4);
+}
+
+.sound-browser__volume {
+  flex: 1;
+  min-width: 10rem;
+  max-width: 20rem;
+}
+
+.sound-browser__status {
+  min-height: 1.5em;
+  font-weight: var(--wuik-font-weight-medium);
+}
+
+.sound-browser__status--error {
+  color: var(--wuik-color-error);
+  font-weight: normal;
+}
+
+/* No box with nothing in it when the note says there is no sound to list. */
+.sound-browser__groups:empty {
+  display: none;
 }

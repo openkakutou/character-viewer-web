@@ -63,6 +63,13 @@ const FEATURES: readonly {
     textDefault:
       "see each command's input, time and buffer, the state it leads to, and play its animation.",
   },
+  {
+    id: "sounds",
+    sectionKey: "shell.section.sounds",
+    sectionDefault: "Sounds",
+    textDefault:
+      "hear each sound of the .snd by group and number, with the states that play it.",
+  },
 ];
 
 /** Same "torn down at the top of every call" shape as every other screen's locale subscription. */
