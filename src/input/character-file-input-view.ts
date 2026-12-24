@@ -260,7 +260,10 @@ export function renderCharacterFileInput(
     status.classList.toggle("file-input__status--error", isError);
     status.textContent = formatStatus(statusDescriptor);
     progress.hidden = phase !== "loading";
-    progress.setAttribute("label", status.textContent.replace(/…$/, ""));
+    progress.setAttribute(
+      "label",
+      t("fileInput.loadingLabel", "Loading the character"),
+    );
     resetButton.hidden = phase === "idle" || phase === "loading";
     selectionContainer.hidden = phase !== "needs-selection";
   }

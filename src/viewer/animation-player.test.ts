@@ -1439,4 +1439,146 @@ describe("the frame shown while the next one decodes (item 031 follow-up)", () =
       );
     });
   });
+  describe("renderAnimationPlayer: a 3D character", () => {
+    const info = {
+      clips: [{ name: "idle", duration: 1 }],
+      variants: ["pal1", "pal2"],
+      character: { scale: 96, groundOrigin: [0, 0, 0], rootBone: "root" },
+    } as const;
+    const clsn1: ClsnBox[] = [{ left: 10, top: -60, right: 40, bottom: -40 }];
+
+    function pose3d(withModel = true): CharacterData {
+      const character = characterWithAnimations([
+        {
+          number: 0,
+          frames: [
+            frame({
+              group: -1,
+              image: -1,
+              time: 6,
+              clsn1,
+              pose: { clip: "idle", tick: 0 },
+            }),
+            frame({
+              group: -1,
+              image: -1,
+              time: 6,
+              clsn1,
+              pose: { clip: "idle", tick: 6 },
+            }),
+          ],
+          loopStart: 0,
+        },
+      ]);
+      if (withModel) {
+        character.model3d = { bytes: new Uint8Array([1]), info: info as never };
+      } else {
+        character.model3dError = "The model hero.glb is not in the folder.";
+      }
+      return character;
+    }
+
+    function render(character: CharacterData) {
+      const root = document.createElement("div");
+      const renderModelFrame = vi.fn().mockResolvedValue(undefined);
+      const drawClsnOverlay = vi.fn();
+      const drawPixels = vi.fn();
+      const resolveSpritePixels = vi.fn();
+      const handle = renderAnimationPlayer(root, character, sffBytes, {
+        renderModelFrame,
+        drawClsnOverlay,
+        drawPixels,
+        resolveSpritePixels,
+      });
+      return {
+        root,
+        handle,
+        renderModelFrame,
+        drawClsnOverlay,
+        drawPixels,
+        resolveSpritePixels,
+      };
+    }
+
+    it("draws the pose of the frame with the model, not a sprite", async () => {
+      const { renderModelFrame, drawPixels, resolveSpritePixels, root } =
+        render(pose3d());
+      await vi.waitFor(() => expect(renderModelFrame).toHaveBeenCalledTimes(1));
+      expect(renderModelFrame.mock.calls[0][2]).toEqual({
+        clip: "idle",
+        tick: 0,
+        facing: 1,
+        paletteSlot: 1,
+      });
+      expect(drawPixels).not.toHaveBeenCalled();
+      expect(resolveSpritePixels).not.toHaveBeenCalled();
+      await vi.waitFor(() =>
+        expect(
+          root.querySelector<HTMLElement>(".animation-player__canvas")?.hidden,
+        ).toBe(false),
+      );
+    });
+
+    it("hangs the collision boxes from the model's axis once they are shown", async () => {
+      const { root, renderModelFrame, drawClsnOverlay } = render(pose3d());
+      await vi.waitFor(() => expect(renderModelFrame).toHaveBeenCalled());
+      toggleSwitch(root, "animation-player__collision", true);
+      await vi.waitFor(() => expect(drawClsnOverlay).toHaveBeenCalled());
+      const [, clsn1Arg, , axisX, axisY] =
+        drawClsnOverlay.mock.calls.at(-1) ?? [];
+      expect(clsn1Arg).toEqual(clsn1);
+      expect([axisX, axisY]).toEqual([240, 360]);
+    });
+
+    it("turns the model with a facing switch, and mirrors the boxes with it", async () => {
+      const { root, renderModelFrame, drawClsnOverlay } = render(pose3d());
+      await vi.waitFor(() => expect(renderModelFrame).toHaveBeenCalled());
+      toggleSwitch(root, "animation-player__collision", true);
+      toggleSwitch(root, "animation-player__facing", true);
+      await vi.waitFor(() =>
+        expect(renderModelFrame.mock.calls.at(-1)?.[2].facing).toBe(-1),
+      );
+      await vi.waitFor(() => {
+        const last = drawClsnOverlay.mock.calls.at(-1);
+        expect(last?.[1]).toEqual([
+          { left: -40, top: -60, right: -10, bottom: -40 },
+        ]);
+      });
+    });
+
+    it("draws the model with the palette variant it is given", async () => {
+      const { handle, renderModelFrame } = render(pose3d());
+      await vi.waitFor(() => expect(renderModelFrame).toHaveBeenCalledTimes(1));
+      handle.setPaletteSlot(2);
+      await vi.waitFor(() =>
+        expect(renderModelFrame.mock.calls.at(-1)?.[2].paletteSlot).toBe(2),
+      );
+    });
+
+    it("has no facing switch for a sprite character", () => {
+      const root = document.createElement("div");
+      renderAnimationPlayer(
+        root,
+        characterWithAnimations([
+          { number: 0, frames: [frame()], loopStart: 0 },
+        ]),
+        sffBytes,
+        {
+          resolveSpritePixels: async () => [okResult(20, 20)],
+          drawPixels: vi.fn(),
+        },
+      );
+      expect(root.querySelector(".animation-player__facing")).toBeNull();
+    });
+
+    it("says why when the model is missing, and draws nothing", async () => {
+      const { root, renderModelFrame } = render(pose3d(false));
+      await vi.waitFor(() =>
+        expect(
+          root.querySelector(".animation-player__preview-status")?.textContent,
+        ).toContain("The model hero.glb is not in the folder."),
+      );
+      expect(renderModelFrame).not.toHaveBeenCalled();
+    });
+  });
 });

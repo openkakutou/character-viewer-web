@@ -52,3 +52,7 @@ A `<wuik-section-header>` ("Animation", one sentence) with the two GIF exports a
 ## Links, sounds and header (item 034)
 
 The header is the title and a "?" hint on one line; the GIF exports sit with the player's controls. Under the player: "Played by states 200, 210" (links to Commands) and "Sprite of this frame: 0, 5" (a link to Sprites), repainted at each frame. The same "Play its sounds" switch as Commands, off at the start, plays the sounds of the states that play the animation.
+
+## 3D characters (item 027)
+
+For a character whose `.def` has a `model`, a frame is the model in a pose (a glTF clip at a tick), drawn in the same stage: collision boxes hang from the model's axis (the floor line under the feet), a "Facing left" switch turns the model around (boxes mirrored), and the palette variant chosen in the Palette section dresses it. The first 3D frame loads the 3D library; a sprite character never does. See decision 031.

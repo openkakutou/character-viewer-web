@@ -1069,10 +1069,10 @@ export function renderSoundBrowser(
       notice.hidden = true;
     }
     reading.hidden = !isReading;
-    const readingLabel = isReading
-      ? t("soundBrowser.reading", "Reading {{file}}…", { file: sndFileName })
-      : "";
-    readingText.textContent = readingLabel;
+    const readingLabel = t("soundBrowser.reading", "Reading {{file}}…", {
+      file: sndFileName,
+    });
+    readingText.textContent = isReading ? readingLabel : "";
     readingBar.setAttribute("label", readingLabel.replace(/…$/, ""));
     for (const item of items) {
       item.words = wordsOf(item);

@@ -219,7 +219,7 @@ test.describe("the palette the character starts with", () => {
     await loadPack(page, "/", true);
     await goTo(page, "Palette");
     await expect(page.locator(".palette-picker__status")).toHaveText(
-      "Active palette override: first.act.",
+      "Palette in use: first.act.",
     );
     await expect(page.locator('[data-action="reset-palette"]')).toHaveAttribute(
       "disabled",

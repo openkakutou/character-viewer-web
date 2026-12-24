@@ -19,6 +19,8 @@ export interface DefFileReferences {
   constantsFile: string;
   /** The `cmd` key: optional, a character may have no command file. */
   commandFile: string;
+  /** The `model` key: the glTF binary of an OpenKakutou 3D character; empty for a sprite character. */
+  modelFile: string;
 }
 
 const KEY_TO_FIELD: Readonly<Record<string, keyof DefFileReferences>> = {
@@ -26,6 +28,7 @@ const KEY_TO_FIELD: Readonly<Record<string, keyof DefFileReferences>> = {
   anim: "animationFile",
   cns: "constantsFile",
   cmd: "commandFile",
+  model: "modelFile",
 };
 
 /**
@@ -41,6 +44,7 @@ export function parseDefFileReferences(defText: string): DefFileReferences {
     animationFile: "",
     constantsFile: "",
     commandFile: "",
+    modelFile: "",
   };
 
   let inFilesSection = false;
@@ -129,44 +133,39 @@ const PALETTE_KEY = /^pal(\d+)$/;
 
 /**
  * The palette file a character is drawn with before anyone picks another, as
- * Ikemen GO gives it to the player one slot: the first number of the `.def`'s
- * `pal.defaults` (`[Info]`; the engine reads it as a list of numbers, at
- * least `{1}`: system.go l.5589, script.go l.3446), and when no `pal<N>` of
- * that number is named, the lowest numbered one (char.go l.4888-4906, "roll
- * over to the first available one"). `null` when the `.def` names none. The
- * pal keys may come in any order in the file.
+ * Ikemen GO draws player one: palette 1, which is what a quick versus asks
+ * for (system.go l.6523, `selectPalno := 1`) and what the first button of the
+ * select screen maps to (start.lua); when no `pal1` is named, the lowest
+ * numbered one (char.go l.4888-4906, "roll over to the first available one").
+ * `pal.defaults` is not read: the engine uses it only for a slot nobody chose
+ * a colour for (start.lua, "default palette for AI or no-input selection").
+ * `null` when the `.def` names none. The pal keys may come in any order.
  */
 export function defaultPaletteFile(defText: string): string | null {
   const byNumber = new Map<number, string>();
-  let wanted = 1;
-  let section = "";
+  let inFilesSection = false;
 
   for (const rawLine of defText.split(/\r\n|\r|\n/)) {
     const line = rawLine.trim();
     const sectionMatch = line.match(/^\[([^\]]*)\]/);
     if (sectionMatch) {
-      section = sectionMatch[1].trim().toLowerCase();
+      inFilesSection = sectionMatch[1].trim().toLowerCase() === "files";
       continue;
     }
+    if (!inFilesSection) continue;
     const separatorIndex = line.indexOf("=");
     if (separatorIndex === -1) continue;
     const key = line.slice(0, separatorIndex).trim().toLowerCase();
     const value = (line.slice(separatorIndex + 1).split(";")[0] ?? "").trim();
-
-    if (section === "info" && key === "pal.defaults") {
-      const first = Number.parseInt(value.split(",")[0] ?? "", 10);
-      if (Number.isInteger(first) && first >= 1) wanted = first;
-      continue;
-    }
-    if (section !== "files" || value === "") continue;
+    if (value === "") continue;
     const match = key.match(PALETTE_KEY);
     if (match === null) continue;
     const number = Number(match[1]);
     if (!byNumber.has(number)) byNumber.set(number, value);
   }
 
-  const exact = byNumber.get(wanted);
-  if (exact !== undefined) return exact;
+  const first = byNumber.get(1);
+  if (first !== undefined) return first;
   const lowest = Math.min(...byNumber.keys());
   return byNumber.get(lowest) ?? null;
 }

@@ -1373,6 +1373,49 @@ describe("renderCommandList: the commands", () => {
     expect(resolveSpritePixels.mock.calls[0]?.[2]).toBe(palette);
   });
 
+  it("plays a 3D character's state with its model, in the palette slot it was given", async () => {
+    const renderModelFrame = vi.fn().mockResolvedValue(undefined);
+    const resolveSpritePixels = vi.fn();
+    const character = characterWith(
+      [stateDef({ number: 200, anim: 200 })],
+      [
+        {
+          number: 200,
+          frames: [
+            frame({ group: -1, image: -1, pose: { clip: "idle", tick: 3 } }),
+          ],
+          loopStart: 0,
+        },
+      ],
+    );
+    character.model3d = {
+      bytes: new Uint8Array([1]),
+      info: {
+        clips: [],
+        variants: ["pal1", "pal2"],
+        character: { scale: 1, groundOrigin: [0, 0, 0], rootBone: "r" },
+      },
+    };
+    const root = document.createElement("div");
+    const handle = renderCommandList(root, character, sffBytes, {
+      renderModelFrame,
+      resolveSpritePixels,
+    });
+    handle.setPaletteSlot(2);
+
+    handle.showState(200);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(renderModelFrame).toHaveBeenCalledTimes(1);
+    expect(renderModelFrame.mock.calls[0]?.[2]).toEqual({
+      clip: "idle",
+      tick: 3,
+      facing: 1,
+      paletteSlot: 2,
+    });
+    expect(resolveSpritePixels).not.toHaveBeenCalled();
+  });
+
   describe("playing the sounds of a state with its animation", () => {
     function cnsSound(value: string, trigger: string): Controller {
       return {

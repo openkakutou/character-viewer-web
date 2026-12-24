@@ -55,3 +55,7 @@ The sprite viewer and animation player pick the same override up (`onPaletteChan
 ## The palette the character starts with (item 034)
 
 The palette its `.def` gives first (see decision 030) is applied at the start, shown as the active palette and what Reset returns to; "Using each sprite's own palette" is only for a character that names no palette file.
+
+## Palette in use and the model's variants (item 027)
+
+The status reads "Palette in use: <file>": palette 1 of the `.def` at the start (what Ikemen GO draws first), then the file picked among the `.act` named by the `.def` (one click each) or loaded; Reset goes back to palette 1. For a 3D character, a "Model" part offers its `palN` variants, one click each, and says which one the model is drawn in.

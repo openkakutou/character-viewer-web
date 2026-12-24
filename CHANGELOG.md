@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-24
+
+### Added
+
+- 3D characters (OpenKakutou format: a `.def` with `model = x.glb`): the Animation, In-game preview and Commands sections play the model, frame by frame, with three.js (loaded only for such a character). In Animation the collision boxes hang over the model, and a "Facing left" switch turns it around (never mirrored). The Palette section offers the model's palette variants and the Sprites section says what the sheet is (none, or the effects beside the model). The `character` sample (the mannequin, 68 actions) plays in full.
+- The Palette section names the palette in use ("Palette in use: act001.act"), lists every `.act` of the `.def`, one click each, and the choice stays across sections.
+
+### Fixed
+
+- A character is drawn with its palette 1, what Ikemen GO draws first (checked in the real program on Hiryu, Sakura (CVS) and Yoko Littner, whose `pal.defaults` starts with 4), not with the first of `pal.defaults` that v0.25.0 used: Hiryu is purple with a red scarf, as in the game.
+
 ## [0.25.0] - 2026-12-24
 
 ### Added
@@ -217,7 +228,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Added the internal bridge that loads a character's data (name, animations, sprites, combat states) from `.def`/`.air`/`.sff`/`.cns` files via the `character` WebAssembly module, laying the groundwork for the viewer's upcoming screens.
 - Adopted the org's shared `web-ui-kit` design system: the app now uses its standard layout frame (toolbar + main content area) and design tokens, so upcoming screens will look and behave consistently with the rest of the OpenKakutou tools.
 
-[Unreleased]: https://github.com/openkakutou/character-viewer-web/compare/v0.25.0...HEAD
+[Unreleased]: https://github.com/openkakutou/character-viewer-web/compare/v0.26.0...HEAD
+[0.26.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.22.0...v0.23.0

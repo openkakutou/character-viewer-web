@@ -1,5 +1,7 @@
 import { attachListNavigation } from "@openkakutou/web-ui-kit";
 import { onLocaleChange, t } from "../i18n/i18n.ts";
+import type { RenderModelFrame } from "../model3d/model-renderer.ts";
+import { drawPose } from "../model3d/pose-frame.ts";
 import {
   LINK_SLOT,
   type SectionNavigation,
@@ -63,6 +65,8 @@ import type {
 } from "../wasm/types.ts";
 
 export interface CommandListOptions {
+  /** Draws a 3D frame's pose into the stage canvas. Defaults to the real three.js renderer (loaded on first use); injectable for testing: jsdom has no WebGL. */
+  renderModelFrame?: RenderModelFrame;
   /** Plays a sound of the character when the switch is on; absent, there is no switch. */
   soundEffects?: SoundEffects;
   /** How a name in this section opens what it names in another; absent, the names stay plain text. */
@@ -98,6 +102,8 @@ export interface CommandListHandle {
   pause(): void;
   /** The palette (an `.act` file's bytes, or `null` for each sprite's own) the frames decoded from now on are drawn with. */
   setPaletteOverride(overridePaletteBytes: Uint8Array | null): void;
+  /** The palette slot (counting from 1) a 3D character's model is drawn in: its `palN` material variant. */
+  setPaletteSlot(slot: number): void;
   /** Whether the character has this state. */
   hasState(number: number): boolean;
   /** Opens the list of states on one named in another section, chooses it and puts it in sight; false if there is none. */
@@ -107,6 +113,7 @@ export interface CommandListHandle {
 const noopHandle: CommandListHandle = {
   pause() {},
   setPaletteOverride() {},
+  setPaletteSlot() {},
   hasState: () => false,
   showState: () => false,
 };
@@ -238,6 +245,8 @@ export function renderCommandList(
   const data: CharacterData = character;
 
   let activeOverride: Uint8Array | null = null;
+  let paletteSlot = 1;
+  const characterNonNull: CharacterData = character;
   const resolvePixels =
     options.resolveSpritePixels ?? defaultResolveSpritePixels;
   const drawPixels = options.drawPixels ?? defaultDrawStagePixels;
@@ -441,10 +450,50 @@ export function renderCommandList(
     status.className = "command-list__status command-list__status--error";
   }
 
+  /** A 3D frame: the model drawn in the pose. */
+  function showPoseFrame(frame: Frame, token: number): void {
+    if (canvas.hidden) {
+      previewStatusKind = "loading";
+      status.textContent = t("commandList.loading", "Loading…");
+      status.className = "command-list__status";
+    }
+    drawPose(
+      canvas,
+      characterNonNull,
+      frame,
+      1,
+      paletteSlot,
+      () => token === selectionToken,
+      options.renderModelFrame,
+    )
+      .then(() => {
+        if (token !== selectionToken) return; // superseded by a later trigger
+        canvas.hidden = false;
+        if (needsFit) {
+          needsFit = false;
+          viewportFit.fit();
+        }
+        previewStatusKind = "shown";
+        status.textContent = "";
+        status.className = "command-list__status";
+      })
+      .catch((err: unknown) => {
+        showDecodeError(
+          token,
+          err instanceof Error ? err.message : String(err),
+        );
+      });
+  }
+
   function showFrame(): void {
     const frame = currentFrame();
     if (!frame) return;
     const token = ++selectionToken;
+
+    if (frame.pose !== undefined) {
+      showPoseFrame(frame, token);
+      return;
+    }
 
     if (isBlankFrame(frame)) {
       canvas.hidden = true;
@@ -1426,6 +1475,9 @@ export function renderCommandList(
   return {
     setPaletteOverride(overridePaletteBytes) {
       activeOverride = overridePaletteBytes;
+    },
+    setPaletteSlot(slot) {
+      paletteSlot = slot;
     },
     hasState: (number) => stateByNumber.has(number),
     showState(number) {

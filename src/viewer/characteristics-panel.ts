@@ -158,6 +158,10 @@ function buildFilesSection(character: CharacterData): HTMLElement | null {
       value: character.spriteFile,
     },
     {
+      label: t("characteristicsPanel.modelFileLabel", "Model file"),
+      value: character.model ?? "",
+    },
+    {
       label: t("characteristicsPanel.animationFileLabel", "Animation file"),
       value: character.animationFile,
     },

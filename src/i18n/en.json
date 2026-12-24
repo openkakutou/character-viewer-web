@@ -60,7 +60,8 @@
     "errorBridge": "Could not load character: {{message}}",
     "errorReferenceMissingKind": "The selected .def doesn't reference a {{kind}} file at all.",
     "errorReferenceNotFound": "The selected .def references \"{{name}}\" for its {{kind}} file, but that file wasn't found anywhere in the selected folder.",
-    "errorReferenceAmbiguous": "The selected .def references \"{{name}}\" for its {{kind}} file, but {{count}} files in the folder share that name — could not tell which one to use."
+    "errorReferenceAmbiguous": "The selected .def references \"{{name}}\" for its {{kind}} file, but {{count}} files in the folder share that name — could not tell which one to use.",
+    "loadingLabel": "Loading the character"
   },
   "characteristicsPanel": {
     "authorLabel": "Author: {{name}}",
@@ -83,7 +84,8 @@
     "stateFileError": "could not be parsed: {{message}}",
     "stateFileUnreadable": "could not be read: {{message}}",
     "stateFileAmbiguous": "none read, {{count}} files share this name: {{files}}",
-    "two": "two"
+    "two": "two",
+    "modelFileLabel": "Model file"
   },
   "spriteBrowser": {
     "heading": "Sprites ({{count}})",
@@ -93,7 +95,10 @@
     "loading": "Loading…",
     "selectHint": "Select a sprite to preview it.",
     "tooltipGroupLabel": "What is a sprite group?",
-    "tooltipGroupText": "Sprites sharing the same group index in the .sff sheet."
+    "tooltipGroupText": "Sprites sharing the same group index in the .sff sheet.",
+    "modelNoteHeading": "No sprite sheet",
+    "modelNote": "The body of this character is the 3D model {{model}} ({{clips}} animation clips, {{variants}} palette variants). Its Animation section plays the model.",
+    "modelNoteEffects": "The body of this character is the 3D model {{model}}: these sprites are the effects drawn beside it."
   },
   "palettePicker": {
     "heading": "Palette",
@@ -105,7 +110,7 @@
     "uploadLabel": "Load palette override (.act)",
     "resetButton": "Reset to character's own palette",
     "statusUsingOwn": "Using each sprite's own palette.",
-    "statusActiveOverride": "Active palette override: {{fileName}}.",
+    "statusActiveOverride": "Palette in use: {{fileName}}.",
     "statusChecking": "Checking…",
     "errorReadFile": "Could not read the selected file.",
     "tooltipOverrideLabel": "What is a palette override?",
@@ -114,9 +119,12 @@
     "reasonAmbiguous": "several files with this name in the folder",
     "swatchesEmpty": "Each sprite uses its own palette. Load a palette file to see its 256 colours.",
     "swatchesLabel": "The 256 colours of the active palette",
-    "previewLabel": "Preview of the character with the active palette"
+    "previewLabel": "Preview of the character with the active palette",
+    "variantsNone": "The model has no palette variant: it is drawn with its own materials.",
+    "variantsInUse": "Model drawn in {{name}}."
   },
   "animationPlayer": {
+    "facingLabel": "Facing left",
     "heading": "Animation",
     "description": "Play, step and loop any animation frame by frame, with its collision boxes.",
     "empty": "No animations found.",

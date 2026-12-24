@@ -27,6 +27,8 @@ import { defaultDrawPixels } from "./sprite-browser.ts";
 import { createViewportFit } from "./viewport-fit.ts";
 
 export interface PalettePickerOptions {
+  /** Called with the slot (counting from 1) of the palette variant picked for a 3D character's model. */
+  onPaletteSlotChange?: (slot: number) => void;
   /** Called with the newly validated override bytes, or `null` on reset — the caller (`app`) forwards this to the sprite browser's and animation player's own `setPaletteOverride`. */
   onPaletteChange: (overridePaletteBytes: Uint8Array | null) => void;
   /** Every file of the folder the character was loaded from: the palette files the character names are looked up in it. Defaults to none (every named file then shows as missing). */
@@ -224,6 +226,53 @@ export function renderPalettePicker(
     referencedPanel.appendChild(list);
   }
 
+  // A 3D character's model has its own palettes: the `palN` material variants.
+  const variantsPanel = document.createElement("wuik-panel");
+  variantsPanel.className = "palette-picker__variants";
+  const variantsStatus = document.createElement("p");
+  variantsStatus.className = "palette-picker__variants-status";
+  const variantButtons: { slot: number; button: HTMLElement }[] = [];
+  let variantSlot = 1;
+  function paintVariants(): void {
+    for (const entry of variantButtons) {
+      entry.button.toggleAttribute("pressed", entry.slot === variantSlot);
+    }
+    variantsStatus.textContent =
+      variantButtons.length === 0
+        ? t(
+            "palettePicker.variantsNone",
+            "The model has no palette variant: it is drawn with its own materials.",
+          )
+        : t("palettePicker.variantsInUse", "Model drawn in {{name}}.", {
+            name: `pal${variantSlot}`,
+          });
+  }
+  const model3d = characterNonNull.model3d;
+  if (model3d !== undefined) {
+    const list = document.createElement("ul");
+    list.className = "palette-picker__referenced-names";
+    for (const name of model3d.info.variants) {
+      const match = /^pal(\d+)$/i.exec(name);
+      if (match === null) continue;
+      const slot = Number(match[1]);
+      const item = document.createElement("li");
+      const button = document.createElement("wuik-button");
+      button.className = "palette-picker__variant";
+      button.setAttribute("variant", "secondary");
+      button.textContent = name;
+      button.addEventListener("click", () => {
+        variantSlot = slot;
+        paintVariants();
+        options.onPaletteSlotChange?.(slot);
+      });
+      item.appendChild(button);
+      list.appendChild(item);
+      variantButtons.push({ slot, button });
+    }
+    variantsPanel.append(variantsStatus, list);
+    paintVariants();
+  }
+
   const uploadButton = document.createElement("wuik-file-button");
   uploadButton.className = "palette-picker__upload-button";
   uploadButton.setAttribute("accept", ".act");
@@ -284,7 +333,11 @@ export function renderPalettePicker(
   workbench.append(previewViewport, controls);
   overridePanel.appendChild(workbench);
 
-  panel.append(header, referencedPanel, overridePanel);
+  if (model3d !== undefined) {
+    panel.append(header, variantsPanel, referencedPanel, overridePanel);
+  } else {
+    panel.append(header, referencedPanel, overridePanel);
+  }
   root.appendChild(panel);
 
   // The palette the character is drawn with before anyone picks another: the
@@ -314,7 +367,7 @@ export function renderPalettePicker(
     status.textContent = activeFileName
       ? t(
           "palettePicker.statusActiveOverride",
-          "Active palette override: {{fileName}}.",
+          "Palette in use: {{fileName}}.",
           {
             fileName: activeFileName,
           },

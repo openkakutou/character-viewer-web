@@ -46,3 +46,7 @@ A `<wuik-section-header>` ("Sprites (n)", one sentence, the beginner-mode info i
 - **Announcements:** unchanged.
 - **Contrast & targets:** unchanged, already AA.
 - **Motion:** none.
+
+## 3D characters (item 027)
+
+A note says what the sheet is: "No sprite sheet" and the model with its clip and variant counts, or, when there are sprites, that they are the effects drawn beside the model. A model that cannot be read says why.

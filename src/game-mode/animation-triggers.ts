@@ -1,4 +1,6 @@
 import { onLocaleChange, t } from "../i18n/i18n.ts";
+import type { RenderModelFrame } from "../model3d/model-renderer.ts";
+import { drawPose } from "../model3d/pose-frame.ts";
 import { setSectionHeader } from "../shell/section-header.ts";
 import { composeAnimationBox } from "../viewer/animation-box.ts";
 import type { AnimationBox } from "../viewer/animation-box.ts";
@@ -33,6 +35,8 @@ import {
 import type { Animation, CharacterData, Frame, Sprite } from "../wasm/types.ts";
 
 export interface AnimationTriggersOptions {
+  /** Draws a 3D frame's pose into the stage canvas. Defaults to the real three.js renderer (loaded on first use); injectable for testing: jsdom has no WebGL. */
+  renderModelFrame?: RenderModelFrame;
   /** Decodes sprite pixels. Defaults to the real WASM bridge; injectable for testing. */
   resolveSpritePixels?: (
     sffBytes: Uint8Array,
@@ -63,11 +67,14 @@ export interface AnimationTriggersHandle {
   pause(): void;
   /** The palette (an `.act` file's bytes, or `null` for each sprite's own) the frames decoded from now on are drawn with. */
   setPaletteOverride(overridePaletteBytes: Uint8Array | null): void;
+  /** The palette slot (counting from 1) a 3D character's model is drawn in: its `palN` material variant. */
+  setPaletteSlot(slot: number): void;
 }
 
 const noopHandle: AnimationTriggersHandle = {
   pause() {},
   setPaletteOverride() {},
+  setPaletteSlot() {},
 };
 
 /**
@@ -106,6 +113,8 @@ export function renderAnimationTriggers(
   const sffBytesNonNull: Uint8Array = sffBytes;
 
   let activeOverride: Uint8Array | null = null;
+  let paletteSlot = 1;
+  const characterNonNull: CharacterData = character;
   const resolvePixels =
     options.resolveSpritePixels ?? defaultResolveSpritePixels;
   const drawPixels = options.drawPixels ?? defaultDrawStagePixels;
@@ -220,10 +229,50 @@ export function renderAnimationTriggers(
       "animation-triggers__status animation-triggers__status--error";
   }
 
+  /** A 3D frame: the model drawn in the pose. */
+  function showPoseFrame(frame: Frame, token: number): void {
+    if (canvas.hidden) {
+      previewStatusKind = "loading";
+      status.textContent = t("animationTriggers.loading", "Loading…");
+      status.className = "animation-triggers__status";
+    }
+    drawPose(
+      canvas,
+      characterNonNull,
+      frame,
+      1,
+      paletteSlot,
+      () => token === selectionToken,
+      options.renderModelFrame,
+    )
+      .then(() => {
+        if (token !== selectionToken) return; // superseded by a later trigger
+        canvas.hidden = false;
+        if (needsFit) {
+          needsFit = false;
+          viewportFit.fit();
+        }
+        previewStatusKind = "shown";
+        status.textContent = "";
+        status.className = "animation-triggers__status";
+      })
+      .catch((err: unknown) => {
+        showDecodeError(
+          token,
+          err instanceof Error ? err.message : String(err),
+        );
+      });
+  }
+
   function showFrame(): void {
     const frame = currentFrame();
     if (!frame) return;
     const token = ++selectionToken;
+
+    if (frame.pose !== undefined) {
+      showPoseFrame(frame, token);
+      return;
+    }
 
     if (isBlankFrame(frame)) {
       canvas.hidden = true;
@@ -434,6 +483,9 @@ export function renderAnimationTriggers(
     pause: stopPlayback,
     setPaletteOverride(overridePaletteBytes) {
       activeOverride = overridePaletteBytes;
+    },
+    setPaletteSlot(slot) {
+      paletteSlot = slot;
     },
   };
 }

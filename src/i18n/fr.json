@@ -60,7 +60,8 @@
     "errorBridge": "Impossible de charger le personnage : {{message}}",
     "errorReferenceMissingKind": "Le fichier .def sélectionné ne référence aucun fichier {{kind}}.",
     "errorReferenceNotFound": "Le fichier .def sélectionné référence « {{name}} » pour son fichier {{kind}}, mais ce fichier est introuvable dans le dossier sélectionné.",
-    "errorReferenceAmbiguous": "Le fichier .def sélectionné référence « {{name}} » pour son fichier {{kind}}, mais {{count}} fichiers du dossier partagent ce nom — impossible de déterminer lequel utiliser."
+    "errorReferenceAmbiguous": "Le fichier .def sélectionné référence « {{name}} » pour son fichier {{kind}}, mais {{count}} fichiers du dossier partagent ce nom — impossible de déterminer lequel utiliser.",
+    "loadingLabel": "Chargement du personnage"
   },
   "characteristicsPanel": {
     "authorLabel": "Auteur : {{name}}",
@@ -83,7 +84,8 @@
     "stateFileError": "n'a pas pu être analysé : {{message}}",
     "stateFileUnreadable": "n'a pas pu être lu : {{message}}",
     "stateFileAmbiguous": "aucun lu, {{count}} fichiers portent ce nom : {{files}}",
-    "two": "deux"
+    "two": "deux",
+    "modelFileLabel": "Fichier de modèle"
   },
   "spriteBrowser": {
     "heading": "Sprites ({{count}})",
@@ -93,7 +95,10 @@
     "loading": "Chargement…",
     "selectHint": "Sélectionnez un sprite pour l'afficher.",
     "tooltipGroupLabel": "Qu'est-ce qu'un groupe de sprites ?",
-    "tooltipGroupText": "Des sprites partageant le même index de groupe dans la feuille .sff."
+    "tooltipGroupText": "Des sprites partageant le même index de groupe dans la feuille .sff.",
+    "modelNoteHeading": "Aucune planche de sprites",
+    "modelNote": "Le corps de ce personnage est le modèle 3D {{model}} ({{clips}} animations, {{variants}} variantes de palette). Sa section Animation joue le modèle.",
+    "modelNoteEffects": "Le corps de ce personnage est le modèle 3D {{model}} : ces sprites sont les effets dessinés à côté."
   },
   "palettePicker": {
     "heading": "Palette",
@@ -105,7 +110,7 @@
     "uploadLabel": "Charger une palette de remplacement (.act)",
     "resetButton": "Revenir à la palette d'origine du personnage",
     "statusUsingOwn": "Utilisation de la palette propre à chaque sprite.",
-    "statusActiveOverride": "Palette de remplacement active : {{fileName}}.",
+    "statusActiveOverride": "Palette utilisée : {{fileName}}.",
     "statusChecking": "Vérification…",
     "errorReadFile": "Impossible de lire le fichier sélectionné.",
     "tooltipOverrideLabel": "Qu'est-ce qu'une palette de remplacement ?",
@@ -114,9 +119,12 @@
     "reasonAmbiguous": "plusieurs fichiers de ce nom dans le dossier",
     "swatchesEmpty": "Chaque sprite utilise sa propre palette. Chargez un fichier de palette pour voir ses 256 couleurs.",
     "swatchesLabel": "Les 256 couleurs de la palette active",
-    "previewLabel": "Aperçu du personnage avec la palette active"
+    "previewLabel": "Aperçu du personnage avec la palette active",
+    "variantsNone": "Le modèle n'a aucune variante de palette : il est dessiné avec ses propres matériaux.",
+    "variantsInUse": "Modèle dessiné en {{name}}."
   },
   "animationPlayer": {
+    "facingLabel": "Tourné vers la gauche",
     "heading": "Animation",
     "description": "Lisez, avancez image par image et bouclez n'importe quelle animation, avec ses boîtes de collision.",
     "empty": "Aucune animation trouvée.",

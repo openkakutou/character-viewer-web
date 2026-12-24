@@ -94,6 +94,68 @@ describe("renderSpriteBrowser", () => {
     expect(root.children).toHaveLength(0);
   });
 
+  describe("a 3D character", () => {
+    const model3d = {
+      bytes: new Uint8Array([1]),
+      info: {
+        clips: [
+          { name: "a", duration: 1 },
+          { name: "b", duration: 1 },
+        ],
+        variants: ["pal1", "pal2"],
+        character: { scale: 1, groundOrigin: [0, 0, 0], rootBone: "r" },
+      },
+    } as unknown as CharacterData["model3d"];
+
+    it("says what the sprite sheet is when there is none: the body is the model", () => {
+      const root = document.createElement("div");
+      renderSpriteBrowser(
+        root,
+        { ...characterWithSprites(), sprites: [], model: "hero.glb", model3d },
+        sffBytes,
+      );
+      const note = root.querySelector(".sprite-browser__model-note");
+      expect(note?.tagName).toBe("WUIK-EMPTY-STATE");
+      expect(note?.getAttribute("heading")).toBe("No sprite sheet");
+      expect(note?.textContent).toBe(
+        "The body of this character is the 3D model hero.glb (2 animation clips, 2 palette variants). Its Animation section plays the model.",
+      );
+      expect(root.querySelector(".sprite-browser__empty")).toBeNull();
+    });
+
+    it("says the sprites it has are effects drawn beside the model", () => {
+      const root = document.createElement("div");
+      renderSpriteBrowser(
+        root,
+        { ...characterWithSprites(), model: "hero.glb", model3d },
+        sffBytes,
+      );
+      expect(
+        root.querySelector(".sprite-browser__model-note")?.textContent,
+      ).toBe(
+        "The body of this character is the 3D model hero.glb: these sprites are the effects drawn beside it.",
+      );
+      expect(root.querySelector(".sprite-browser__list")).not.toBeNull();
+    });
+
+    it("says the model could not be read, when it could not", () => {
+      const root = document.createElement("div");
+      renderSpriteBrowser(
+        root,
+        {
+          ...characterWithSprites(),
+          sprites: [],
+          model: "hero.glb",
+          model3dError: "The model hero.glb is not in the folder.",
+        },
+        sffBytes,
+      );
+      expect(
+        root.querySelector(".sprite-browser__model-note")?.textContent,
+      ).toBe("The model hero.glb is not in the folder.");
+    });
+  });
+
   it("shows an explicit empty state for a character with no sprites", () => {
     const root = document.createElement("div");
     const character: CharacterData = {

@@ -26,6 +26,7 @@ pal1 = kfm1.act
       animationFile: "kfm.air",
       constantsFile: "kfm.cns",
       commandFile: "kfm.cmd",
+      modelFile: "",
     });
   });
 
@@ -41,6 +42,7 @@ CNS = kfm.CNS
       animationFile: "kfm.AIR",
       constantsFile: "kfm.CNS",
       commandFile: "",
+      modelFile: "",
     });
   });
 
@@ -55,6 +57,7 @@ anim = kfm.air
       animationFile: "kfm.air",
       constantsFile: "",
       commandFile: "",
+      modelFile: "",
     });
   });
 
@@ -68,6 +71,7 @@ name = "No Files Section"
       animationFile: "",
       constantsFile: "",
       commandFile: "",
+      modelFile: "",
     });
   });
 
@@ -142,25 +146,29 @@ st = ok.cns
   });
 });
 
+describe("parseDefFileReferences: the model of a 3D character", () => {
+  it("reads the model key, and leaves it empty for a sprite character", () => {
+    const withModel = "[Files]\nanim = a.air\nmodel = hero.glb ; the body\n";
+    expect(parseDefFileReferences(withModel).modelFile).toBe("hero.glb");
+    expect(parseDefFileReferences("[Files]\nsprite = a.sff\n").modelFile).toBe(
+      "",
+    );
+  });
+});
+
 describe("defaultPaletteFile", () => {
-  it("is the palette the player one slot is given: the first of pal.defaults, whatever order the pal keys are written in", () => {
+  it("is palette 1, whatever order the pal keys are written in and whatever pal.defaults says", () => {
     const def = `[Info]
 Pal.Defaults = 4, 5, 6
 [Files]
 pal5 = act/e.act
-pal4 = act/d.act ; the default
-pal1 = act/a.act`;
-    expect(defaultPaletteFile(def)).toBe("act/d.act");
+pal4 = act/d.act
+PAL1 = act/a.act ; the first one`;
+    expect(defaultPaletteFile(def)).toBe("act/a.act");
   });
 
-  it("is palette 1 when the .def lists no default, whatever its place in the file", () => {
-    const def = "[Files]\npal2 = b.act\nPAL1 = a.act\n";
-    expect(defaultPaletteFile(def)).toBe("a.act");
-  });
-
-  it("rolls over to the lowest numbered palette when the wanted one is not named", () => {
-    const def =
-      "[Info]\npal.defaults = 3\n[Files]\npal7 = g.act\npal2 = b.act\n";
+  it("rolls over to the lowest numbered palette when palette 1 is not named", () => {
+    const def = "[Files]\npal7 = g.act\npal2 = b.act\n";
     expect(defaultPaletteFile(def)).toBe("b.act");
   });
 

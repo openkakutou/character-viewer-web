@@ -542,6 +542,11 @@ export function renderWorkspaceShell(
         animationTriggers.setPaletteOverride(overridePaletteBytes);
         commandList.setPaletteOverride(overridePaletteBytes);
       },
+      onPaletteSlotChange: (slot) => {
+        animationPlayer.setPaletteSlot(slot);
+        animationTriggers.setPaletteSlot(slot);
+        commandList.setPaletteSlot(slot);
+      },
     });
 
     handles = {

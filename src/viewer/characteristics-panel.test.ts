@@ -237,6 +237,21 @@ describe("renderCharacteristicsPanel", () => {
     expect(headerOf(root)?.hasAttribute("description")).toBe(false);
   });
 
+  it("names the model of a 3D character among its files, in place of a sprite file it may not have", () => {
+    const root = document.createElement("div");
+    renderCharacteristicsPanel(
+      root,
+      characterWith({ animationFile: "hero.air", model: "models/hero.glb" }),
+    );
+    const entries = Array.from(
+      root.querySelectorAll(".characteristics-panel__files-item"),
+    ).map((el) => el.textContent);
+    expect(entries).toEqual([
+      "Model file: hero.glb",
+      "Animation file: hero.air",
+    ]);
+  });
+
   it("displays referenced file metadata as labeled, basename-only entries", () => {
     const root = document.createElement("div");
     const character = characterWith({

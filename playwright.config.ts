@@ -29,6 +29,9 @@ export default defineConfig({
     // A baseline fails from 2 pixels in 10,000; the toolbar's version has a
     // fixed width in a screenshot, so a release moves nothing beside it.
     expect: {
+      // The model of a 3D character is drawn by software WebGL in the
+      // container, and the page loads a folder through the real picker.
+      timeout: 15_000,
       toHaveScreenshot: {
         maxDiffPixelRatio: 0.0002,
         stylePath: "./tests/visual/screenshot.css",

@@ -635,4 +635,67 @@ describe("renderPalettePicker", () => {
       expect(onPaletteChange).not.toHaveBeenCalled();
     });
   });
+  describe("a 3D character's palette variants", () => {
+    function model(variants: string[]) {
+      return {
+        bytes: new Uint8Array([1]),
+        info: {
+          clips: [],
+          variants,
+          character: { scale: 1, groundOrigin: [0, 0, 0], rootBone: "r" },
+        },
+      } as unknown as CharacterData["model3d"];
+    }
+
+    it("offers each variant of the model by its name, and tells the slot picked", () => {
+      const onPaletteSlotChange = vi.fn();
+      const root = document.createElement("div");
+      renderPalettePicker(
+        root,
+        fixtureCharacter({ model3d: model(["pal1", "pal2"]) }),
+        sffBytes,
+        { onPaletteChange: vi.fn(), onPaletteSlotChange },
+      );
+      const buttons = [
+        ...root.querySelectorAll<HTMLElement>(".palette-picker__variant"),
+      ];
+      expect(buttons.map((b) => b.textContent)).toEqual(["pal1", "pal2"]);
+      expect(buttons[0]?.hasAttribute("pressed")).toBe(true);
+
+      buttons[1]?.click();
+
+      expect(onPaletteSlotChange).toHaveBeenCalledWith(2);
+      expect(buttons[1]?.hasAttribute("pressed")).toBe(true);
+      expect(buttons[0]?.hasAttribute("pressed")).toBe(false);
+      expect(
+        root.querySelector(".palette-picker__variants-status")?.textContent,
+      ).toBe("Model drawn in pal2.");
+    });
+
+    it("says a model with no variant has only its own materials", () => {
+      const root = document.createElement("div");
+      renderPalettePicker(
+        root,
+        fixtureCharacter({ model3d: model([]) }),
+        sffBytes,
+        {
+          onPaletteChange: vi.fn(),
+        },
+      );
+      expect(root.querySelector(".palette-picker__variant")).toBeNull();
+      expect(
+        root.querySelector(".palette-picker__variants-status")?.textContent,
+      ).toBe(
+        "The model has no palette variant: it is drawn with its own materials.",
+      );
+    });
+
+    it("has no such part for a sprite character", () => {
+      const root = document.createElement("div");
+      renderPalettePicker(root, fixtureCharacter(), sffBytes, {
+        onPaletteChange: vi.fn(),
+      });
+      expect(root.querySelector(".palette-picker__variants")).toBeNull();
+    });
+  });
 });

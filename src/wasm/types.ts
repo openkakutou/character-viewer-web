@@ -3,6 +3,7 @@
 // Go-side `json:"..."` tags exactly — see `character`'s
 // .vibe/decisions/019-wasm-entrypoint-byte-buffer-loading-and-json-contract.md.
 // These are pure data types: no parsing/decoding logic lives here.
+import type { GlbInfo } from "../model3d/glb-info.ts";
 
 /** A frame's mirroring axis, matching the tokens used in `.air` files. */
 export type Flip = "" | "H" | "V" | "HV";
@@ -41,6 +42,8 @@ export interface Frame {
   blend: BlendMode;
   clsn1: ClsnBox[];
   clsn2: ClsnBox[];
+  /** Set on an OpenKakutou 3D frame (`Pose3D:`): the glTF clip and the tick of the pose. `group` and `image` are then -1. */
+  pose?: { clip: string; tick: number };
 }
 
 /** One `.air` `[Begin Action N]` block. */
@@ -196,6 +199,12 @@ export interface CharacterData {
   scripts?: { file: string; error?: string }[];
   /** One entry per state file of the `.def`, set by the folder loader; absent on a character loaded some other way. */
   stateFileReports?: StateFileReport[];
+  /** The `.def` `model` key (the glTF binary of a 3D character), empty for a sprite character. */
+  model?: string;
+  /** Set by the folder input for a 3D character: the model's bytes and what its JSON declares (clips, palette variants, placement). */
+  model3d?: { bytes: Uint8Array; info: GlbInfo };
+  /** Set by the folder input when a 3D character's model cannot be shown: why. */
+  model3dError?: string;
   /** Set by the folder input: the palette file (as the `.def` writes it) the character is drawn with before another is picked, `null` when the `.def` names none. */
   defaultPalette?: string | null;
   /** File paths referenced by the `.def`'s `[Files]` section for player-color variants (e.g. "kfm1.act") — metadata only, this app never has their bytes since it only loads the 4 required files. See the palette picker (item 006). */

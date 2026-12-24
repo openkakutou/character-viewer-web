@@ -279,13 +279,13 @@ describe("loadCharacterFromChosenDef / loadCharacterFromFolderFiles", () => {
       ...completeFolder().slice(1),
       gathered(
         "ryu/ryu.def",
-        `${defText()}pal3 = c.act\npal2 = b.act\n[Info]\npal.defaults = 3\n`,
+        `${defText()}pal3 = c.act\npal1 = a.act\n[Info]\npal.defaults = 3\n`,
       ),
     ];
     const withPalettes = await loadCharacterFromFolderFiles(files, testOptions);
     expect(withPalettes.status).toBe("success");
     if (withPalettes.status !== "success") throw new Error("expected success");
-    expect(withPalettes.character.defaultPalette).toBe("c.act");
+    expect(withPalettes.character.defaultPalette).toBe("a.act");
 
     const without = await loadCharacterFromFolderFiles(
       completeFolder(),
@@ -293,6 +293,78 @@ describe("loadCharacterFromChosenDef / loadCharacterFromFolderFiles", () => {
     );
     if (without.status !== "success") throw new Error("expected success");
     expect(without.character.defaultPalette).toBeNull();
+  });
+
+  describe("a 3D character", () => {
+    const mannequinDir = path.resolve(
+      import.meta.dirname,
+      "..",
+      "model3d",
+      "testdata",
+      "mannequin",
+    );
+
+    function mannequinFolder(skip: string[] = []): GatheredFile[] {
+      return [
+        "mannequin.def",
+        "mannequin.air",
+        "mannequin.cns",
+        "mannequin.cmd",
+        "mannequin.glb",
+      ]
+        .filter((name) => !skip.includes(name))
+        .map((name) =>
+          gathered(
+            `mannequin/${name}`,
+            new Uint8Array(readFileSync(path.join(mannequinDir, name))),
+          ),
+        );
+    }
+
+    it("loads without a sprite sheet, with its poses and its model read", async () => {
+      const result = await loadCharacterFromFolderFiles(
+        mannequinFolder(),
+        testOptions,
+      );
+      expect(result.status).toBe("success");
+      if (result.status !== "success") throw new Error("expected success");
+      expect(result.character.model).toBe("mannequin.glb");
+      expect(result.character.animations[0]?.frames[0]?.pose).toEqual({
+        clip: "Fight_Idle_Loop",
+        tick: 0,
+      });
+      expect(result.character.model3d?.info.clips.length).toBeGreaterThan(20);
+      expect(result.character.model3d?.info.variants).toEqual(["pal1", "pal2"]);
+      expect(result.character.model3dError).toBeUndefined();
+    });
+
+    it("says why the model cannot be shown when the file is not in the folder, and still loads", async () => {
+      const result = await loadCharacterFromFolderFiles(
+        mannequinFolder(["mannequin.glb"]),
+        testOptions,
+      );
+      expect(result.status).toBe("success");
+      if (result.status !== "success") throw new Error("expected success");
+      expect(result.character.model3d).toBeUndefined();
+      expect(result.character.model3dError).toBe(
+        "The model mannequin.glb is not in the folder.",
+      );
+    });
+
+    it("says why when the model is not a glb", async () => {
+      const files = [
+        ...mannequinFolder(["mannequin.glb"]),
+        gathered(
+          "mannequin/mannequin.glb",
+          "not a glb at all, but long enough",
+        ),
+      ];
+      const result = await loadCharacterFromFolderFiles(files, testOptions);
+      if (result.status !== "success") throw new Error("expected success");
+      expect(result.character.model3dError).toBe(
+        "The model mannequin.glb could not be read: not a glb file",
+      );
+    });
   });
 
   it("reports no state file for a .def that names none", async () => {

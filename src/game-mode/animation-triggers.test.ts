@@ -579,4 +579,44 @@ describe("renderAnimationTriggers", () => {
 
     expect(resolveSpritePixels.mock.calls[0]?.[2]).toBe(palette);
   });
+
+  it("plays a 3D character's animation with its model, in the palette slot it was given", async () => {
+    const root = document.createElement("div");
+    const renderModelFrame = vi.fn().mockResolvedValue(undefined);
+    const resolveSpritePixels = vi.fn();
+    const character = characterWithAnimations([
+      {
+        number: 0,
+        frames: [
+          frame({ group: -1, image: -1, pose: { clip: "idle", tick: 3 } }),
+        ],
+        loopStart: 0,
+      },
+    ]);
+    character.model3d = {
+      bytes: new Uint8Array([1]),
+      info: {
+        clips: [],
+        variants: ["pal1", "pal2"],
+        character: { scale: 1, groundOrigin: [0, 0, 0], rootBone: "r" },
+      },
+    };
+    const handle = renderAnimationTriggers(root, character, sffBytes, {
+      renderModelFrame,
+      resolveSpritePixels,
+    });
+    handle.setPaletteSlot(2);
+
+    root.querySelector<HTMLElement>("wuik-list-row")?.click();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(renderModelFrame).toHaveBeenCalledTimes(1);
+    expect(renderModelFrame.mock.calls[0]?.[2]).toEqual({
+      clip: "idle",
+      tick: 3,
+      facing: 1,
+      paletteSlot: 2,
+    });
+    expect(resolveSpritePixels).not.toHaveBeenCalled();
+  });
 });

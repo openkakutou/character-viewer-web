@@ -3,6 +3,9 @@ import {
   renderGifExportControls,
 } from "../export/gif-export.ts";
 import { onLocaleChange, t } from "../i18n/i18n.ts";
+import type { Facing } from "../model3d/model-pose.ts";
+import type { RenderModelFrame } from "../model3d/model-renderer.ts";
+import { drawPose, poseClsnOverlay } from "../model3d/pose-frame.ts";
 import { createInfoTooltip } from "../preferences/info-tooltip.ts";
 import {
   LINK_SLOT,
@@ -165,6 +168,8 @@ function defaultDrawClsnOverlay(
 }
 
 export interface AnimationPlayerOptions {
+  /** Draws a 3D frame's pose into the stage canvas. Defaults to the real three.js renderer (loaded on first use); injectable for testing: jsdom has no WebGL. */
+  renderModelFrame?: RenderModelFrame;
   /** Plays a sound of the character when the switch is on; absent, there is no switch. */
   soundEffects?: SoundEffects;
   /** How a name in this section opens what it names in another; absent, the names stay plain text. */
@@ -205,6 +210,8 @@ export interface AnimationPlayerOptions {
 export interface AnimationPlayerHandle {
   /** Re-resolves the current frame with `overridePaletteBytes`, and applies it to every future frame resolve until changed again. */
   setPaletteOverride(overridePaletteBytes: Uint8Array | null): void;
+  /** The palette slot (counting from 1) a 3D character's model is drawn in: its `palN` material variant. */
+  setPaletteSlot(slot: number): void;
   /**
    * Stops playback at the current frame, same as pressing Pause — a no-op
    * if playback isn't running. Used by the workspace shell (backlog item
@@ -222,6 +229,7 @@ export interface AnimationPlayerHandle {
 
 const noopHandle: AnimationPlayerHandle = {
   setPaletteOverride() {},
+  setPaletteSlot() {},
   pause() {},
   hasAnimation: () => false,
   showAnimation: () => false,
@@ -380,6 +388,18 @@ export function renderAnimationPlayer(
   );
   soundsSwitch.onChange((on) => cues.setEnabled(on));
 
+  // A 3D character's body turns around instead of being mirrored: a switch
+  // shows it facing left, with its collision boxes mirrored the same way.
+  const facingSwitch = document.createElement("wuik-switch");
+  facingSwitch.className = "animation-player__facing";
+  facingSwitch.setAttribute(
+    "label",
+    t("animationPlayer.facingLabel", "Facing left"),
+  );
+  const facingWrapper = document.createElement("div");
+  facingWrapper.className = "animation-player__toggle";
+  facingWrapper.appendChild(facingSwitch);
+
   controls.append(
     playPauseButton,
     stepButton,
@@ -387,6 +407,9 @@ export function renderAnimationPlayer(
     collisionWrapper,
     frameCounter,
   );
+  if (character.model3d !== undefined) {
+    controls.insertBefore(facingWrapper, frameCounter);
+  }
 
   const stage = document.createElement("wuik-viewport");
   stage.className = "animation-player__stage";
@@ -442,6 +465,8 @@ export function renderAnimationPlayer(
   let playing = false;
   let looping = false;
   let showClsn = false;
+  let facing: Facing = 1;
+  let paletteSlot = 1;
   let timer: ReturnType<typeof setTimeout> | null = null;
   rebuildBox();
   // Guards against a slower, superseded decode overwriting a newer frame's
@@ -486,6 +511,7 @@ export function renderAnimationPlayer(
     stepButton.toggleAttribute("disabled", playing);
   }
 
+  const characterNonNull: CharacterData = character;
   const allStates = character.stateDefs;
   const statesOfAnimation = statesByAnimation(allStates);
   planCuesFor(currentAnimation);
@@ -586,10 +612,60 @@ export function renderAnimationPlayer(
       "animation-player__preview-status animation-player__preview-status--error";
   }
 
+  /** A 3D frame: the model drawn in the pose, the boxes over it. */
+  function showPoseFrame(frame: Frame, token: number): void {
+    if (canvas.hidden) {
+      previewStatusKind = "loading";
+      status.textContent = t("animationPlayer.loading", "Loading…");
+      status.className = "animation-player__preview-status";
+    }
+    drawPose(
+      canvas,
+      characterNonNull,
+      frame,
+      facing,
+      paletteSlot,
+      () => token === selectionToken,
+      options.renderModelFrame,
+    )
+      .then(() => {
+        if (token !== selectionToken) return; // superseded by a later frame
+        canvas.hidden = false;
+        if (needsFit) {
+          needsFit = false;
+          viewportFit.fit();
+        }
+        previewStatusKind = "shown";
+        status.textContent = "";
+        status.className = "animation-player__preview-status";
+        if (showClsn) {
+          const overlay = poseClsnOverlay(frame, facing);
+          drawClsnOverlay(
+            canvas,
+            overlay.clsn1,
+            overlay.clsn2,
+            overlay.axisX,
+            overlay.axisY,
+          );
+        }
+      })
+      .catch((err: unknown) => {
+        showDecodeError(
+          token,
+          err instanceof Error ? err.message : String(err),
+        );
+      });
+  }
+
   function showFrame(): void {
     updateFrameCounter();
     const frame = currentFrame();
     const token = ++selectionToken;
+
+    if (frame.pose !== undefined) {
+      showPoseFrame(frame, token);
+      return;
+    }
 
     if (isBlankFrame(frame)) {
       canvas.hidden = true;
@@ -759,6 +835,13 @@ export function renderAnimationPlayer(
     looping = (event as CustomEvent<{ checked: boolean }>).detail.checked;
   });
 
+  facingSwitch.addEventListener("wuik-change", (event) => {
+    facing = (event as CustomEvent<{ checked: boolean }>).detail.checked
+      ? -1
+      : 1;
+    showFrame();
+  });
+
   collisionSwitch.addEventListener("wuik-change", (event) => {
     showClsn = (event as CustomEvent<{ checked: boolean }>).detail.checked;
     rebuildBox();
@@ -799,6 +882,10 @@ export function renderAnimationPlayer(
       "label",
       t("animationPlayer.collisionLabel", "Show collision boxes"),
     );
+    facingSwitch.setAttribute(
+      "label",
+      t("animationPlayer.facingLabel", "Facing left"),
+    );
     clsnTooltip.setText(
       t(
         "animationPlayer.tooltipClsnText",
@@ -829,6 +916,10 @@ export function renderAnimationPlayer(
   return {
     setPaletteOverride(overridePaletteBytes) {
       activeOverride = overridePaletteBytes;
+      showFrame();
+    },
+    setPaletteSlot(slot) {
+      paletteSlot = slot;
       showFrame();
     },
     pause: pausePlayback,

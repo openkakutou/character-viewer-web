@@ -1,3 +1,4 @@
+import { parseGlbInfo } from "../model3d/glb-info.ts";
 // Pure, DOM-free logic for a folder-based character load (backlog item
 // 015): given the files gathered from a folder selection/drop (see
 // ./folder-entries.ts), finds the character's `.def` entry point, learns
@@ -296,6 +297,43 @@ async function readOptionalCommandFile(
 }
 
 /**
+ * Reads the `.glb` a 3D character names and what its JSON declares, and puts
+ * them on the character; when it cannot be, says why instead (the character
+ * still loads, and its sections say the model is missing).
+ */
+async function attachModel(
+  character: CharacterData,
+  modelFile: string,
+  files: readonly GatheredFile[],
+  readFileBytes: (file: File) => Promise<Uint8Array>,
+): Promise<void> {
+  if (modelFile === "") return;
+  const resolution = resolveReferencedFile(modelFile, files);
+  if (resolution.status === "ambiguous") {
+    character.model3dError = `${resolution.candidates.length} files are named ${modelFile}, so none was read.`;
+    return;
+  }
+  if (resolution.status !== "success") {
+    character.model3dError = `The model ${modelFile} is not in the folder.`;
+    return;
+  }
+  let bytes: Uint8Array;
+  try {
+    bytes = await readFileBytes(resolution.entry.file);
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : String(err);
+    character.model3dError = `The model ${modelFile} could not be read: ${reason}`;
+    return;
+  }
+  const parsed = parseGlbInfo(bytes);
+  if (!parsed.ok) {
+    character.model3dError = `The model ${modelFile} could not be read: ${parsed.error}`;
+    return;
+  }
+  character.model3d = { bytes, info: parsed.info };
+}
+
+/**
  * Reads and parses a single already-chosen `.def` candidate: learns which
  * sibling files it references, resolves each against `files` (the same
  * folder listing the candidate itself came from), reads their bytes, and
@@ -320,12 +358,13 @@ export async function loadCharacterFromChosenDef(
     files,
   );
   if (!airResolved.ok) return airResolved.result;
+  // A 3D character (model set) may have no sprite sheet: its effects only.
   const sffResolved = resolveRequiredReference(
     "sff",
     references.spriteFile,
     files,
   );
-  if (!sffResolved.ok) return sffResolved.result;
+  if (!sffResolved.ok && references.modelFile === "") return sffResolved.result;
   const cnsResolved = resolveRequiredReference(
     "cns",
     references.constantsFile,
@@ -335,11 +374,14 @@ export async function loadCharacterFromChosenDef(
 
   const toRead: { kind: RequiredFileKind; entry: GatheredFile }[] = [
     { kind: "air", entry: airResolved.entry },
-    { kind: "sff", entry: sffResolved.entry },
     { kind: "cns", entry: cnsResolved.entry },
   ];
+  if (sffResolved.ok) toRead.push({ kind: "sff", entry: sffResolved.entry });
 
-  const bytesByKind = { def: defBytes } as Record<RequiredFileKind, Uint8Array>;
+  const bytesByKind = {
+    def: defBytes,
+    sff: new Uint8Array(0),
+  } as Record<RequiredFileKind, Uint8Array>;
   for (const { kind, entry: fileEntry } of toRead) {
     const attempt = await readKindBytes(kind, fileEntry.file, readFileBytes);
     if (!attempt.ok) return { status: "read-error", error: attempt.error };
@@ -368,6 +410,12 @@ export async function loadCharacterFromChosenDef(
     options,
   );
   if (!result.ok) return { status: "bridge-error", message: result.error };
+  await attachModel(
+    result.character,
+    references.modelFile,
+    files,
+    readFileBytes,
+  );
   result.character.defaultPalette = defaultPaletteFile(
     new TextDecoder().decode(defBytes),
   );

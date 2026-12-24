@@ -159,6 +159,60 @@ export function renderSpriteBrowser(
   groupTooltip.element.slot = "help";
   header.appendChild(groupTooltip.element);
 
+  // A 3D character's body is its model: say so, and what the sheet is then.
+  const modelNote = document.createElement("wuik-empty-state");
+  modelNote.className = "sprite-browser__model-note";
+  function modelNoteText(): string {
+    const model = character?.model ?? "";
+    if (character?.model3dError !== undefined) return character.model3dError;
+    const info = character?.model3d?.info;
+    if (totalSpriteCount > 0) {
+      return t(
+        "spriteBrowser.modelNoteEffects",
+        "The body of this character is the 3D model {{model}}: these sprites are the effects drawn beside it.",
+        { model },
+      );
+    }
+    return t(
+      "spriteBrowser.modelNote",
+      "The body of this character is the 3D model {{model}} ({{clips}} animation clips, {{variants}} palette variants). Its Animation section plays the model.",
+      {
+        model,
+        clips: String(info?.clips.length ?? 0),
+        variants: String(info?.variants.length ?? 0),
+      },
+    );
+  }
+  function paintModelNote(): void {
+    modelNote.setAttribute(
+      "heading",
+      t("spriteBrowser.modelNoteHeading", "No sprite sheet"),
+    );
+    if (totalSpriteCount > 0) modelNote.removeAttribute("heading");
+    modelNote.textContent = modelNoteText();
+  }
+  const hasModel = (character.model ?? "") !== "";
+  if (hasModel) {
+    paintModelNote();
+    panel.appendChild(modelNote);
+  }
+
+  if (totalSpriteCount === 0 && hasModel) {
+    root.appendChild(panel);
+    currentUnsubscribeLocaleChange = onLocaleChange(() => {
+      setSectionHeader(
+        header,
+        t("spriteBrowser.heading", "Sprites ({{count}})", { count: "0" }),
+        t(
+          "spriteBrowser.description",
+          "Browse every sprite of the .sff sheet, one group at a time.",
+        ),
+      );
+      paintModelNote();
+    });
+    return noopHandle;
+  }
+
   if (totalSpriteCount === 0) {
     const empty = document.createElement("p");
     empty.className = "sprite-browser__empty";
@@ -334,6 +388,7 @@ export function renderSpriteBrowser(
   // module's own translatable "Loading…" text) retranslate in place —
   // expanded/selected state and an in-flight decode are untouched.
   currentUnsubscribeLocaleChange = onLocaleChange(() => {
+    if (hasModel) paintModelNote();
     setSectionHeader(
       header,
       t("spriteBrowser.heading", "Sprites ({{count}})", {
