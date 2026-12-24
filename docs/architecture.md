@@ -45,7 +45,7 @@ flowchart LR
   with a persistent `<wuik-app-shell>`: a toolbar (app title/version, the
   character's name) plus a vertical `<wuik-tabs orientation="vertical">`
   unit holding one `<wuik-tab-panel>` per screen (Characteristics, Palette,
-  Sprites, Animation from `viewer`; In-game preview, Special Moves from
+  Sprites, Animation from `viewer`; In-game preview, Commands from
   `game-mode`) —
   composed as a single piece laid out as a
   narrow tab-list column beside a wide content column via CSS Grid on the
@@ -176,7 +176,7 @@ flowchart LR
   button again stops it in place instead of restarting it, since that
   button doubles as the only stop affordance this section has — see
   `.vibe/decisions/012-in-game-preview-trigger-buttons-loop-and-stop-toggle.md`.
-  `special-move-list.ts` renders the Special Moves section (item 009) the
+  `command-list.ts` renders the Commands section (item 025, grown from item 009's Special Moves list) the
   same way, but keyed by Statedef (State) rather than by raw animation
   number: each state's own `anim` header field is resolved to the animation
   it plays via `resolveStateAnimation` (unset defaults to the state's own
@@ -274,7 +274,7 @@ and under the test suite's jsdom environment (`.vibe/decisions/002-wasm-bridge-l
    `.sff` bytes just read, threaded through unchanged (see
    `.vibe/decisions/006-sff-bytes-threaded-through-load-result-for-on-demand-pixel-decode.md`)
    — to every `viewer` section's own render function plus both of
-   `game-mode`'s sections (In-game preview, Special Moves), all mounted at
+   `game-mode`'s sections (In-game preview, Commands), all mounted at
    once inside their `<wuik-tab-panel>`.
    Only Characteristics starts visible; the rest wait behind the sidebar.
    Reloading the page starts over from step 1 — session state (loaded
@@ -289,9 +289,9 @@ and under the test suite's jsdom environment (`.vibe/decisions/002-wasm-bridge-l
    frame as it plays, steps, or loops — each frame change triggers its own
    `resolveSpritePixels` round trip (also discarding a superseded response),
    rather than pre-decoding a whole animation's frames up front. The
-   in-game preview's own trigger list, and the Special Moves list, decode
+   in-game preview's own trigger list, and the Commands section, decode
    the same way, one frame at a time, for whichever animation was last
-   clicked — the Special Moves list skips this step entirely for a state
+   clicked — the Commands section skips this step entirely for a state
    with no resolvable animation.
 
 ## Data flow: applying a palette override

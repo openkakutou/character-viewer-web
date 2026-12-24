@@ -14,7 +14,7 @@
       "sprites": "parcourir toute la planche .sff, groupe par groupe, avec zoom et déplacement.",
       "animation": "lire une animation image par image, afficher ses boîtes de collision, exporter un GIF.",
       "inGamePreview": "déclencher les animations comme en combat.",
-      "specialMoves": "jouer l'animation utilisée par chaque état."
+      "commands": "voir la saisie, le délai et le tampon de chaque commande, l'état auquel elle mène, et jouer son animation."
     }
   },
   "shell": {
@@ -32,7 +32,7 @@
       "sprites": "Sprites",
       "animation": "Animation",
       "inGamePreview": "Aperçu en jeu",
-      "specialMoves": "Coups spéciaux"
+      "commands": "Commandes"
     }
   },
   "preferences": {
@@ -142,12 +142,54 @@
     "blankFrame": "Image vide (aucun sprite pour cette image).",
     "triggerButton": "Animation {{number}}"
   },
-  "specialMoveList": {
-    "heading": "Coups spéciaux",
-    "description": "Cliquez sur un état pour jouer l'animation qu'il utilise ; les états sans animation sont signalés.",
-    "empty": "Aucun Statedef trouvé.",
-    "listLabel": "États",
-    "nowPlayingNone": "Aucun état sélectionné.",
+  "commandList": {
+    "heading": "Commandes",
+    "description": "Chaque commande du fichier de commandes du personnage, avec sa saisie, son délai et son tampon, l'état et l'animation auxquels elle mène. Cliquez-en une pour la voir jouer.",
+    "empty": "Aucune commande ni aucun état trouvé.",
+    "listLabel": "Commandes et états",
+    "searchLabel": "Trouver une commande",
+    "searchPlaceholder": "Nom, saisie (QCF, 236) ou état",
+    "count": "Commandes : {{total}}",
+    "countFiltered": "Commandes : {{shown}} sur {{total}}",
+    "emptySearch": "Aucune commande ni aucun état ne correspond à « {{query}} ».",
+    "noFile": "Ce personnage n'a pas de fichier de commandes.",
+    "fileEmpty": "Aucune commande trouvée dans {{file}} : le fichier n'est pas dans le dossier, ou n'en contient pas.",
+    "fileError": "Le fichier de commandes {{file}} n'a pas pu être lu : {{error}}",
+    "remap": "Le fichier redéfinit des boutons : {{pairs}}.",
+    "remapPair": "{{from}} est lu comme {{to}}",
+    "noKeys": "Aucune touche",
+    "group": {
+      "move": "Coups",
+      "internal": "Communes à tous les personnages",
+      "computer": "Réservées à l'ordinateur",
+      "states": "Tous les états"
+    },
+    "inputsCount": "{{count}} saisies",
+    "leadsOne": "État {{states}}",
+    "leadsMany": "États {{states}}",
+    "leadsMore": "États {{states}} et {{count}} autres",
+    "leadsTo": "Mène à",
+    "leadsNone": "Ne mène à aucun état dans les données.",
+    "leadsState": "État {{number}}",
+    "leadsNoAnimation": "État {{number}} (sans animation)",
+    "leadsNotRead": "État {{number}} (absent des fichiers lus)",
+    "timing": "Délai {{time}}, tampon {{buffer}}",
+    "tickOne": "1 tick",
+    "tickMany": "{{count}} ticks",
+    "legend": {
+      "title": "Lire une saisie",
+      "facing": "Tourné vers la droite : → est l'avant, ← l'arrière, ↓ le bas, ↑ le haut, ↘ bas-avant. Les lettres sont des boutons.",
+      "then": "puis, dans cet ordre",
+      "together": "en même temps",
+      "either": "l'une ou l'autre",
+      "release": "relâcher la touche (~30 : la tenir 30 ticks, puis la relâcher)",
+      "hold": "tenir la touche",
+      "any": "toute direction qui la contient ($D est D, DF ou DB)",
+      "raw": "cette direction sur sa propre touche, quoi qu'on tienne d'autre",
+      "strict": "rien d'autre appuyé entre les deux",
+      "neutral": "aucune direction"
+    },
+    "nowPlayingNone": "Choisissez une commande ou un état pour le voir jouer.",
     "nowPlayingPlaying": "Lecture en cours : État {{state}} — Animation {{anim}}",
     "nowPlayingStopped": "État {{state}} (arrêté)",
     "nowPlayingSelectedNoAnim": "État {{state}} sélectionné — aucune animation",
@@ -155,7 +197,8 @@
     "loading": "Chargement…",
     "blankFrame": "Image vide (aucun sprite pour cette image).",
     "triggerButton": "État {{number}}",
-    "hintNoAnimation": "aucune animation"
+    "hintNoAnimation": "aucune animation",
+    "unavailableNoState": "Les données ne nomment aucun état auquel cette commande mène."
   },
   "animationNames": {
     "standing": "Debout",

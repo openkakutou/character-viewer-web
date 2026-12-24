@@ -14,7 +14,7 @@
       "sprites": "browse the whole .sff sheet, group by group, with zoom and pan.",
       "animation": "play any animation frame by frame, show its collision boxes, export a GIF.",
       "inGamePreview": "trigger animations as in a match.",
-      "specialMoves": "play the animation each state uses."
+      "commands": "see each command's input, time and buffer, the state it leads to, and play its animation."
     }
   },
   "shell": {
@@ -32,7 +32,7 @@
       "sprites": "Sprites",
       "animation": "Animation",
       "inGamePreview": "In-game preview",
-      "specialMoves": "Special moves"
+      "commands": "Commands"
     }
   },
   "preferences": {
@@ -142,16 +142,59 @@
     "blankFrame": "Blank frame (no sprite for this frame).",
     "triggerButton": "Animation {{number}}"
   },
-  "specialMoveList": {
-    "heading": "Special moves",
-    "description": "Click a state to play the animation it uses; states with no animation are marked.",
-    "empty": "No Statedefs found.",
-    "listLabel": "States",
-    "nowPlayingNone": "No state selected.",
+  "commandList": {
+    "heading": "Commands",
+    "description": "Each command of the character's command file, with its input, its time and buffer and the state and animation it leads to. Click one to see it play.",
+    "empty": "No commands or states found.",
+    "listLabel": "Commands and states",
+    "searchLabel": "Find a command",
+    "searchPlaceholder": "Name, input (QCF, 236) or state",
+    "count": "Commands: {{total}}",
+    "countFiltered": "Commands: {{shown}} of {{total}}",
+    "emptySearch": "No command or state matches “{{query}}”.",
+    "noFile": "This character has no command file.",
+    "fileEmpty": "No command found in {{file}}: the file is not in the folder, or has none.",
+    "fileError": "The command file {{file}} could not be read: {{error}}",
+    "remap": "The file remaps buttons: {{pairs}}.",
+    "remapPair": "{{from}} is read as {{to}}",
+    "noKeys": "No keys",
+    "group": {
+      "move": "Moves",
+      "internal": "Common to every character",
+      "computer": "Computer's own",
+      "states": "All states"
+    },
+    "inputsCount": "{{count}} inputs",
+    "leadsOne": "State {{states}}",
+    "leadsMany": "States {{states}}",
+    "leadsMore": "States {{states}} and {{count}} more",
+    "leadsTo": "Leads to",
+    "leadsNone": "Leads to no state in the data.",
+    "leadsState": "State {{number}}",
+    "leadsNoAnimation": "State {{number}} (no animation)",
+    "leadsNotRead": "State {{number}} (not in the files read)",
+    "timing": "Time {{time}}, buffer {{buffer}}",
+    "tickOne": "1 tick",
+    "tickMany": "{{count}} ticks",
+    "legend": {
+      "title": "How to read an input",
+      "facing": "Facing right: → is forward, ← is back, ↓ down, ↑ up, ↘ down-forward. Letters are buttons.",
+      "then": "then, in this order",
+      "together": "at the same time",
+      "either": "either one",
+      "release": "release the key (~30: hold it 30 ticks, then release)",
+      "hold": "hold the key",
+      "any": "any direction that contains it ($D is D, DF or DB)",
+      "raw": "that direction on its own key, whatever else is held",
+      "strict": "nothing pressed in between",
+      "neutral": "no direction"
+    },
+    "nowPlayingNone": "Select a command or a state to see it play.",
     "nowPlayingPlaying": "Now playing: State {{state}} — Animation {{anim}}",
     "nowPlayingStopped": "State {{state}} (stopped)",
     "nowPlayingSelectedNoAnim": "State {{state}} selected — no animation",
     "unavailable": "No animation associated with this state.",
+    "unavailableNoState": "The data names no state this command leads to.",
     "loading": "Loading…",
     "blankFrame": "Blank frame (no sprite for this frame).",
     "triggerButton": "State {{number}}",

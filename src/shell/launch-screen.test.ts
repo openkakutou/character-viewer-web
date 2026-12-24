@@ -47,7 +47,7 @@ describe("renderLaunchScreen", () => {
       "Sprites: browse the whole .sff sheet, group by group, with zoom and pan.",
       "Animation: play any animation frame by frame, show its collision boxes, export a GIF.",
       "In-game preview: trigger animations as in a match.",
-      "Special moves: play the animation each state uses.",
+      "Commands: see each command's input, time and buffer, the state it leads to, and play its animation.",
     ]);
   });
 

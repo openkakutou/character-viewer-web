@@ -1,3 +1,11 @@
+import {
+  copyFileSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { waitForVisualReady } from "@openkakutou/web-ui-kit/testing/visual-preset";
 import { expect, test } from "@playwright/test";
@@ -169,6 +177,120 @@ test.describe("animation list", () => {
     await page.locator(".animation-list__search input").fill("201");
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText("201");
+  });
+});
+
+/**
+ * Loads the fixture character with a command file: a folder made for the test
+ * from the pack's own files, the `.def` of the pack with the `cmd` line it
+ * lacks, and `fixtures/character.cmd` (the file input takes a folder path).
+ */
+async function loadFixtureCharacterWithCommands(
+  page: import("@playwright/test").Page,
+): Promise<void> {
+  const folder = mkdtempSync(path.join(tmpdir(), "character-viewer-cmd-"));
+  try {
+    for (const name of ["character.air", "character.sff", "character.cns"]) {
+      copyFileSync(path.join(characterPackDir, name), path.join(folder, name));
+    }
+    const def = readFileSync(
+      path.join(characterPackDir, "character.def"),
+      "utf8",
+    );
+    writeFileSync(
+      path.join(folder, "character.def"),
+      `${def}\ncmd = character.cmd\n`,
+    );
+    copyFileSync(
+      path.join(characterPackDir, "..", "character.cmd"),
+      path.join(folder, "character.cmd"),
+    );
+    await page.goto("/");
+    await page
+      .locator("wuik-file-drop-zone input[type=file]")
+      .setInputFiles(folder);
+    await expect(page.locator(".characteristics-panel")).toBeVisible();
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+test.describe("commands", () => {
+  async function openMove(page: import("@playwright/test").Page, name: string) {
+    await loadFixtureCharacterWithCommands(page);
+    await switchToSection(page, "Commands");
+    const row = page.locator(`.command-list__move[data-name="${name}"]`);
+    await expect(row).toBeVisible();
+    await row.click();
+    await expect(page.locator(".command-list__detail")).toBeVisible();
+    return row;
+  }
+
+  test("matches its baseline in the dark theme with the legend and the engine's commands open", async ({
+    page,
+  }) => {
+    await loadFixtureCharacterWithCommands(page);
+    await switchToSection(page, "Commands");
+    await page.locator(".command-list__legend summary").click();
+    await page
+      .locator(".command-list__group-toggle", {
+        hasText: "Common to every character",
+      })
+      .click();
+    await expect(
+      page.locator('.command-list__move[data-name="holdfwd"]'),
+    ).toBeVisible();
+    await waitForVisualReady(page);
+    await expect(page.locator(".command-list__body")).toHaveScreenshot(
+      "commands-dark.png",
+    );
+  });
+
+  test("plays the animation of the state a move leads to", async ({ page }) => {
+    await openMove(page, "QCF_x");
+    await expect(page.locator(".command-list__canvas")).toBeVisible();
+    await expect(page.locator(".command-list__now-playing")).toHaveText(
+      "Now playing: State 200 \u2014 Animation 200",
+    );
+  });
+
+  test.describe("with a system that prefers light", () => {
+    test.use({ colorScheme: "light" });
+
+    test("matches its baseline in the light theme with a move of two inputs", async ({
+      page,
+    }) => {
+      await openMove(page, "TripleKFPalm");
+      await waitForVisualReady(page);
+      await expect(page.locator(".command-list__body")).toHaveScreenshot(
+        "commands-light.png",
+      );
+    });
+  });
+
+  test("folds the engine's commands apart and finds a move by the usual name of its motion", async ({
+    page,
+  }) => {
+    await loadFixtureCharacterWithCommands(page);
+    await switchToSection(page, "Commands");
+    const hold = page.locator('.command-list__move[data-name="holdfwd"]');
+    await expect(hold).toBeHidden();
+
+    await page.locator(".command-list__search input").fill("qcf");
+    const rows = page.locator(".command-list__move:visible");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first()).toContainText("QCF_x");
+    await page.locator(".command-list__search input").fill("state 3000");
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText("TripleKFPalm");
+  });
+
+  test("says so when the character has no command file", async ({ page }) => {
+    await loadFixtureCharacter(page);
+    await switchToSection(page, "Commands");
+    await expect(page.locator(".command-list__notice")).toHaveText(
+      "This character has no command file.",
+    );
   });
 });
 

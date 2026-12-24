@@ -152,6 +152,69 @@ describe("loadCharacterFromChosenDef / loadCharacterFromFolderFiles", () => {
     expect(result.character.animations).toHaveLength(2);
   });
 
+  it("loads the command file the .def names and gives its commands with the character", async () => {
+    const files = [
+      ...completeFolder().slice(1),
+      gathered("ryu/ryu.def", `${defText()}cmd = ryu.cmd\n`),
+      gathered("ryu/ryu.cmd", fixtureBytes("sample.cmd")),
+    ];
+    const result = await loadCharacterFromFolderFiles(files, testOptions);
+
+    expect(result.status).toBe("success");
+    if (result.status !== "success") throw new Error("expected success");
+    expect(result.character.commands.commands.map((c) => c.name)).toEqual([
+      "a",
+      "QCF_a",
+    ]);
+    expect(result.character.commands.commands[1]?.input).toBe("~D, DF, F, a");
+  });
+
+  it("loads a character with no cmd line in its .def, with no commands and no error", async () => {
+    const result = await loadCharacterFromFolderFiles(
+      completeFolder(),
+      testOptions,
+    );
+    expect(result.status).toBe("success");
+    if (result.status !== "success") throw new Error("expected success");
+    expect(result.character.commands.commands).toEqual([]);
+    expect(result.character.commandError).toBeUndefined();
+  });
+
+  it("still loads the character when the .cmd the .def names is not in the folder", async () => {
+    const files = [
+      gathered("ryu/ryu.def", `${defText()}cmd = missing.cmd\n`),
+      ...completeFolder().slice(1),
+    ];
+    const result = await loadCharacterFromFolderFiles(files, testOptions);
+    expect(result.status).toBe("success");
+    if (result.status !== "success") throw new Error("expected success");
+    expect(result.character.commandFile).toBe("missing.cmd");
+    expect(result.character.commands.commands).toEqual([]);
+  });
+
+  it("reads the command names of a Shift-JIS .cmd as the text they are, not as replacement characters", async () => {
+    // "name = 波動拳" in Shift-JIS, as old Japanese characters write it.
+    const sjis = new Uint8Array([
+      ...textBytes('[Command]\nname = "'),
+      0x94,
+      0x67,
+      0x93,
+      0xae,
+      0x8c,
+      0x9d,
+      ...textBytes('"\ncommand = ~D, DF, F, x\n'),
+    ]);
+    const files = [
+      gathered("ryu/ryu.def", `${defText()}cmd = ryu.cmd\n`),
+      ...completeFolder().slice(1),
+      gathered("ryu/ryu.cmd", sjis),
+    ];
+    const result = await loadCharacterFromFolderFiles(files, testOptions);
+    expect(result.status).toBe("success");
+    if (result.status !== "success") throw new Error("expected success");
+    expect(result.character.commands.commands[0]?.name).toBe("波動拳");
+  });
+
   it("also returns the raw .sff bytes on success, for on-demand sprite pixel decoding", async () => {
     const result = await loadCharacterFromFolderFiles(
       completeFolder(),

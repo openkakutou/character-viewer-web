@@ -1,0 +1,1221 @@
+// The Commands section (backlog item 025, grown from item 009's Special
+// Moves list so that there is one place for both): the commands of the
+// character's `.cmd` file as moves, each with its inputs drawn as Ikemen GO
+// reads them, its time and buffer, and the states it leads to; a click plays
+// the animation of the first of those states on the section's one stage.
+// The list of every state, item 009's own, stays as the last group: a click
+// force-plays that state's animation, a direct trigger like a MUGEN/Ikemen
+// debug menu, not a simulation of real input.
+// This is a near-twin of item 008's `animation-triggers.ts` rather than an
+// addition to it, and reuses the same pure timing/decode/draw helpers that
+// module already reuses from `animation-player.ts`/`sprite-browser.ts` —
+// see .vibe/decisions/013-special-moves-own-section-not-merged-into-in-game-preview.md
+// for why it is its own section with its own stage instead of a second
+// list feeding item 008's own state machine, and
+// .vibe/decisions/027-commands-section-grown-from-special-moves.md.
+import { onLocaleChange, t } from "../i18n/i18n.ts";
+import { composeAnimationBox } from "../viewer/animation-box.ts";
+import type { AnimationBox } from "../viewer/animation-box.ts";
+import {
+  MS_PER_TICK,
+  computeNextFrameIndex,
+  effectiveTickDuration,
+  isBlankFrame,
+} from "../viewer/animation-player.ts";
+import { renderInput } from "../viewer/command-input.ts";
+import {
+  type Move,
+  type MoveKind,
+  buildMoves,
+  matchesMove,
+} from "../viewer/command-moves.ts";
+import { attachListNavigation } from "../viewer/list-navigation.ts";
+import {
+  type StagePlacement,
+  defaultDrawStagePixels,
+} from "../viewer/stage-draw.ts";
+import { createViewportFit } from "../viewer/viewport-fit.ts";
+import {
+  type SpritePixelResult,
+  type WasmBridgeOptions,
+  resolveSpritePixels as defaultResolveSpritePixels,
+} from "../wasm/bridge.ts";
+import type {
+  Animation,
+  CharacterData,
+  Frame,
+  Sprite,
+  StateDef,
+} from "../wasm/types.ts";
+
+export interface CommandListOptions {
+  /** Decodes sprite pixels. Defaults to the real WASM bridge; injectable for testing. */
+  resolveSpritePixels?: (
+    sffBytes: Uint8Array,
+    requests: readonly (readonly [number, number])[],
+    overridePaletteBytes: Uint8Array | null,
+    options?: WasmBridgeOptions,
+  ) => Promise<SpritePixelResult[]>;
+  /** Forwarded to the default resolveSpritePixels; ignored if resolveSpritePixels is overridden. */
+  bridgeOptions?: WasmBridgeOptions;
+  /** Draws decoded pixels onto the preview canvas. Defaults to the real canvas 2D draw; injectable for testing. */
+  drawPixels?: (
+    canvas: HTMLCanvasElement,
+    pixels: Uint8Array,
+    width: number,
+    height: number,
+    /** The frame's place in the whole animation's box; absent for a sprite that is not in the sprite list. */
+    placed?: StagePlacement,
+  ) => void;
+}
+
+/**
+ * Returned by `renderCommandList` so the workspace shell (item 020's
+ * auto-pause-on-navigate-away convention) can stop playback from outside
+ * without a full re-render, same shape as the other game-mode/viewer
+ * playback handles.
+ */
+export interface CommandListHandle {
+  /** Stops playback at the current frame, a no-op if nothing is playing. */
+  pause(): void;
+}
+
+const noopHandle: CommandListHandle = {
+  pause() {},
+};
+
+/**
+ * `renderCommandList` is only ever really invoked once per session, but
+ * tests call it repeatedly — torn down at the top of every call, before a
+ * fresh one is made, so a locale-change subscription from a previous call
+ * never accumulates or fires against content no longer on the page. See
+ * .vibe/decisions/019-i18n-integration-approach.md.
+ */
+let currentUnsubscribeLocaleChange: (() => void) | undefined;
+/** Same shape, for the stage viewport's size watcher. */
+let currentDestroyViewportFit: (() => void) | undefined;
+
+/**
+ * Resolves the Animation a Statedef's "anim" header field points at, or
+ * `null` when there is no clearly associated animation:
+ * - "anim" held an unevaluated MUGEN/Ikemen trigger expression (recorded in
+ *   `headerExprs.anim` instead of the typed field) — evaluating it is out
+ *   of scope for this app (see the backlog item's own Description).
+ * - the resolved number (the literal "anim" value, or the state's own
+ *   `number` when "anim" was left at its "not set" zero value, per
+ *   MUGEN/Ikemen's own default) matches none of the loaded animations.
+ */
+export function resolveStateAnimation(
+  stateDef: StateDef,
+  animations: readonly Animation[],
+): Animation | null {
+  if (stateDef.headerExprs.anim !== undefined) return null;
+  const resolvedNumber = stateDef.anim === 0 ? stateDef.number : stateDef.anim;
+  return animations.find((a) => a.number === resolvedNumber) ?? null;
+}
+
+/** The states a row names one by one: the others are counted. */
+const STATES_SHOWN = 3;
+
+function descriptionText(): string {
+  return t(
+    "commandList.description",
+    "Each command of the character's command file, with its input, its time and buffer and the state and animation it leads to. Click one to see it play.",
+  );
+}
+
+/** The signs of an input and what each asks of the player, as Ikemen GO reads them (src/input.go `ReadCommandSymbols`, ref 54d4148a). */
+const LEGEND_SIGNS: ReadonlyArray<{
+  sign: string;
+  key: string;
+  english: string;
+}> = [
+  { sign: ",", key: "then", english: "then, in this order" },
+  { sign: "+", key: "together", english: "at the same time" },
+  { sign: "|", key: "either", english: "either one" },
+  {
+    sign: "~",
+    key: "release",
+    english: "release the key (~30: hold it 30 ticks, then release)",
+  },
+  { sign: "/", key: "hold", english: "hold the key" },
+  {
+    sign: "$",
+    key: "any",
+    english: "any direction that contains it ($D is D, DF or DB)",
+  },
+  {
+    sign: "*",
+    key: "raw",
+    english: "that direction on its own key, whatever else is held",
+  },
+  { sign: ">", key: "strict", english: "nothing pressed in between" },
+  { sign: "N", key: "neutral", english: "no direction" },
+];
+
+function createLegend(): HTMLElement {
+  const legend = document.createElement("details");
+  legend.className = "command-list__legend";
+  fillLegend(legend);
+  return legend;
+}
+
+function fillLegend(legend: HTMLElement): void {
+  const open = legend.hasAttribute("open");
+  legend.replaceChildren();
+  const summary = document.createElement("summary");
+  summary.textContent = t("commandList.legend.title", "How to read an input");
+  const facing = document.createElement("p");
+  facing.className = "command-list__legend-facing";
+  facing.textContent = t(
+    "commandList.legend.facing",
+    "Facing right: → is forward, ← is back, ↓ down, ↑ up, ↘ down-forward. Letters are buttons.",
+  );
+  const list = document.createElement("dl");
+  list.className = "command-list__legend-signs";
+  for (const entry of LEGEND_SIGNS) {
+    const term = document.createElement("dt");
+    term.textContent = entry.sign;
+    const meaning = document.createElement("dd");
+    meaning.textContent = t(`commandList.legend.${entry.key}`, entry.english);
+    list.append(term, meaning);
+  }
+  legend.append(summary, facing, list);
+  if (open) legend.setAttribute("open", "");
+}
+
+/**
+ * Renders the Commands section into `root`, replacing its previous
+ * content (and any in-flight playback/decode state) entirely.
+ * `character === null` or `sffBytes === null` (nothing loaded yet) renders
+ * nothing, mirroring the sibling game-mode/viewer sections' own convention.
+ */
+export function renderCommandList(
+  root: HTMLElement,
+  character: CharacterData | null,
+  sffBytes: Uint8Array | null,
+  options: CommandListOptions = {},
+): CommandListHandle {
+  currentUnsubscribeLocaleChange?.();
+  currentUnsubscribeLocaleChange = undefined;
+  currentDestroyViewportFit?.();
+  currentDestroyViewportFit = undefined;
+  root.replaceChildren();
+  if (character === null || sffBytes === null) return noopHandle;
+  // Narrowed into a fresh binding: TS does not carry a parameter's narrowed
+  // type into a nested closure since it can't prove the parameter isn't
+  // reassigned before the closure runs.
+  const sffBytesNonNull: Uint8Array = sffBytes;
+  const data: CharacterData = character;
+
+  const resolvePixels =
+    options.resolveSpritePixels ?? defaultResolveSpritePixels;
+  const drawPixels = options.drawPixels ?? defaultDrawStagePixels;
+
+  const panel = document.createElement("div");
+  panel.className = "command-list";
+
+  const header = document.createElement("wuik-section-header");
+  header.className = "command-list__header";
+  header.setAttribute("heading", t("commandList.heading", "Commands"));
+  header.setAttribute("description", descriptionText());
+  panel.appendChild(header);
+
+  const moves = buildMoves(data.commands, data.stateDefs);
+  const sortedStateDefs = [...data.stateDefs].sort(
+    (a, b) => a.number - b.number,
+  );
+  const stateByNumber = new Map<number, StateDef>();
+  for (const stateDef of sortedStateDefs) {
+    stateByNumber.set(stateDef.number, stateDef);
+  }
+
+  if (moves.length === 0 && sortedStateDefs.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "command-list__empty";
+    empty.textContent = t("commandList.empty", "No commands or states found.");
+    panel.appendChild(empty);
+    root.appendChild(panel);
+    return noopHandle;
+  }
+
+  const body = document.createElement("div");
+  body.className = "command-list__body";
+
+  const browser = document.createElement("div");
+  browser.className = "command-list__browser";
+
+  const search = document.createElement("wuik-text-input");
+  search.className = "command-list__search";
+
+  const count = document.createElement("p");
+  count.className = "command-list__count";
+  count.setAttribute("role", "status");
+
+  const notice = document.createElement("p");
+  notice.className = "command-list__notice";
+
+  const remap = document.createElement("p");
+  remap.className = "command-list__remap";
+
+  const legend = createLegend();
+  legend.hidden = moves.length === 0;
+
+  const groupsRoot = document.createElement("div");
+  groupsRoot.className = "command-list__groups";
+  groupsRoot.setAttribute("role", "group");
+
+  const emptySearch = document.createElement("p");
+  emptySearch.className = "command-list__empty-search";
+  emptySearch.hidden = true;
+
+  browser.append(search, count, notice, remap, legend, groupsRoot, emptySearch);
+
+  const preview = document.createElement("wuik-panel");
+  preview.className = "command-list__preview";
+
+  const detail = document.createElement("div");
+  detail.className = "command-list__detail";
+  detail.hidden = true;
+
+  const nowPlaying = document.createElement("p");
+  nowPlaying.className = "command-list__now-playing";
+  nowPlaying.textContent = t(
+    "commandList.nowPlayingNone",
+    "Select a command or a state to see it play.",
+  );
+
+  const stage = document.createElement("wuik-viewport");
+  stage.className = "command-list__stage";
+  const canvas = document.createElement("canvas");
+  canvas.className = "command-list__canvas";
+  canvas.hidden = true;
+  stage.appendChild(canvas);
+  const viewportFit = createViewportFit(stage);
+  currentDestroyViewportFit = viewportFit.destroy;
+
+  const status = document.createElement("p");
+  status.className = "command-list__status";
+
+  preview.append(detail, nowPlaying, stage, status);
+  body.append(browser, preview);
+  panel.appendChild(body);
+  root.appendChild(panel);
+
+  let currentAnimation: Animation | null = null;
+  const spriteByKey = new Map<string, Sprite>();
+  for (const group of data.sprites) {
+    for (const sprite of group.sprites) {
+      spriteByKey.set(`${sprite.group},${sprite.image}`, sprite);
+    }
+  }
+  let box: AnimationBox | null = null;
+  let needsFit = true;
+  let currentFrameIndex = 0;
+  let currentStateNumber: number | null = null;
+  let playing = false;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let activeButton: HTMLElement | null = null;
+  // Guards against a slower, superseded decode overwriting a newer state's
+  // preview — same pattern as the sprite browser, animation player, and
+  // item 008's animation-triggers.
+  let selectionToken = 0;
+
+  function clearTimer(): void {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  }
+
+  function currentFrame(): Frame | null {
+    if (currentAnimation === null) return null;
+    return currentAnimation.frames[currentFrameIndex] ?? null;
+  }
+
+  // Whether `status` is currently showing one of this module's own
+  // translatable texts ("blank"/"loading") — retranslated on a locale
+  // change; a raw WASM/bridge decode error or the empty "shown" state is
+  // left untouched. `showUnavailable`'s own status is tracked separately
+  // (`nowPlayingState`'s "selected-no-anim" kind drives it instead, see
+  // below), since it skips this decode pipeline entirely.
+  let previewStatusKind: "blank" | "loading" | "error" | "shown" = "shown";
+
+  function showDecodeError(token: number, message: string): void {
+    if (token !== selectionToken) return; // superseded by a later trigger
+    canvas.hidden = true;
+    previewStatusKind = "error";
+    status.textContent = message;
+    status.className = "command-list__status command-list__status--error";
+  }
+
+  function showFrame(): void {
+    const frame = currentFrame();
+    if (!frame) return;
+    const token = ++selectionToken;
+
+    if (isBlankFrame(frame)) {
+      canvas.hidden = true;
+      previewStatusKind = "blank";
+      status.textContent = t(
+        "commandList.blankFrame",
+        "Blank frame (no sprite for this frame).",
+      );
+      status.className = "command-list__status command-list__status--blank";
+      return;
+    }
+
+    // The frame already on screen stays until the next one is drawn, so
+    // playback does not blink; "Loading…" is only for a stage showing
+    // nothing yet.
+    if (canvas.hidden) {
+      previewStatusKind = "loading";
+      status.textContent = t("commandList.loading", "Loading…");
+      status.className = "command-list__status";
+    }
+
+    resolvePixels(
+      sffBytesNonNull,
+      [[frame.group, frame.image]],
+      null,
+      options.bridgeOptions,
+    )
+      .then(([result]) => {
+        if (token !== selectionToken) return; // superseded by a later trigger
+
+        if (!result.ok) {
+          showDecodeError(token, result.error);
+          return;
+        }
+
+        const placement = box?.placements[currentFrameIndex] ?? null;
+        drawPixels(
+          canvas,
+          result.pixels,
+          result.width,
+          result.height,
+          box === null || placement === null ? undefined : { box, placement },
+        );
+        canvas.hidden = false;
+        if (needsFit) {
+          needsFit = false;
+          viewportFit.fit();
+        }
+        previewStatusKind = "shown";
+        status.textContent = "";
+        status.className = "command-list__status";
+      })
+      .catch((err: unknown) => {
+        // A rejected promise (e.g. the WASM bridge itself failing to load)
+        // degrades to the same clear error status as an ok:false result,
+        // never a silent crash or an unhandled rejection.
+        showDecodeError(
+          token,
+          err instanceof Error ? err.message : String(err),
+        );
+      });
+  }
+
+  function scheduleNextTick(): void {
+    clearTimer();
+    const frame = currentFrame();
+    if (!frame || !currentAnimation) return;
+    const animation = currentAnimation;
+    const ticks = effectiveTickDuration(frame);
+    timer = setTimeout(() => {
+      // Always loops: an in-game preview keeps playing until another state
+      // is triggered or playback is stopped, same as item 008's own
+      // animation triggers (no opt-in loop checkbox).
+      const next = computeNextFrameIndex(
+        currentFrameIndex,
+        animation.frames.length,
+        animation.loopStart,
+        true,
+      );
+      if (next === null) return; // a 0-frame animation; nothing to advance to
+      currentFrameIndex = next;
+      showFrame();
+      scheduleNextTick();
+    }, ticks * MS_PER_TICK);
+  }
+
+  /** `nowPlaying`'s current content, as data rather than a pre-formatted
+   * string — retranslated in place on a locale change by re-running
+   * `updateNowPlaying` from whichever state is currently active. */
+  type NowPlayingState =
+    | { kind: "none" }
+    | { kind: "playing"; state: number; animation: number }
+    | { kind: "stopped"; state: number }
+    | { kind: "selected-no-animation"; state: number }
+    | { kind: "selected-no-state" };
+  let nowPlayingState: NowPlayingState = { kind: "none" };
+
+  function updateNowPlaying(): void {
+    switch (nowPlayingState.kind) {
+      case "none":
+        nowPlaying.textContent = t(
+          "commandList.nowPlayingNone",
+          "Select a command or a state to see it play.",
+        );
+        return;
+      case "playing":
+        nowPlaying.textContent = t(
+          "commandList.nowPlayingPlaying",
+          "Now playing: State {{state}} — Animation {{anim}}",
+          {
+            state: String(nowPlayingState.state),
+            anim: String(nowPlayingState.animation),
+          },
+        );
+        return;
+      case "stopped":
+        nowPlaying.textContent = t(
+          "commandList.nowPlayingStopped",
+          "State {{state}} (stopped)",
+          { state: String(nowPlayingState.state) },
+        );
+        return;
+      case "selected-no-animation":
+        nowPlaying.textContent = t(
+          "commandList.nowPlayingSelectedNoAnim",
+          "State {{state}} selected — no animation",
+          { state: String(nowPlayingState.state) },
+        );
+        return;
+      case "selected-no-state":
+        // The detail and the status already say it.
+        nowPlaying.textContent = "";
+    }
+  }
+
+  /** Shows the distinct "nothing to play" status, skipping the decode pipeline entirely. */
+  function showUnavailable(): void {
+    canvas.hidden = true;
+    if (nowPlayingState.kind === "selected-no-state") {
+      status.textContent = t(
+        "commandList.unavailableNoState",
+        "The data names no state this command leads to.",
+      );
+    } else {
+      status.textContent = t(
+        "commandList.unavailable",
+        "No animation associated with this state.",
+      );
+    }
+    status.className = "command-list__status command-list__status--unavailable";
+  }
+
+  /** Stops playback, freezing the current frame, and clears the active button's pressed state. */
+  function stopPlayback(): void {
+    clearTimer();
+    playing = false;
+    if (activeButton) {
+      activeButton.removeAttribute("selected");
+    }
+    nowPlayingState =
+      currentStateNumber !== null
+        ? { kind: "stopped", state: currentStateNumber }
+        : { kind: "none" };
+    updateNowPlaying();
+    activeButton = null;
+    currentStateNumber = null;
+  }
+
+  /** Clears an unresolvable state's own selection back to full idle — there is nothing to freeze. */
+  function clearSelection(): void {
+    if (activeButton) {
+      activeButton.removeAttribute("selected");
+    }
+    activeButton = null;
+    currentStateNumber = null;
+    canvas.hidden = true;
+    previewStatusKind = "shown";
+    status.textContent = "";
+    status.className = "command-list__status";
+    nowPlayingState = { kind: "none" };
+    updateNowPlaying();
+    showMoveDetail(null);
+  }
+
+  /**
+   * `state` is a number, not a `StateDef`: a move can lead to a state the
+   * files read do not define. `replay` plays it again even when its row is
+   * already the active one (a state chosen in a move's detail).
+   */
+  function triggerState(
+    state: number,
+    resolvedAnimation: Animation | null,
+    button: HTMLElement,
+    replay = false,
+  ): void {
+    // Re-clicking the currently selected row stops it in place instead of
+    // restarting it — the only "stop" affordance this section has, same as
+    // item 008's own animation triggers.
+    if (activeButton === button && !replay) {
+      if (playing) {
+        stopPlayback(); // freezes the last frame, matching item 008
+      } else {
+        clearSelection(); // an unresolvable selection has no frame to freeze
+      }
+      return;
+    }
+
+    clearTimer();
+    if (activeButton && activeButton !== button) {
+      activeButton.removeAttribute("selected");
+    }
+    activeButton = button;
+    currentStateNumber = state;
+    button.setAttribute("selected", "");
+
+    if (resolvedAnimation === null) {
+      playing = false;
+      currentAnimation = null;
+      nowPlayingState = {
+        kind: "selected-no-animation",
+        state,
+      };
+      updateNowPlaying();
+      showUnavailable();
+      return;
+    }
+
+    currentAnimation = resolvedAnimation;
+    // One box for the whole animation: one scale, a fixed origin; fitted
+    // once per animation, never per frame (item 031).
+    box = composeAnimationBox(resolvedAnimation.frames, spriteByKey, {
+      includeClsn: false,
+      includeOrigin: true,
+    });
+    needsFit = true;
+    currentFrameIndex = 0;
+    playing = true;
+    nowPlayingState = {
+      kind: "playing",
+      state,
+      animation: resolvedAnimation.number,
+    };
+    updateNowPlaying();
+    showFrame();
+    scheduleNextTick();
+  }
+
+  // ---- The groups of rows: the moves, the engine's commands, the computer's,
+  // and every state (item 009's own list).
+
+  type GroupId = MoveKind | "states";
+
+  interface RowEntry {
+    /** What is hidden when the search leaves this row out. */
+    shown: HTMLElement;
+    /** The row a click, a focus or a selection is about. */
+    row: HTMLElement;
+    matched: boolean;
+    move: Move | null;
+    stateNumber: number | null;
+  }
+
+  interface GroupView {
+    id: GroupId;
+    wrapper: HTMLElement;
+    toggle: HTMLElement;
+    labelSpan: HTMLElement;
+    countSpan: HTMLElement;
+    items: HTMLElement;
+    entries: RowEntry[];
+  }
+
+  const groupViews: GroupView[] = [];
+  const GROUP_ORDER: readonly GroupId[] = [
+    "move",
+    "internal",
+    "computer",
+    "states",
+  ];
+
+  function groupLabel(id: GroupId): string {
+    switch (id) {
+      case "move":
+        return t("commandList.group.move", "Moves");
+      case "internal":
+        return t("commandList.group.internal", "Common to every character");
+      case "computer":
+        return t("commandList.group.computer", "Computer's own");
+      case "states":
+        return t("commandList.group.states", "All states");
+    }
+  }
+
+  function createGroup(id: GroupId, container: "div" | "ul"): GroupView {
+    const wrapper = document.createElement("div");
+    wrapper.className = "command-list__group";
+    const toggle = document.createElement("wuik-list-row");
+    toggle.className = "command-list__group-toggle";
+    toggle.setAttribute("expandable", "");
+    const labelSpan = document.createElement("span");
+    const countSpan = document.createElement("span");
+    countSpan.className = "command-list__group-count";
+    toggle.append(labelSpan, " ", countSpan);
+    const items = document.createElement(container);
+    items.className =
+      id === "states" ? "command-list__list" : "command-list__group-items";
+    wrapper.append(toggle, items);
+    groupsRoot.appendChild(wrapper);
+    const view: GroupView = {
+      id,
+      wrapper,
+      toggle,
+      labelSpan,
+      countSpan,
+      items,
+      entries: [],
+    };
+    toggle.addEventListener("click", () => toggleGroup(view));
+    groupViews.push(view);
+    return view;
+  }
+
+  function groupView(id: GroupId): GroupView {
+    const existing = groupViews.find((view) => view.id === id);
+    if (existing !== undefined) return existing;
+    return createGroup(id, id === "states" ? "ul" : "div");
+  }
+
+  // Moves
+
+  const moveViews: Array<{ move: Move; row: HTMLElement; extra: HTMLElement }> =
+    [];
+  let detailMove: { move: Move; row: HTMLElement } | null = null;
+
+  function statesText(states: readonly number[]): string {
+    if (states.length === 0) return "";
+    const shown = states.slice(0, STATES_SHOWN).join(", ");
+    if (states.length === 1) {
+      return t("commandList.leadsOne", "State {{states}}", { states: shown });
+    }
+    if (states.length <= STATES_SHOWN) {
+      return t("commandList.leadsMany", "States {{states}}", {
+        states: shown,
+      });
+    }
+    return t("commandList.leadsMore", "States {{states}} and {{count}} more", {
+      states: shown,
+      count: String(states.length - STATES_SHOWN),
+    });
+  }
+
+  function extraText(move: Move): string {
+    const parts: string[] = [];
+    if (move.inputs.length > 1) {
+      parts.push(
+        t("commandList.inputsCount", "{{count}} inputs", {
+          count: String(move.inputs.length),
+        }),
+      );
+    }
+    const leads = statesText(move.states);
+    if (leads !== "") parts.push(leads);
+    return parts.join(" · ");
+  }
+
+  for (const move of moves) {
+    const row = document.createElement("wuik-list-row");
+    row.className = "command-list__move";
+    row.dataset.name = move.name;
+    row.dataset.group = move.kind;
+    const nameSpan = document.createElement("span");
+    nameSpan.className = "command-list__move-name";
+    nameSpan.textContent = move.name;
+    const first = move.inputs[0];
+    const drawn = document.createElement("span");
+    drawn.className = "command-list__move-input";
+    if (first !== undefined) {
+      drawn.appendChild(renderInput(first.parsed, first.raw));
+    }
+    const extra = document.createElement("span");
+    extra.className = "command-list__move-extra";
+    extra.textContent = extraText(move);
+    row.append(nameSpan, drawn, extra);
+    row.addEventListener("click", () => selectMove(move, row));
+    const view = groupView(move.kind);
+    view.items.appendChild(row);
+    view.entries.push({
+      shown: row,
+      row,
+      matched: true,
+      move,
+      stateNumber: null,
+    });
+    moveViews.push({ move, row, extra });
+  }
+
+  function playableState(number: number): {
+    animation: Animation | null;
+  } {
+    const stateDef = stateByNumber.get(number);
+    if (stateDef === undefined) return { animation: null };
+    return {
+      animation: resolveStateAnimation(stateDef, data.animations),
+    };
+  }
+
+  function stateChipText(number: number): string {
+    const stateDef = stateByNumber.get(number);
+    if (stateDef === undefined) {
+      return t(
+        "commandList.leadsNotRead",
+        "State {{number}} (not in the files read)",
+        { number: String(number) },
+      );
+    }
+    if (playableState(number).animation === null) {
+      return t(
+        "commandList.leadsNoAnimation",
+        "State {{number}} (no animation)",
+        { number: String(number) },
+      );
+    }
+    return t("commandList.leadsState", "State {{number}}", {
+      number: String(number),
+    });
+  }
+
+  function ticksText(ticks: number): string {
+    if (ticks === 1) return t("commandList.tickOne", "1 tick");
+    return t("commandList.tickMany", "{{count}} ticks", {
+      count: String(ticks),
+    });
+  }
+
+  function showMoveDetail(move: Move | null, row?: HTMLElement): void {
+    detail.replaceChildren();
+    if (move === null || row === undefined) {
+      detailMove = null;
+      detail.hidden = true;
+      return;
+    }
+    detailMove = { move, row };
+    detail.hidden = false;
+
+    const name = document.createElement("h3");
+    name.className = "command-list__detail-name";
+    name.textContent = move.name;
+    detail.appendChild(name);
+
+    const variants = document.createElement("ul");
+    variants.className = "command-list__variants";
+    for (const input of move.inputs) {
+      const item = document.createElement("li");
+      item.className = "command-list__variant";
+      const written = document.createElement("code");
+      written.className = "command-list__written";
+      written.textContent = input.raw;
+      const timing = document.createElement("span");
+      timing.className = "command-list__timing";
+      timing.textContent = t(
+        "commandList.timing",
+        "Time {{time}}, buffer {{buffer}}",
+        {
+          time: ticksText(input.time),
+          buffer: ticksText(input.bufferTime),
+        },
+      );
+      item.append(renderInput(input.parsed, input.raw), written, timing);
+      variants.appendChild(item);
+    }
+    detail.appendChild(variants);
+
+    const leads = document.createElement("div");
+    leads.className = "command-list__leads";
+    const leadsLabel = document.createElement("span");
+    leadsLabel.className = "command-list__leads-label";
+    if (move.states.length === 0) {
+      leadsLabel.textContent = t(
+        "commandList.leadsNone",
+        "Leads to no state in the data.",
+      );
+      leads.appendChild(leadsLabel);
+    } else {
+      leadsLabel.textContent = t("commandList.leadsTo", "Leads to");
+      leads.appendChild(leadsLabel);
+      for (const number of move.states) {
+        const chip = document.createElement("wuik-button");
+        chip.className = "command-list__leads-state";
+        chip.setAttribute("variant", "secondary");
+        chip.textContent = stateChipText(number);
+        chip.addEventListener("click", () => playLinked(number, row));
+        leads.appendChild(chip);
+      }
+    }
+    detail.appendChild(leads);
+  }
+
+  function playLinked(number: number, row: HTMLElement): void {
+    triggerState(number, playableState(number).animation, row, true);
+  }
+
+  function selectMove(move: Move, row: HTMLElement): void {
+    // A second click on the move being shown stops it, as for a state.
+    if (activeButton === row) {
+      if (playing) {
+        stopPlayback();
+      } else {
+        clearSelection();
+      }
+      return;
+    }
+    showMoveDetail(move, row);
+    const firstWithAnimation = move.states.find(
+      (number) => playableState(number).animation !== null,
+    );
+    const target = firstWithAnimation ?? move.states[0];
+    if (target === undefined) {
+      triggerNoState(row);
+      return;
+    }
+    playLinked(target, row);
+  }
+
+  /** Selects a row whose command leads to no state: there is nothing to play, and the status says so. */
+  function triggerNoState(button: HTMLElement): void {
+    clearTimer();
+    if (activeButton) activeButton.removeAttribute("selected");
+    activeButton = button;
+    currentStateNumber = null;
+    button.setAttribute("selected", "");
+    playing = false;
+    currentAnimation = null;
+    nowPlayingState = { kind: "selected-no-state" };
+    updateNowPlaying();
+    showUnavailable();
+  }
+
+  // States (item 009's list)
+
+  const triggerButtons: Array<{
+    button: HTMLElement;
+    label: HTMLElement;
+    hint: HTMLElement | null;
+    number: number;
+  }> = [];
+
+  if (sortedStateDefs.length > 0) {
+    const statesGroup = groupView("states");
+    for (const stateDefEntry of sortedStateDefs) {
+      const resolvedAnimation = resolveStateAnimation(
+        stateDefEntry,
+        data.animations,
+      );
+
+      const item = document.createElement("li");
+      item.className = "command-list__item";
+      const button = document.createElement("wuik-list-row");
+      button.className = "command-list__trigger";
+
+      const label = document.createElement("span");
+      label.className = "command-list__label";
+      label.textContent = t("commandList.triggerButton", "State {{number}}", {
+        number: String(stateDefEntry.number),
+      });
+      button.appendChild(label);
+
+      let hint: HTMLElement | null = null;
+      if (resolvedAnimation === null) {
+        hint = document.createElement("span");
+        hint.className = "command-list__hint";
+        hint.slot = "end";
+        hint.textContent = t("commandList.hintNoAnimation", "no animation");
+        button.appendChild(hint);
+      }
+      triggerButtons.push({
+        button,
+        label,
+        hint,
+        number: stateDefEntry.number,
+      });
+
+      button.addEventListener("click", () => {
+        if (activeButton !== button) showMoveDetail(null);
+        triggerState(stateDefEntry.number, resolvedAnimation, button);
+      });
+      item.appendChild(button);
+      statesGroup.items.appendChild(item);
+      statesGroup.entries.push({
+        shown: item,
+        row: button,
+        matched: true,
+        move: null,
+        stateNumber: stateDefEntry.number,
+      });
+    }
+  }
+
+  groupViews.sort(
+    (a, b) => GROUP_ORDER.indexOf(a.id) - GROUP_ORDER.indexOf(b.id),
+  );
+  for (const view of groupViews) groupsRoot.appendChild(view.wrapper);
+
+  // ---- Search, open and closed groups
+
+  let query = "";
+  const openWhenBrowsing = new Set<GroupId>(["move"]);
+  if (moves.every((move) => move.kind !== "move")) {
+    openWhenBrowsing.clear();
+    openWhenBrowsing.add("states");
+  }
+  /** Groups the user opened or closed during this search. */
+  const manual = new Map<GroupId, boolean>();
+
+  function isSearching(): boolean {
+    return query.trim() !== "";
+  }
+
+  function matchedIn(view: GroupView): number {
+    return view.entries.filter((entry) => entry.matched).length;
+  }
+
+  function isOpen(view: GroupView): boolean {
+    if (!isSearching()) return openWhenBrowsing.has(view.id);
+    const chosen = manual.get(view.id);
+    if (chosen !== undefined) return chosen;
+    return matchedIn(view) > 0;
+  }
+
+  function toggleGroup(view: GroupView): void {
+    const nowOpen = !isOpen(view);
+    if (isSearching()) {
+      manual.set(view.id, nowOpen);
+    } else if (nowOpen) {
+      openWhenBrowsing.add(view.id);
+    } else {
+      openWhenBrowsing.delete(view.id);
+    }
+    paintGroups();
+  }
+
+  function paintGroups(): void {
+    const searching = isSearching();
+    for (const view of groupViews) {
+      const matches = matchedIn(view);
+      const open = isOpen(view);
+      view.wrapper.hidden = searching && matches === 0;
+      view.items.hidden = !open;
+      view.toggle.toggleAttribute("expanded", open);
+      view.labelSpan.textContent = groupLabel(view.id);
+      view.countSpan.textContent = `(${searching ? matches : view.entries.length})`;
+      if (open) {
+        for (const entry of view.entries) {
+          const hidden = !entry.matched;
+          if (entry.shown.hidden !== hidden) entry.shown.hidden = hidden;
+        }
+      }
+    }
+  }
+
+  function stateMatches(number: number, typed: readonly string[]): boolean {
+    return typed.every(
+      (word) => "state".startsWith(word) || String(number).startsWith(word),
+    );
+  }
+
+  function filter(): void {
+    const typed = query
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((word) => word !== "");
+    for (const view of groupViews) {
+      for (const entry of view.entries) {
+        if (entry.move !== null) {
+          entry.matched = matchesMove(entry.move, query);
+        } else if (entry.stateNumber !== null) {
+          entry.matched = stateMatches(entry.stateNumber, typed);
+        }
+      }
+    }
+    paintGroups();
+    paintCount();
+  }
+
+  function paintCount(): void {
+    const total = moves.length;
+    const shown = moveViews.filter(({ move }) =>
+      groupViews.some((view) =>
+        view.entries.some((entry) => entry.move === move && entry.matched),
+      ),
+    ).length;
+    if (isSearching()) {
+      count.textContent = t(
+        "commandList.countFiltered",
+        "Commands: {{shown}} of {{total}}",
+        { shown: String(shown), total: String(total) },
+      );
+    } else {
+      count.textContent = t("commandList.count", "Commands: {{total}}", {
+        total: String(total),
+      });
+    }
+    const anyMatch = groupViews.some((view) => matchedIn(view) > 0);
+    emptySearch.hidden = !(isSearching() && !anyMatch);
+    emptySearch.textContent = t(
+      "commandList.emptySearch",
+      "No command or state matches \u201C{{query}}\u201D.",
+      { query: query.trim() },
+    );
+  }
+
+  search.addEventListener("wuik-input", (event) => {
+    query = (event as CustomEvent<{ value: string }>).detail.value;
+    manual.clear();
+    filter();
+  });
+
+  search.addEventListener("keydown", (event) => {
+    const key = (event as KeyboardEvent).key;
+    const first = firstShownEntry();
+    if (first === null) return;
+    if (key === "Enter") {
+      event.preventDefault();
+      first.row.click();
+    } else if (key === "ArrowDown") {
+      event.preventDefault();
+      first.row.shadowRoot?.querySelector("button")?.focus();
+    }
+  });
+
+  function firstShownEntry(): RowEntry | null {
+    for (const view of groupViews) {
+      if (view.wrapper.hidden || view.items.hidden) continue;
+      const entry = view.entries.find((candidate) => candidate.matched);
+      if (entry !== undefined) return entry;
+    }
+    return null;
+  }
+
+  function paintNotices(): void {
+    notice.hidden = true;
+    if (moves.length > 0) return;
+    notice.hidden = false;
+    if (data.commandError !== undefined && data.commandError !== "") {
+      notice.textContent = t(
+        "commandList.fileError",
+        "The command file {{file}} could not be read: {{error}}",
+        { file: data.commandFile, error: data.commandError },
+      );
+    } else if (data.commandFile === "") {
+      notice.textContent = t(
+        "commandList.noFile",
+        "This character has no command file.",
+      );
+    } else {
+      notice.textContent = t(
+        "commandList.fileEmpty",
+        "No command found in {{file}}: the file is not in the folder, or has none.",
+        { file: data.commandFile },
+      );
+    }
+  }
+
+  function paintRemap(): void {
+    const changed = Object.entries(data.commands.remap).filter(
+      ([from, to]) => from !== to,
+    );
+    remap.hidden = changed.length === 0;
+    if (changed.length === 0) return;
+    const pairs = changed
+      .map(([from, to]) =>
+        t("commandList.remapPair", "{{from}} is read as {{to}}", { from, to }),
+      )
+      .join(", ");
+    remap.textContent = t(
+      "commandList.remap",
+      "The file remaps buttons: {{pairs}}.",
+      { pairs },
+    );
+  }
+
+  attachListNavigation(groupsRoot, () => activeButton);
+  search.setAttribute("label", t("commandList.searchLabel", "Find a command"));
+  search.setAttribute(
+    "placeholder",
+    t("commandList.searchPlaceholder", "Name, input (QCF, 236) or state"),
+  );
+  groupsRoot.setAttribute(
+    "aria-label",
+    t("commandList.listLabel", "Commands and states"),
+  );
+  paintNotices();
+  paintRemap();
+  filter();
+
+  // Live locale switching (backlog item 018): every static label, each
+  // trigger button's label/hint, the "now playing" line (recomputed from
+  // its own already-tracked state), and the preview status (only while
+  // it's showing this module's own translatable "blank"/"loading" text)
+  // retranslate in place — the active state/button selection and an
+  // in-flight decode are untouched. The distinct "no animation associated"
+  // status (`showUnavailable`) is re-shown directly when that's the
+  // currently selected row's own state, since it isn't tracked by
+  // `previewStatusKind` (it skips the decode pipeline entirely).
+  currentUnsubscribeLocaleChange = onLocaleChange(() => {
+    header.setAttribute("heading", t("commandList.heading", "Commands"));
+    header.setAttribute("description", descriptionText());
+    search.setAttribute(
+      "label",
+      t("commandList.searchLabel", "Find a command"),
+    );
+    search.setAttribute(
+      "placeholder",
+      t("commandList.searchPlaceholder", "Name, input (QCF, 236) or state"),
+    );
+    groupsRoot.setAttribute(
+      "aria-label",
+      t("commandList.listLabel", "Commands and states"),
+    );
+    fillLegend(legend);
+    paintNotices();
+    paintRemap();
+    for (const view of moveViews) {
+      view.extra.textContent = extraText(view.move);
+    }
+    if (detailMove !== null) showMoveDetail(detailMove.move, detailMove.row);
+    filter();
+    for (const entry of triggerButtons) {
+      entry.label.textContent = t(
+        "commandList.triggerButton",
+        "State {{number}}",
+        { number: String(entry.number) },
+      );
+      if (entry.hint) {
+        entry.hint.textContent = t(
+          "commandList.hintNoAnimation",
+          "no animation",
+        );
+      }
+    }
+    updateNowPlaying();
+    if (
+      nowPlayingState.kind === "selected-no-animation" ||
+      nowPlayingState.kind === "selected-no-state"
+    ) {
+      showUnavailable();
+    } else if (previewStatusKind === "blank") {
+      status.textContent = t(
+        "commandList.blankFrame",
+        "Blank frame (no sprite for this frame).",
+      );
+    } else if (previewStatusKind === "loading") {
+      status.textContent = t("commandList.loading", "Loading…");
+    }
+  });
+
+  return {
+    pause: () => {
+      if (!activeButton) return; // nothing selected: no-op
+      if (playing) {
+        stopPlayback();
+      } else {
+        clearSelection(); // an unresolvable selection has no playback to stop
+      }
+    },
+  };
+}

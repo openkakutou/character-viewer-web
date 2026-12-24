@@ -18,6 +18,7 @@ import type { WasmBridgeOptions } from "../wasm/bridge.ts";
 import type { CharacterData } from "../wasm/types.ts";
 import { parseDefFileReferences } from "./def-files-section.ts";
 import type { GatheredFile } from "./folder-entries.ts";
+import { toUtf8 } from "./legacy-text.ts";
 
 /** The 4 file kinds the WASM `load` call itself requires to produce a character. */
 export type RequiredFileKind = "def" | "air" | "sff" | "cns";
@@ -270,6 +271,26 @@ function resolveRequiredReference(
 }
 
 /**
+ * The bytes of the `.cmd` the `.def` names, as UTF-8, or `null` when it names
+ * none, names one the folder lacks or holds twice, or the file cannot be read:
+ * a character without a usable command file still loads, and its Commands
+ * section says why it is empty.
+ */
+async function readOptionalCommandFile(
+  referencedPath: string,
+  files: readonly GatheredFile[],
+  readFileBytes: (file: File) => Promise<Uint8Array>,
+): Promise<Uint8Array | null> {
+  const resolution = resolveReferencedFile(referencedPath, files);
+  if (resolution.status !== "success") return null;
+  try {
+    return toUtf8(await readFileBytes(resolution.entry.file));
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Reads and parses a single already-chosen `.def` candidate: learns which
  * sibling files it references, resolves each against `files` (the same
  * folder listing the candidate itself came from), reads their bytes, and
@@ -320,11 +341,18 @@ export async function loadCharacterFromChosenDef(
     bytesByKind[kind] = attempt.bytes;
   }
 
+  const cmdBytes = await readOptionalCommandFile(
+    references.commandFile,
+    files,
+    readFileBytes,
+  );
+
   const result = await loadCharacter(
     bytesByKind.def,
     bytesByKind.air,
     bytesByKind.sff,
     bytesByKind.cns,
+    cmdBytes,
     options,
   );
   if (!result.ok) return { status: "bridge-error", message: result.error };

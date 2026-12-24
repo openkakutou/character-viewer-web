@@ -21,6 +21,7 @@ pal1 = kfm1.act
       spriteFile: "kfm.sff",
       animationFile: "kfm.air",
       constantsFile: "kfm.cns",
+      commandFile: "kfm.cmd",
     });
   });
 
@@ -35,6 +36,7 @@ CNS = kfm.CNS
       spriteFile: "Kfm.SFF",
       animationFile: "kfm.AIR",
       constantsFile: "kfm.CNS",
+      commandFile: "",
     });
   });
 
@@ -48,6 +50,7 @@ anim = kfm.air
       spriteFile: "kfm.sff",
       animationFile: "kfm.air",
       constantsFile: "",
+      commandFile: "",
     });
   });
 
@@ -60,6 +63,7 @@ name = "No Files Section"
       spriteFile: "",
       animationFile: "",
       constantsFile: "",
+      commandFile: "",
     });
   });
 

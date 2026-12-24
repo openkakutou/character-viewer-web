@@ -44,6 +44,12 @@ function fixtureCharacter(
     commandFile: "",
     constantsFile: "",
     stateFiles: [],
+    commands: {
+      remap: {},
+      defaults: { time: 0, bufferTime: 0 },
+      commands: [],
+      states: [],
+    },
     ...overrides,
   };
 }

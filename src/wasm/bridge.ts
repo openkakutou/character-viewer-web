@@ -35,6 +35,8 @@ interface OpenKakutouCharacterGlobal {
     airBytes: Uint8Array,
     sffBytes: Uint8Array,
     cnsBytes: Uint8Array,
+    sndBytes: Uint8Array | null,
+    cmdBytes: Uint8Array | null,
   ): RawLoadResult;
   resolveSprites(
     sffBytes: Uint8Array,
@@ -130,7 +132,8 @@ export function resetWasmBridgeForTests(): void {
 }
 
 /**
- * Loads a character from raw `.def`/`.air`/`.sff`/`.cns` file bytes via the
+ * Loads a character from raw `.def`/`.air`/`.sff`/`.cns` file bytes, and its
+ * `.cmd` when it has one (`null` for none), via the
  * `character` WASM module, returning a typed result instead of throwing on
  * malformed/missing input.
  */
@@ -139,6 +142,7 @@ export async function loadCharacter(
   airBytes: Uint8Array,
   sffBytes: Uint8Array,
   cnsBytes: Uint8Array,
+  cmdBytes: Uint8Array | null,
   options: WasmBridgeOptions = {},
 ): Promise<CharacterResult> {
   await ensureGoRuntimeReady(options);
@@ -148,6 +152,8 @@ export async function loadCharacter(
     airBytes,
     sffBytes,
     cnsBytes,
+    null,
+    cmdBytes,
   );
 
   if (raw.error !== null) {

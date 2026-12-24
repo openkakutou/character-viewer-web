@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-24
+
+### Added
+
+- The Special moves section is now Commands: every command of the character's `.cmd` as a move (commands of one name, such as Kung Fu Man's two TripleKFPalm, are one move with its inputs), its input drawn as arrows facing right and buttons as Ikemen GO reads it (`~ / $ * > + | ,`, charge times, with a legend), its time and buffer (the command's own, the file's, else Ikemen GO's 15 and 1), the states it leads to when the file says so, and a click plays the animation of the first one. Search by name, by input ("QCF", "236") or by state. The commands every character carries (holds, recovery) and the computer's own are folded apart; the list of every state, as before, is its last group. A character without a `.cmd` shows a note, not an error.
+
+### Fixed
+
+- The names of a Shift-JIS `.cmd` are read as the text they are (they came back as replacement characters).
+
 ## [0.21.0] - 2026-12-24
 
 ### Added
@@ -163,7 +173,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Added the internal bridge that loads a character's data (name, animations, sprites, combat states) from `.def`/`.air`/`.sff`/`.cns` files via the `character` WebAssembly module, laying the groundwork for the viewer's upcoming screens.
 - Adopted the org's shared `web-ui-kit` design system: the app now uses its standard layout frame (toolbar + main content area) and design tokens, so upcoming screens will look and behave consistently with the rest of the OpenKakutou tools.
 
-[Unreleased]: https://github.com/openkakutou/character-viewer-web/compare/v0.21.0...HEAD
+[Unreleased]: https://github.com/openkakutou/character-viewer-web/compare/v0.22.0...HEAD
+[0.22.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.18.0...v0.19.0

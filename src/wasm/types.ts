@@ -74,6 +74,27 @@ export interface Controller {
   parameters: Record<string, string>;
 }
 
+/** One `.cmd` `[Command]` section: a named input a player can perform. */
+export interface Command {
+  name: string;
+  /** The input as written in the file, such as `~D, DF, F, x`. */
+  input: string;
+  /** This command's own time window in ticks; 0 when it sets none, the file's default then applies. */
+  time: number;
+  /** This command's own buffer in ticks; 0 when it sets none. */
+  bufferTime: number;
+}
+
+/** A character's parsed `.cmd` file (the `character` library's `cmd.CommandFile`). Empty when it has none. */
+export interface CommandFile {
+  remap: Record<string, string>;
+  /** The file's `[Defaults]`; 0 where it sets none. */
+  defaults: { time: number; bufferTime: number };
+  commands: Command[];
+  /** The `[Statedef -1]` of the file and its controllers, which turn a recognised command into a state change. */
+  states: StateDef[];
+}
+
 /** One `.cns` `[Statedef N]` block plus its controllers. */
 export interface StateDef {
   number: number;
@@ -122,6 +143,10 @@ export interface CharacterData {
   soundFile: string;
   /** Path to this character's command input (`.cmd`) file, as referenced in the `.def` `[Files]` section ("cmd") — metadata only. */
   commandFile: string;
+  /** The `.cmd` file's commands; empty when the character has none or it could not be read (`commandError`). */
+  commands: CommandFile;
+  /** Why the `.cmd` file given to the load could not be parsed; absent otherwise. */
+  commandError?: string;
   /** Path to this character's main combat logic (`.cns`) file, as referenced in the `.def` `[Files]` section ("cns") — metadata only. */
   constantsFile: string;
   /** Additional state definition (`.st`) file paths beyond `constantsFile`, as referenced in the `.def` `[Files]` section ("st", "st1", "st2", ...), in file order — metadata only. */

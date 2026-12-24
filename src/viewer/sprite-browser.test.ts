@@ -68,6 +68,12 @@ function characterWithSprites(): CharacterData {
     commandFile: "",
     constantsFile: "",
     stateFiles: [],
+    commands: {
+      remap: {},
+      defaults: { time: 0, bufferTime: 0 },
+      commands: [],
+      states: [],
+    },
   };
 }
 
@@ -103,6 +109,12 @@ describe("renderSpriteBrowser", () => {
       commandFile: "",
       constantsFile: "",
       stateFiles: [],
+      commands: {
+        remap: {},
+        defaults: { time: 0, bufferTime: 0 },
+        commands: [],
+        states: [],
+      },
     };
     renderSpriteBrowser(root, character, sffBytes);
     expect(root.textContent).toContain("No sprites");

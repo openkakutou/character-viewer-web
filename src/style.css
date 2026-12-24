@@ -228,7 +228,7 @@ wuik-app-shell {
 .palette-picker,
 .animation-player,
 .animation-triggers,
-.special-move-list {
+.command-list {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -457,14 +457,14 @@ wuik-app-shell {
 .sprite-browser__empty,
 .animation-player__empty,
 .animation-triggers__empty,
-.special-move-list__empty {
+.command-list__empty {
   margin: 0;
   color: var(--wuik-color-text-muted);
 }
 
 .sprite-browser__body,
 .animation-triggers__body,
-.special-move-list__body {
+.command-list__body {
   display: grid;
   flex: 1;
   grid-template-columns: minmax(14rem, 20rem) minmax(0, 1fr);
@@ -473,8 +473,7 @@ wuik-app-shell {
 }
 
 .sprite-browser__list,
-.animation-triggers__list,
-.special-move-list__list {
+.animation-triggers__list {
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -490,7 +489,7 @@ wuik-app-shell {
 .sprite-browser__group-toggle,
 .sprite-browser__sprite,
 .animation-triggers__trigger,
-.special-move-list__trigger {
+.command-list__trigger {
   font-size: var(--wuik-font-size-sm);
 }
 
@@ -504,7 +503,7 @@ wuik-app-shell {
 
 .sprite-browser__preview,
 .animation-triggers__preview,
-.special-move-list__preview {
+.command-list__preview {
   display: flex;
   flex-direction: column;
   gap: var(--wuik-space-2);
@@ -523,14 +522,14 @@ wuik-app-shell {
 .sprite-browser__canvas,
 .animation-player__canvas,
 .animation-triggers__canvas,
-.special-move-list__canvas {
+.command-list__canvas {
   image-rendering: pixelated;
 }
 
 .sprite-browser__preview-status,
 .animation-player__preview-status,
 .animation-triggers__status,
-.special-move-list__status,
+.command-list__status,
 .palette-picker__status,
 .animation-player__export-status {
   min-height: 1.2em;
@@ -541,8 +540,8 @@ wuik-app-shell {
 
 .animation-player__preview-status--blank,
 .animation-triggers__status--blank,
-.special-move-list__status--blank,
-.special-move-list__status--unavailable {
+.command-list__status--blank,
+.command-list__status--unavailable {
   font-style: italic;
 }
 
@@ -550,7 +549,7 @@ wuik-app-shell {
 .animation-player__preview-status--error,
 .animation-player__export-status--error,
 .animation-triggers__status--error,
-.special-move-list__status--error {
+.command-list__status--error {
   color: var(--wuik-color-text);
 }
 
@@ -658,7 +657,7 @@ wuik-app-shell {
 
 .animation-player__stage,
 .animation-triggers__stage,
-.special-move-list__stage {
+.command-list__stage {
   flex: 1;
   min-height: 18rem;
   background-color: var(--wuik-color-bg);
@@ -686,19 +685,246 @@ wuik-app-shell {
  * and .vibe/decisions/013-special-moves-own-section-not-merged-into-in-game-preview.md.
  */
 .animation-triggers__item,
-.special-move-list__item {
+.command-list__item {
   margin: 0;
 }
 
 .animation-triggers__now-playing,
-.special-move-list__now-playing {
+.command-list__now-playing {
   margin: 0;
   font-weight: var(--wuik-font-weight-medium);
 }
 
-.special-move-list__hint {
+.command-list__hint {
   font-size: var(--wuik-font-size-sm);
   font-style: italic;
+}
+
+/*
+ * The Commands section (backlog item 025): on the left the search, a legend
+ * of the input signs and the groups of rows, scrolling under them; on the
+ * right the detail of the move chosen, its animation and its status. A
+ * move's row is its name, its first input drawn and, muted, how many inputs
+ * and which states.
+ */
+.command-list__browser {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-2);
+  min-height: 0;
+  min-width: 0;
+}
+
+.command-list__count,
+.command-list__notice,
+.command-list__remap,
+.command-list__empty-search {
+  margin: 0;
+  font-size: var(--wuik-font-size-sm);
+  color: var(--wuik-color-text-muted);
+}
+
+.command-list__groups {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--wuik-space-1);
+  overflow-y: auto;
+  background: var(--wuik-color-surface);
+  border: var(--wuik-border-width) solid var(--wuik-color-border);
+  border-radius: var(--wuik-radius-card);
+}
+
+.command-list__list {
+  margin: 0;
+  padding: 0 0 0 var(--wuik-space-4);
+  list-style: none;
+}
+
+.command-list__group-toggle,
+.command-list__move {
+  font-size: var(--wuik-font-size-sm);
+}
+
+.command-list__group-count {
+  color: var(--wuik-color-text-muted);
+}
+
+.command-list__group-items {
+  padding-left: var(--wuik-space-4);
+}
+
+.command-list__move-name {
+  display: block;
+  font-weight: var(--wuik-font-weight-medium);
+}
+
+.command-list__move-input,
+.command-list__move-extra {
+  display: block;
+}
+
+.command-list__move-extra {
+  color: var(--wuik-color-text-muted);
+}
+
+.command-list__legend {
+  font-size: var(--wuik-font-size-sm);
+}
+
+/* Open, the legend scrolls inside itself so the list under it keeps most of the column. */
+.command-list__legend[open] {
+  max-height: 14rem;
+  overflow-y: auto;
+}
+
+.command-list__legend summary {
+  display: list-item;
+  margin-left: var(--wuik-space-4);
+  padding: var(--wuik-space-1) 0;
+  cursor: pointer;
+}
+
+.command-list__legend-facing {
+  margin: 0 0 var(--wuik-space-2);
+}
+
+.command-list__legend-signs {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--wuik-space-1) var(--wuik-space-3);
+  margin: 0;
+}
+
+.command-list__legend-signs dt {
+  font-family: var(--wuik-font-family-mono);
+}
+
+.command-list__legend-signs dd {
+  margin: 0;
+}
+
+.command-list__detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-2);
+}
+
+.command-list__detail[hidden] {
+  display: none;
+}
+
+.command-list__detail-name {
+  margin: 0;
+  font-size: var(--wuik-font-size-md);
+}
+
+.command-list__variants {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.command-list__variant {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wuik-space-1) var(--wuik-space-3);
+}
+
+.command-list__written {
+  font-family: var(--wuik-font-family-mono);
+  font-size: var(--wuik-font-size-sm);
+  color: var(--wuik-color-text-muted);
+}
+
+.command-list__timing {
+  font-size: var(--wuik-font-size-sm);
+  color: var(--wuik-color-text-muted);
+}
+
+.command-list__leads {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wuik-space-2);
+}
+
+.command-list__leads-label {
+  font-size: var(--wuik-font-size-sm);
+  color: var(--wuik-color-text-muted);
+}
+
+/* An input drawn (viewer/command-input.ts): arrows and button letters in one run, signs small beside their key. */
+.command-input {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wuik-space-1) var(--wuik-space-2);
+}
+
+.command-input__step {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wuik-space-1);
+}
+
+.command-input__step + .command-input__step::before {
+  content: "\203A";
+  margin-right: var(--wuik-space-1);
+  color: var(--wuik-color-text-muted);
+}
+
+.command-input__keyed {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.command-input__key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  padding: 0 var(--wuik-space-1);
+  box-sizing: border-box;
+  font-family: var(--wuik-font-family-mono);
+  font-size: var(--wuik-font-size-sm);
+  line-height: 1;
+  background: var(--wuik-color-surface-raised);
+  border: var(--wuik-border-width) solid var(--wuik-color-border-control);
+  border-radius: var(--wuik-radius-control);
+}
+
+/* In a list row the input is a small run of keys: no chevron between steps. */
+.command-list__move-input .command-input {
+  gap: var(--wuik-space-1);
+}
+
+.command-list__move-input .command-input__step + .command-input__step::before {
+  content: none;
+}
+
+.command-list__move-input .command-input__key {
+  min-width: 1.25rem;
+  height: 1.25rem;
+}
+
+.command-input__key--button {
+  border-radius: 999px;
+}
+
+.command-input__sign,
+.command-input__join,
+.command-input__raw {
+  font-family: var(--wuik-font-family-mono);
+  font-size: var(--wuik-font-size-sm);
+  color: var(--wuik-color-text-muted);
 }
 
 /*
@@ -790,13 +1016,13 @@ wuik-app-shell {
 @media (max-width: 640px) {
   .sprite-browser__body,
   .animation-triggers__body,
-  .special-move-list__body {
+  .command-list__body {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .sprite-browser__list,
   .animation-triggers__list,
-  .special-move-list__list {
+  .command-list__groups {
     max-height: 14rem;
   }
 
@@ -820,7 +1046,7 @@ wuik-app-shell {
      fixed-height column it needs an explicit height. */
   .animation-player__stage,
   .animation-triggers__stage,
-  .special-move-list__stage {
+  .command-list__stage {
     flex: none;
     height: 22rem;
   }

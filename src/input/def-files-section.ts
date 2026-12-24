@@ -17,12 +17,15 @@ export interface DefFileReferences {
   spriteFile: string;
   animationFile: string;
   constantsFile: string;
+  /** The `cmd` key: optional, a character may have no command file. */
+  commandFile: string;
 }
 
 const KEY_TO_FIELD: Readonly<Record<string, keyof DefFileReferences>> = {
   sprite: "spriteFile",
   anim: "animationFile",
   cns: "constantsFile",
+  cmd: "commandFile",
 };
 
 /**
@@ -37,6 +40,7 @@ export function parseDefFileReferences(defText: string): DefFileReferences {
     spriteFile: "",
     animationFile: "",
     constantsFile: "",
+    commandFile: "",
   };
 
   let inFilesSection = false;

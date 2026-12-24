@@ -124,6 +124,12 @@ function character(): CharacterData {
     commandFile: "",
     constantsFile: "",
     stateFiles: [],
+    commands: {
+      remap: {},
+      defaults: { time: 0, bufferTime: 0 },
+      commands: [],
+      states: [],
+    },
   };
 }
 
@@ -230,7 +236,7 @@ describe("renderWorkspaceShell", () => {
       "Sprites",
       "Animation",
       "In-game preview",
-      "Special moves",
+      "Commands",
     ]);
   });
 
@@ -243,7 +249,7 @@ describe("renderWorkspaceShell", () => {
     expect(root.querySelector(".sprite-browser")).not.toBeNull();
     expect(root.querySelector(".animation-player")).not.toBeNull();
     expect(root.querySelector(".animation-triggers")).not.toBeNull();
-    expect(root.querySelector(".special-move-list")).not.toBeNull();
+    expect(root.querySelector(".command-list")).not.toBeNull();
 
     const panels = Array.from(
       root.querySelectorAll<HTMLElement>("wuik-tab-panel"),
@@ -364,19 +370,19 @@ describe("renderWorkspaceShell", () => {
     }
   });
 
-  it("pauses Special moves playback when the user navigates to a different section, without resuming it automatically on return", async () => {
+  it("pauses Commands playback when the user navigates to a different section, without resuming it automatically on return", async () => {
     const root = document.createElement("div");
     document.body.appendChild(root);
     try {
       renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
 
-      (await tabButton(root, 5)).click(); // Special moves
+      (await tabButton(root, 5)).click(); // Commands
       await vi.waitFor(() =>
-        expect(root.querySelector(".special-move-list")).not.toBeNull(),
+        expect(root.querySelector(".command-list")).not.toBeNull(),
       );
 
       const triggerButton = root.querySelector<HTMLButtonElement>(
-        ".special-move-list__trigger",
+        ".command-list__trigger",
       );
       triggerButton?.click();
       await vi.waitFor(() =>
@@ -703,7 +709,7 @@ describe("renderWorkspaceShell", () => {
           "Sprites",
           "Animation",
           "Aperçu en jeu",
-          "Coups spéciaux",
+          "Commandes",
         ]);
         expect(
           Array.from(root.querySelectorAll("wuik-tab-panel")).map((panel) =>
@@ -715,7 +721,7 @@ describe("renderWorkspaceShell", () => {
           "Sprites",
           "Animation",
           "Aperçu en jeu",
-          "Coups spéciaux",
+          "Commandes",
         ]);
         // The Sprites tab is still the selected one, and its own expanded
         // group survived the retranslation untouched.
@@ -869,6 +875,12 @@ describe("Load character… popup (backlog item 021)", () => {
       commandFile: "",
       constantsFile: "",
       stateFiles: [],
+      commands: {
+        remap: {},
+        defaults: { time: 0, bufferTime: 0 },
+        commands: [],
+        states: [],
+      },
     };
   }
 

@@ -1,0 +1,42 @@
+---
+slug: commands-section
+title: Commands section
+flow: 001
+status: implemented
+source: [src/game-mode/command-list.ts, src/viewer/command-input.ts, src/viewer/command-moves.ts]
+---
+
+# Commands section
+
+## Purpose
+
+Show what a character's command file defines, so that someone sees how each move is input and what it looks like: the name, the input drawn as arrows and buttons and as written in the file, its time and buffer, the state it leads to, and that state's animation played on the section's one stage. It is the old Special moves section grown (decision `.vibe/decisions/027-commands-section-grown-from-special-moves.md`): every state can still be played from the last group.
+
+## Layout
+
+A `<wuik-section-header>` ("Commands", one sentence), then two columns (stacked under 640px, the list capped at 14rem):
+
+- Left: a search field ("Find a command"), a count, a note when the character has no command file or it gave no command, a note when the file remaps buttons, a folded "How to read an input" legend (the signs `, + | ~ / $ * > N`, facing right), then the groups of rows in a scrolling box: **Moves** (open), **Common to every character** (holds, recovery, double taps; folded), **Computer's own** (no input; folded), **All states** (folded; item 009's list). A move's row: its name, its first input drawn, and, muted, how many inputs and which states.
+- Right: a `<wuik-panel>` with, for the chosen move, its name, each of its inputs drawn and as written with its time and buffer, and "Leads to" with one button per state (the first with an animation plays at once); then the "now playing" line, the stage (a `<wuik-viewport>`) and its status.
+
+## States
+
+| State | What the user sees |
+|---|---|
+| Nothing chosen | "Select a command or a state to see it play.", an empty stage |
+| A move chosen | Its detail, the animation of its first playable state looping on the stage |
+| A move leading to a state with no animation, or one the files read do not define | The state named with "(no animation)" or "(not in the files read)", a status line, an empty stage |
+| A move leading to no state in the data | "Leads to no state in the data." and "The data names no state this command leads to." |
+| Chosen again | Playback stops on the last frame (same as a state) |
+| No command file / none found / unreadable | A note in the left column; the state group still works |
+| No command and no state | "No commands or states found." |
+| Searching | Groups without a match are hidden, the others open; the count reads "Commands: 3 of 36" |
+
+## Interactions
+
+- Search: every word typed must match: the start of a word of the name, the start of a state number or the word "state", the usual name of a motion (QCF, QCB, DP, RDP, HCF, HCB), or digits found in the directions as numpad digits facing right ("236"). Down arrow from the field goes to the first match, Enter chooses it.
+- The list is one tab stop (arrows, Home, End, type-ahead on names), starting on the chosen row. Tab then goes on to the "Leads to" buttons and the stage.
+
+## Accessibility
+
+An input's drawing is decoration: its label is the input as written in the file. Signs are small text beside their key, explained by the legend. Focus rings are the kit's.

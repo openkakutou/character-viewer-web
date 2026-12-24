@@ -31,8 +31,8 @@ import type {
 } from "@openkakutou/web-ui-kit";
 import { renderAnimationTriggers } from "../game-mode/animation-triggers.ts";
 import type { AnimationTriggersHandle } from "../game-mode/animation-triggers.ts";
-import { renderSpecialMoveList } from "../game-mode/special-move-list.ts";
-import type { SpecialMoveListHandle } from "../game-mode/special-move-list.ts";
+import { renderCommandList } from "../game-mode/command-list.ts";
+import type { CommandListHandle } from "../game-mode/command-list.ts";
 import { getI18n, onLocaleChange, t } from "../i18n/i18n.ts";
 import { renderCharacterFileInput } from "../input/character-file-input-view.ts";
 import type { CharacterFileInputOptions } from "../input/character-file-input.ts";
@@ -71,7 +71,7 @@ const SECTION_LABELS: readonly SectionLabel[] = [
   { key: "shell.section.sprites", defaultValue: "Sprites" },
   { key: "shell.section.animation", defaultValue: "Animation" },
   { key: "shell.section.inGamePreview", defaultValue: "In-game preview" },
-  { key: "shell.section.specialMoves", defaultValue: "Special moves" },
+  { key: "shell.section.commands", defaultValue: "Commands" },
 ];
 
 /**
@@ -344,7 +344,7 @@ export function renderWorkspaceShell(
     tabs,
     t(SECTION_LABELS[4].key, SECTION_LABELS[4].defaultValue),
   );
-  const specialMoves = createSection(
+  const commands = createSection(
     tabs,
     t(SECTION_LABELS[5].key, SECTION_LABELS[5].defaultValue),
   );
@@ -363,7 +363,7 @@ export function renderWorkspaceShell(
     spriteBrowser: SpriteBrowserHandle;
     animationPlayer: AnimationPlayerHandle;
     animationTriggers: AnimationTriggersHandle;
-    specialMoveList: SpecialMoveListHandle;
+    commandList: CommandListHandle;
   }
   let handles: SectionHandles | undefined;
   // Tracks whichever character is currently loaded — updated by
@@ -392,7 +392,7 @@ export function renderWorkspaceShell(
   ): void {
     handles?.animationPlayer.pause();
     handles?.animationTriggers.pause();
-    handles?.specialMoveList.pause();
+    handles?.commandList.pause();
 
     currentCharacter = nextCharacter;
     characterName.textContent = nextCharacter.name;
@@ -416,8 +416,8 @@ export function renderWorkspaceShell(
       nextSffBytes,
       { bridgeOptions: options.bridgeOptions },
     );
-    const specialMoveList = renderSpecialMoveList(
-      specialMoves.container,
+    const commandList = renderCommandList(
+      commands.container,
       nextCharacter,
       nextSffBytes,
       { bridgeOptions: options.bridgeOptions },
@@ -435,7 +435,7 @@ export function renderWorkspaceShell(
       spriteBrowser,
       animationPlayer,
       animationTriggers,
-      specialMoveList,
+      commandList,
     };
   }
 
@@ -482,8 +482,8 @@ export function renderWorkspaceShell(
         if (panel === inGamePreview.panel) {
           handles?.animationTriggers.pause();
         }
-        if (panel === specialMoves.panel) {
-          handles?.specialMoveList.pause();
+        if (panel === commands.panel) {
+          handles?.commandList.pause();
         }
       }
     }
@@ -494,7 +494,7 @@ export function renderWorkspaceShell(
     sprites,
     animation,
     inGamePreview,
-    specialMoves,
+    commands,
   ]) {
     observer.observe(section.panel, {
       attributes: true,
@@ -523,7 +523,7 @@ export function renderWorkspaceShell(
     sprites,
     animation,
     inGamePreview,
-    specialMoves,
+    commands,
   ].map((section) => section.panel);
 
   // Live locale switching (backlog item 018): the characteristics panel

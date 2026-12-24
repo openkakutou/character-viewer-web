@@ -56,10 +56,11 @@ const FEATURES: readonly {
     textDefault: "trigger animations as in a match.",
   },
   {
-    id: "specialMoves",
-    sectionKey: "shell.section.specialMoves",
-    sectionDefault: "Special moves",
-    textDefault: "play the animation each state uses.",
+    id: "commands",
+    sectionKey: "shell.section.commands",
+    sectionDefault: "Commands",
+    textDefault:
+      "see each command's input, time and buffer, the state it leads to, and play its animation.",
   },
 ];
 

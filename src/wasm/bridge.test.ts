@@ -56,6 +56,7 @@ describe("loadCharacter", () => {
       airBytes,
       sffBytes,
       cnsBytes,
+      null,
       testOptions,
     );
 
@@ -74,6 +75,7 @@ describe("loadCharacter", () => {
       airBytes,
       sffBytes,
       cnsBytes,
+      null,
       testOptions,
     );
     if (!result.ok) throw new Error("expected ok result");
@@ -154,6 +156,7 @@ describe("loadCharacter", () => {
       airBytes,
       sffBytes,
       cnsBytes,
+      null,
       testOptions,
     );
     if (!result.ok) throw new Error("expected ok result");
@@ -199,6 +202,7 @@ describe("loadCharacter", () => {
       airBytes,
       sffBytes,
       cnsBytes,
+      null,
       testOptions,
     );
     if (!result.ok) throw new Error("expected ok result");
@@ -224,6 +228,7 @@ describe("loadCharacter", () => {
       airBytes,
       garbageSffBytes,
       cnsBytes,
+      null,
       testOptions,
     );
 
@@ -235,7 +240,14 @@ describe("loadCharacter", () => {
   it("returns a typed error instead of throwing when every buffer is empty", async () => {
     const empty = new Uint8Array(0);
 
-    const result = await loadCharacter(empty, empty, empty, empty, testOptions);
+    const result = await loadCharacter(
+      empty,
+      empty,
+      empty,
+      empty,
+      null,
+      testOptions,
+    );
 
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error("expected error result");
@@ -250,6 +262,7 @@ describe("loadCharacter", () => {
       airBytes,
       garbageSffBytes,
       cnsBytes,
+      null,
       testOptions,
     );
     expect(errorResult.ok).toBe(false);
@@ -259,6 +272,7 @@ describe("loadCharacter", () => {
       airBytes,
       sffBytes,
       cnsBytes,
+      null,
       testOptions,
     );
 
@@ -277,6 +291,7 @@ describe("loadCharacter", () => {
       airBytes,
       sffBytes,
       cnsBytes,
+      null,
       testOptions,
     );
 
@@ -297,6 +312,7 @@ describe("loadCharacter", () => {
       airBytes,
       sffBytes,
       cnsBytes,
+      null,
       testOptions,
     );
 
@@ -329,6 +345,7 @@ describe("loadCharacter", () => {
       airBytes,
       sffBytes,
       cnsBytes,
+      null,
       countingOptions,
     );
     await loadCharacter(
@@ -336,6 +353,7 @@ describe("loadCharacter", () => {
       airBytes,
       sffBytes,
       cnsBytes,
+      null,
       countingOptions,
     );
 
