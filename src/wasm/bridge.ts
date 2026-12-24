@@ -129,7 +129,11 @@ async function instantiateGoRuntime(options: WasmBridgeOptions): Promise<void> {
     options.fetchWasmExecSource ?? defaultFetchWasmExecSource;
   const fetchWasmBytes = options.fetchWasmBytes ?? defaultFetchWasmBytes;
 
-  const wasmExecSource = await fetchWasmExecSource();
+  // Both are fetched at once: the 6 MB binary does not wait for the 17 KB glue.
+  const [wasmExecSource, wasmBytes] = await Promise.all([
+    fetchWasmExecSource(),
+    fetchWasmBytes(),
+  ]);
   // wasm_exec.js assigns `globalThis.Go = class {...}` itself — it never
   // relies on <script>/module top-level scoping — so executing its source
   // as a function body works identically in a real browser and under
@@ -138,7 +142,6 @@ async function instantiateGoRuntime(options: WasmBridgeOptions): Promise<void> {
   new Function(wasmExecSource)();
 
   const go = new (getGoConstructor())();
-  const wasmBytes = await fetchWasmBytes();
   const { instance } = await WebAssembly.instantiate(
     wasmBytes as BufferSource,
     go.importObject,
@@ -160,6 +163,15 @@ function ensureGoRuntimeReady(options: WasmBridgeOptions): Promise<void> {
     });
   }
   return readyPromise;
+}
+
+/**
+ * Starts loading the module without waiting for it, so that it is ready by the
+ * time a folder is chosen. A failure is left to the first real call, which
+ * tries again and reports it.
+ */
+export function warmUpWasm(options: WasmBridgeOptions = {}): void {
+  ensureGoRuntimeReady(options).catch(() => undefined);
 }
 
 /** Resets the memoized WASM instantiation. Test-only. */

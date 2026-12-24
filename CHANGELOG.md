@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-24
+
+### Changed
+
+- The first section shows much sooner after a folder is dropped. A section other than Characteristics and Sounds is built when it is first opened (or named by a link or the address), not all eight at once; the rows of "All states" in Commands are made when the group is first opened or searched. What a link can open is told from the character's data, so a link is drawn without its section being built. Measured in Chromium with the CPU slowed 4 times, median of 3 interleaved runs, from the folder dropped to the first section: Kung Fu Man 8.7 s to 4.9 s, Link 23.8 s to 4.7 s, Dizzy 11.2 s to 5.6 s; the DOM after the first section: Dizzy 69,156 nodes to 6,527.
+- The WASM module that reads a character is loaded while the folder is being chosen, and its glue and binary are fetched together. The decoder of the Sounds section (snd, 2.8 MB) is loaded when Sounds is first opened, not for every character loaded.
+- Characteristics: each state number is a link to the state in Commands (they were inert tags: 316 on Dizzy).
+- Kit 0.29.3: one shared stylesheet per component and a lighter list row.
+
 ## [0.30.0] - 2026-12-24
 
 ### Changed
@@ -287,7 +296,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Added the internal bridge that loads a character's data (name, animations, sprites, combat states) from `.def`/`.air`/`.sff`/`.cns` files via the `character` WebAssembly module, laying the groundwork for the viewer's upcoming screens.
 - Adopted the org's shared `web-ui-kit` design system: the app now uses its standard layout frame (toolbar + main content area) and design tokens, so upcoming screens will look and behave consistently with the rest of the OpenKakutou tools.
 
-[Unreleased]: https://github.com/openkakutou/character-viewer-web/compare/v0.30.0...HEAD
+[Unreleased]: https://github.com/openkakutou/character-viewer-web/compare/v0.31.0...HEAD
+[0.31.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.27.0...v0.28.0

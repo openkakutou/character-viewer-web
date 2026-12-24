@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   resetPreferencesForTests,
   setBeginnerMode,
 } from "../preferences/preferences.ts";
+import type { SectionNavigation } from "../shell/navigation.ts";
 import type {
   Animation,
   CharacterData,
@@ -122,6 +123,36 @@ describe("renderCharacteristicsPanel", () => {
       ),
     ).map((el) => el.textContent);
     expect(tags).toEqual(["0", "5"]);
+  });
+
+  it("makes each state number a link to that state in Commands when it can be opened, and plain text when not", () => {
+    const root = document.createElement("div");
+    const open = vi.fn();
+    const navigation: SectionNavigation = {
+      canOpen: (target) => target.section === "commands" && target.state !== 0,
+      open,
+      onChange: () => () => undefined,
+    };
+    renderCharacteristicsPanel(
+      root,
+      characterWith({ stateDefs: [stateDef(200), stateDef(0), stateDef(52)] }),
+      { navigation },
+    );
+    const items = Array.from(
+      root.querySelectorAll(".characteristics-panel__states-list li"),
+    );
+    const links = items.flatMap((item) =>
+      Array.from(item.querySelectorAll("a")),
+    );
+    expect(links.length).toBeGreaterThan(0);
+    expect(links.length).toBeLessThan(items.length);
+    const first = links[0];
+    expect(first?.getAttribute("href")).toBe(`#commands/${first?.textContent}`);
+    first?.click();
+    expect(open).toHaveBeenCalledWith(
+      { section: "commands", state: Number(first?.textContent) },
+      expect.any(String),
+    );
   });
 
   it("shows explicit zero counts and an empty-state message for a character with no animations, sprites, or states", () => {

@@ -6,6 +6,7 @@ import {
   resetWasmBridgeForTests,
   resolveSpritePixels,
   stateSpans,
+  warmUpWasm,
 } from "./bridge.ts";
 
 // The real WASM assets (public/wasm/, gitignored) are fetched via
@@ -372,6 +373,70 @@ describe("loadCharacter", () => {
 
     expect(wasmExecFetchCount).toBe(1);
     expect(wasmBytesFetchCount).toBe(1);
+  });
+});
+
+describe("warmUpWasm", () => {
+  it("loads the module ahead, so that the first loadCharacter does not fetch it again", async () => {
+    let bytesFetches = 0;
+    const countingOptions = {
+      fetchWasmExecSource: testOptions.fetchWasmExecSource,
+      fetchWasmBytes: async () => {
+        bytesFetches++;
+        return testOptions.fetchWasmBytes();
+      },
+    };
+    warmUpWasm(countingOptions);
+    const result = await loadCharacter(
+      defBytes,
+      airBytes,
+      sffBytes,
+      cnsBytes,
+      null,
+      null,
+      countingOptions,
+    );
+    expect(result.ok).toBe(true);
+    expect(bytesFetches).toBe(1);
+  });
+
+  it("leaves a failed warm-up to the first real call, which tries again", async () => {
+    warmUpWasm({
+      fetchWasmExecSource: async () => {
+        throw new Error("offline");
+      },
+      fetchWasmBytes: testOptions.fetchWasmBytes,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const result = await loadCharacter(
+      defBytes,
+      airBytes,
+      sffBytes,
+      cnsBytes,
+      null,
+      null,
+      testOptions,
+    );
+    expect(result.ok).toBe(true);
+  });
+
+  it("fetches the glue and the binary at once, not one after the other", async () => {
+    const order: string[] = [];
+    await loadCharacter(defBytes, airBytes, sffBytes, cnsBytes, null, null, {
+      fetchWasmExecSource: async () => {
+        order.push("exec:start");
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        order.push("exec:end");
+        return testOptions.fetchWasmExecSource();
+      },
+      fetchWasmBytes: async () => {
+        order.push("bytes:start");
+        return testOptions.fetchWasmBytes();
+      },
+    });
+    expect(order.indexOf("bytes:start")).toBeLessThan(
+      order.indexOf("exec:end"),
+    );
   });
 });
 

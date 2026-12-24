@@ -7,11 +7,26 @@
   - definition: "1"
   - heading "States (5)" [level=3]
   - list:
-    - listitem: "-1"
-    - listitem: "0"
-    - listitem: /\d+/
-    - listitem: /\d+/
-    - listitem: /\d+/
+    - listitem:
+      - link "State -1":
+        - /url: "#commands/-1"
+        - text: ""
+    - listitem:
+      - link "State 0":
+        - /url: "#commands/0"
+        - text: ""
+    - listitem:
+      - link /State \d+/:
+        - /url: "#commands/200"
+        - text: ""
+    - listitem:
+      - link /State \d+/:
+        - /url: "#commands/300"
+        - text: ""
+    - listitem:
+      - link /State \d+/:
+        - /url: "#commands/710"
+        - text: ""
   - heading "Files" [level=3]
   - term: "Sprite file:"
   - definition: character.sff

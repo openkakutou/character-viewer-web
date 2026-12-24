@@ -7,6 +7,7 @@ import { THEME_STORAGE_KEY } from "./shell/chrome-controls.ts";
 import { renderLaunchScreen } from "./shell/launch-screen.ts";
 import { renderWorkspaceShell } from "./shell/workspace-shell.ts";
 import { appVersion } from "./version.ts";
+import { warmUpWasm } from "./wasm/bridge.ts";
 
 export interface RenderAppOptions {
   /** Forwarded to every screen's own WASM bridge calls; injectable for testing. */
@@ -65,6 +66,8 @@ async function mount(): Promise<void> {
   const app = document.querySelector<HTMLDivElement>("#app");
   if (app) {
     renderApp(app, appVersion);
+    // While the person picks a folder, the module that reads it loads.
+    warmUpWasm();
   }
 }
 

@@ -160,6 +160,8 @@ export interface SoundBrowserHandle {
   playEffect(group: number, sample: number): void;
   /** Stops what plays: the section was left. */
   pause(): void;
+  /** The section is opened: loads the decoder now, so that the first click does not wait for it. */
+  prepare(): void;
 }
 
 const noopHandle: SoundBrowserHandle = {
@@ -168,6 +170,7 @@ const noopHandle: SoundBrowserHandle = {
   hasSounds: () => false,
   showSound: () => false,
   playEffect() {},
+  prepare() {},
 };
 
 /** Same "torn down at the top of every call" shape as every other screen. */
@@ -1057,6 +1060,16 @@ export function renderSoundBrowser(
       pendingShow = null;
       showSound(group, sample);
     }
+    warmUpIfWanted();
+  }
+
+  // The decoder (snd's WASM build, 2.8 MB) is loaded once the section is
+  // opened and sounds are listed, not for every character that is loaded.
+  let warmUpWanted = false;
+  let warmedUp = false;
+  function warmUpIfWanted(): void {
+    if (!warmUpWanted || warmedUp || items.length === 0) return;
+    warmedUp = true;
     (
       options.warmUp ?? (() => warmUpSoundDecoder(options.soundDecoderOptions))
     )();
@@ -1117,5 +1130,9 @@ export function renderSoundBrowser(
     hasSounds: () => items.length > 0,
     showSound,
     playEffect,
+    prepare() {
+      warmUpWanted = true;
+      warmUpIfWanted();
+    },
   };
 }

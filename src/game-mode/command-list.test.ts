@@ -999,11 +999,47 @@ describe("renderCommandList: the commands", () => {
       drawPixels: vi.fn(),
     });
     moveRows(root)[0]?.click();
+    groupToggle(root, "All states").click();
     root.querySelector<HTMLElement>(".command-list__trigger")?.click();
     expect(
       root.querySelector<HTMLElement>(".command-list__detail")?.hidden,
     ).toBe(true);
     expect(moveRows(root)[0]?.hasAttribute("selected")).toBe(false);
+  });
+
+  it("makes the rows of All states when the group is first opened, not before, and says how many it holds", () => {
+    const root = document.createElement("div");
+    renderCommandList(root, fighter(), sffBytes);
+    const toggle = groupToggle(root, "All states");
+    const count = toggle.querySelector(".command-list__group-count");
+    expect(root.querySelectorAll(".command-list__trigger")).toHaveLength(0);
+    const states = fighter().stateDefs.length;
+    expect(count?.textContent).toBe(`(${states})`);
+    toggle.click();
+    expect(root.querySelectorAll(".command-list__trigger")).toHaveLength(
+      states,
+    );
+    toggle.click();
+    toggle.click();
+    expect(root.querySelectorAll(".command-list__trigger")).toHaveLength(
+      states,
+    );
+  });
+
+  it("makes them too when a search looks at the states, or a link asks for one", () => {
+    const root = document.createElement("div");
+    const handle = renderCommandList(root, fighter(), sffBytes);
+    expect(handle.showState(fighter().stateDefs[0]?.number ?? 0)).toBe(true);
+    expect(
+      root.querySelectorAll(".command-list__trigger").length,
+    ).toBeGreaterThan(0);
+
+    const other = document.createElement("div");
+    renderCommandList(other, fighter(), sffBytes);
+    searchFor(other, "state");
+    expect(
+      other.querySelectorAll(".command-list__trigger").length,
+    ).toBeGreaterThan(0);
   });
 
   it("finds moves by name, by the motion's usual name or digits, and by state", () => {
@@ -1176,6 +1212,7 @@ describe("renderCommandList: the commands", () => {
     it("shows on a state's row the sounds it plays, the engine's common ones told apart", () => {
       const root = document.createElement("div");
       renderCommandList(root, withSounds(), sffBytes);
+      groupToggle(root, "All states").click();
       const rows = Array.from(
         root.querySelectorAll<HTMLElement>(".command-list__trigger"),
       );
@@ -1196,6 +1233,7 @@ describe("renderCommandList: the commands", () => {
     it("names, for a state chosen from the list, its sounds, and hides the line for one that plays none", () => {
       const root = document.createElement("div");
       renderCommandList(root, withSounds(), sffBytes);
+      groupToggle(root, "All states").click();
       const rows = Array.from(
         root.querySelectorAll<HTMLElement>(".command-list__trigger"),
       );

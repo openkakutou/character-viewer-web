@@ -396,20 +396,22 @@ export function renderWorkspaceShell(
   root.appendChild(shell);
 
   /**
-   * The 4 handles a character (re)load produces — kept as one mutable
-   * record (backlog item 021) so a later "Load character…" success can
-   * `pause()` whichever previous handles exist before discarding them, and
-   * so the `MutationObserver` below always reacts against whichever
-   * handles are current rather than the ones captured at initial mount.
+   * The handles of the sections built so far — kept as one mutable record
+   * (backlog item 021) so a later "Load character…" success can `pause()`
+   * whichever previous handles exist before discarding them, and so the
+   * `MutationObserver` below always reacts against whichever handles are
+   * current rather than the ones captured at initial mount. A section other
+   * than Characteristics and Sounds is built when it is first opened, so its
+   * handle is absent until then.
    */
   interface SectionHandles {
-    spriteBrowser: SpriteBrowserHandle;
-    animationPlayer: AnimationPlayerHandle;
-    animationTriggers: AnimationTriggersHandle;
-    commandList: CommandListHandle;
-    soundBrowser: SoundBrowserHandle;
+    spriteBrowser?: SpriteBrowserHandle;
+    animationPlayer?: AnimationPlayerHandle;
+    animationTriggers?: AnimationTriggersHandle;
+    commandList?: CommandListHandle;
+    soundBrowser?: SoundBrowserHandle;
   }
-  let handles: SectionHandles | undefined;
+  const handles: SectionHandles = {};
   // Tracks whichever character is currently loaded — updated by
   // `loadCharacterIntoSections` (backlog item 021) — so a later locale
   // change re-renders Characteristics from the *current* character, not the
@@ -429,36 +431,49 @@ export function renderWorkspaceShell(
     checks: checks.container,
   };
 
+  /**
+   * What a link can open is known from the data, not from the section: the
+   * sections are built when first opened, and a link is drawn (and asked
+   * "can it open?") in a section that may be built before the one it names.
+   */
   function hasTarget(target: NavTarget): boolean {
     switch (target.section) {
       case "animation":
-        return handles?.animationPlayer.hasAnimation(target.number) ?? false;
+        return currentCharacter.animations.some(
+          (animation) => animation.number === target.number,
+        );
       case "sounds":
         return (
-          handles?.soundBrowser.hasSound(target.group, target.sample) ?? false
+          handles.soundBrowser?.hasSound(target.group, target.sample) ?? false
         );
       case "commands":
-        return handles?.commandList.hasState(target.state) ?? false;
+        return currentCharacter.stateDefs.some(
+          (stateDef) => stateDef.number === target.state,
+        );
       case "sprites":
-        return (
-          handles?.spriteBrowser.hasSprite(target.group, target.image) ?? false
+        return currentCharacter.sprites.some((group) =>
+          group.sprites.some(
+            (sprite) =>
+              sprite.group === target.group && sprite.image === target.image,
+          ),
         );
     }
   }
 
   function showTarget(target: NavTarget): void {
+    buildSection(target.section);
     switch (target.section) {
       case "animation":
-        handles?.animationPlayer.showAnimation(target.number);
+        handles.animationPlayer?.showAnimation(target.number);
         return;
       case "sounds":
-        handles?.soundBrowser.showSound(target.group, target.sample);
+        handles.soundBrowser?.showSound(target.group, target.sample);
         return;
       case "commands":
-        handles?.commandList.showState(target.state);
+        handles.commandList?.showState(target.state);
         return;
       case "sprites":
-        handles?.spriteBrowser.showSprite(target.group, target.image);
+        handles.spriteBrowser?.showSprite(target.group, target.image);
         return;
     }
   }
@@ -477,22 +492,144 @@ export function renderWorkspaceShell(
 
   // The sounds of the character, for the sections that play them with an animation.
   const soundEffects: SoundEffects = {
-    play: (group, sample) => handles?.soundBrowser.playEffect(group, sample),
-    hasSounds: () => handles?.soundBrowser.hasSounds() ?? false,
+    play: (group, sample) => handles.soundBrowser?.playEffect(group, sample),
+    hasSounds: () => handles.soundBrowser?.hasSounds() ?? false,
   };
 
+  /** The folder and the file the sections of the character shown read from. */
+  let currentSffBytes = sffBytes;
+  let currentFolderFiles: GatheredFile[] = options.folderFiles ?? [];
+  /** What the palette page chose, for a section built after the choice. */
+  let paletteChosen: { override: Uint8Array | null; slot: number | null } = {
+    override: null,
+    slot: null,
+  };
+  const built = new Set<SectionId>();
+
+  /** Gives a section just built what the palette page already chose. */
+  function applyPalette(handle: {
+    setPaletteOverride(bytes: Uint8Array | null): void;
+    setPaletteSlot?(slot: number): void;
+  }): void {
+    if (paletteChosen.override !== null) {
+      handle.setPaletteOverride(paletteChosen.override);
+    }
+    if (paletteChosen.slot !== null)
+      handle.setPaletteSlot?.(paletteChosen.slot);
+  }
+
   /**
-   * (Re)renders every section's own content into its already-existing
-   * container for `character`/`sffBytes`, pausing whichever previous
+   * Builds a section's content the first time it is wanted: opened, or named
+   * by a link. Building eight sections at once made the first screen wait for
+   * seven that nobody was looking at (measured, decision 034).
+   */
+  function buildSection(id: SectionId): void {
+    if (built.has(id)) return;
+    built.add(id);
+    const character = currentCharacter;
+    const sff = currentSffBytes;
+    switch (id) {
+      case "characteristics":
+        renderCharacteristicsPanel(characteristics.container, character, {
+          navigation,
+        });
+        return;
+      case "sprites": {
+        const handle = renderSpriteBrowser(sprites.container, character, sff, {
+          bridgeOptions: options.bridgeOptions,
+        });
+        handles.spriteBrowser = handle;
+        applyPalette(handle);
+        return;
+      }
+      case "animation": {
+        const handle = renderAnimationPlayer(
+          animation.container,
+          character,
+          sff,
+          {
+            bridgeOptions: options.bridgeOptions,
+            navigation,
+            soundEffects,
+            showStateSource,
+          },
+        );
+        handles.animationPlayer = handle;
+        applyPalette(handle);
+        return;
+      }
+      case "inGamePreview": {
+        const handle = renderAnimationTriggers(
+          inGamePreview.container,
+          character,
+          sff,
+          { bridgeOptions: options.bridgeOptions },
+        );
+        handles.animationTriggers = handle;
+        applyPalette(handle);
+        return;
+      }
+      case "commands": {
+        const handle = renderCommandList(commands.container, character, sff, {
+          bridgeOptions: options.bridgeOptions,
+          navigation,
+          soundEffects,
+          showStateSource,
+        });
+        handles.commandList = handle;
+        applyPalette(handle);
+        return;
+      }
+      case "sounds":
+        handles.soundBrowser = renderSoundBrowser(
+          sounds.container,
+          character,
+          currentFolderFiles,
+          {
+            soundDecoderOptions: options.soundDecoderOptions,
+            navigation,
+            onListed: () => router.changed(),
+          },
+        );
+        return;
+      case "checks":
+        renderChecksSection(checks.container, character, { navigation });
+        return;
+      case "palette":
+        renderPalettePicker(palette.container, character, sff, {
+          bridgeOptions: options.bridgeOptions,
+          folderFiles: currentFolderFiles,
+          onPaletteChange: (overridePaletteBytes) => {
+            paletteChosen = {
+              ...paletteChosen,
+              override: overridePaletteBytes,
+            };
+            handles.spriteBrowser?.setPaletteOverride(overridePaletteBytes);
+            handles.animationPlayer?.setPaletteOverride(overridePaletteBytes);
+            handles.animationTriggers?.setPaletteOverride(overridePaletteBytes);
+            handles.commandList?.setPaletteOverride(overridePaletteBytes);
+          },
+          onPaletteSlotChange: (slot) => {
+            paletteChosen = { ...paletteChosen, slot };
+            handles.animationPlayer?.setPaletteSlot(slot);
+            handles.animationTriggers?.setPaletteSlot(slot);
+            handles.commandList?.setPaletteSlot(slot);
+          },
+        });
+        return;
+    }
+  }
+
+  /**
+   * Replaces the character the sections show, pausing whichever previous
    * handles exist first (backlog item 021 — a character switch must not
    * leave a self-rescheduling playback timer running against a container
-   * about to be replaced). Each section's own render function already
-   * tears down and rebuilds its own DOM from scratch (`root.replaceChildren()`
-   * at its top), which is what resets that section's own selection/expanded/
-   * playback state to default. Never touches `tabs`/the panels themselves,
-   * so the sidebar's currently active section stays selected — `<wuik-tabs>`
-   * has no public API to reselect a specific tab (decision 011), so simply
-   * never re-creating it is what satisfies that requirement.
+   * about to be replaced). The sections already built are emptied and the
+   * one on view is built again; the others are built when opened. Never
+   * touches `tabs`/the panels themselves, so the sidebar's currently active
+   * section stays selected — `<wuik-tabs>` has no public API to reselect a
+   * specific tab (decision 011), so simply never re-creating it is what
+   * satisfies that requirement.
    */
   function loadCharacterIntoSections(
     nextCharacter: CharacterData,
@@ -504,83 +641,34 @@ export function renderWorkspaceShell(
       files: nextFolderFiles,
       bridgeOptions: options.bridgeOptions,
     });
-    handles?.animationPlayer.pause();
-    handles?.animationTriggers.pause();
-    handles?.commandList.pause();
-    handles?.soundBrowser.pause();
+    handles.animationPlayer?.pause();
+    handles.animationTriggers?.pause();
+    handles.commandList?.pause();
+    handles.soundBrowser?.pause();
 
     currentCharacter = nextCharacter;
+    currentSffBytes = nextSffBytes;
+    currentFolderFiles = nextFolderFiles;
+    paletteChosen = { override: null, slot: null };
     characterName.textContent = nextCharacter.name;
 
-    renderCharacteristicsPanel(characteristics.container, nextCharacter);
-    const spriteBrowser = renderSpriteBrowser(
-      sprites.container,
-      nextCharacter,
-      nextSffBytes,
-      { bridgeOptions: options.bridgeOptions },
-    );
-    const animationPlayer = renderAnimationPlayer(
-      animation.container,
-      nextCharacter,
-      nextSffBytes,
-      {
-        bridgeOptions: options.bridgeOptions,
-        navigation,
-        soundEffects,
-        showStateSource,
-      },
-    );
-    const animationTriggers = renderAnimationTriggers(
-      inGamePreview.container,
-      nextCharacter,
-      nextSffBytes,
-      { bridgeOptions: options.bridgeOptions },
-    );
-    const commandList = renderCommandList(
-      commands.container,
-      nextCharacter,
-      nextSffBytes,
-      {
-        bridgeOptions: options.bridgeOptions,
-        navigation,
-        soundEffects,
-        showStateSource,
-      },
-    );
-    const soundBrowser = renderSoundBrowser(
-      sounds.container,
-      nextCharacter,
-      nextFolderFiles,
-      {
-        soundDecoderOptions: options.soundDecoderOptions,
-        navigation,
-        onListed: () => router.changed(),
-      },
-    );
-    renderChecksSection(checks.container, nextCharacter, { navigation });
-    renderPalettePicker(palette.container, nextCharacter, nextSffBytes, {
-      bridgeOptions: options.bridgeOptions,
-      folderFiles: nextFolderFiles,
-      onPaletteChange: (overridePaletteBytes) => {
-        spriteBrowser.setPaletteOverride(overridePaletteBytes);
-        animationPlayer.setPaletteOverride(overridePaletteBytes);
-        animationTriggers.setPaletteOverride(overridePaletteBytes);
-        commandList.setPaletteOverride(overridePaletteBytes);
-      },
-      onPaletteSlotChange: (slot) => {
-        animationPlayer.setPaletteSlot(slot);
-        animationTriggers.setPaletteSlot(slot);
-        commandList.setPaletteSlot(slot);
-      },
-    });
-
-    handles = {
-      spriteBrowser,
-      animationPlayer,
-      animationTriggers,
-      commandList,
-      soundBrowser,
-    };
+    for (const key of Object.keys(handles) as (keyof SectionHandles)[]) {
+      delete handles[key];
+    }
+    built.clear();
+    for (const container of Object.values(containers)) {
+      container.replaceChildren();
+    }
+    buildSection("characteristics");
+    // Sounds are listed from the .snd as soon as the character is: a link to
+    // a sound, in any section, asks whether it exists.
+    buildSection("sounds");
+    const onView = SECTION_IDS[tabs.selectedIndex] ?? "characteristics";
+    buildSection(onView);
+    // The palette page applies the palette the .def names to the sections that
+    // draw sprites, so it is built too. A section built before it is done is
+    // given its choice when it makes one.
+    buildSection("palette");
     // The sections drew their names before the handles that tell what can be opened existed.
     router.changed();
   }
@@ -623,16 +711,16 @@ export function renderWorkspaceShell(
       const panel = mutation.target as HTMLElement;
       if (panel.hidden) {
         if (panel === animation.panel) {
-          handles?.animationPlayer.pause();
+          handles.animationPlayer?.pause();
         }
         if (panel === inGamePreview.panel) {
-          handles?.animationTriggers.pause();
+          handles.animationTriggers?.pause();
         }
         if (panel === commands.panel) {
-          handles?.commandList.pause();
+          handles.commandList?.pause();
         }
         if (panel === sounds.panel) {
-          handles?.soundBrowser.pause();
+          handles.soundBrowser?.pause();
         }
       }
     }
@@ -659,6 +747,9 @@ export function renderWorkspaceShell(
   // happened in `wuik-tab-change`'s `trigger` (kit 0.24).
   tabs.addEventListener("wuik-tab-change", (event) => {
     const detail = (event as CustomEvent<TabChangeDetail>).detail;
+    const opened = SECTION_IDS[detail.index];
+    if (opened !== undefined) buildSection(opened);
+    if (opened === "sounds") handles.soundBrowser?.prepare();
     if (detail.trigger === "activation") focusSectionHeading(detail.panel);
     // A section chosen by hand is the address; one opened by a link has its own entry.
     const id = SECTION_IDS[detail.index];
@@ -691,7 +782,9 @@ export function renderWorkspaceShell(
   // .vibe/decisions/019-i18n-integration-approach.md).
   currentUnsubscribeLocaleChange = onLocaleChange(() => {
     retranslateSectionTabs(allPanels);
-    renderCharacteristicsPanel(characteristics.container, currentCharacter);
+    renderCharacteristicsPanel(characteristics.container, currentCharacter, {
+      navigation,
+    });
     paintLoadLabel();
     loadCharacterHeading.textContent = t(
       "shell.loadCharacterDialog.heading",

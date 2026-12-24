@@ -169,10 +169,28 @@ describe("renderApp — end-to-end character load", () => {
     ).map((el) => el.textContent);
     expect(stateItems).toEqual(["-1", "0", "200", "300"]);
 
-    // v1-basic.sff carries exactly one sprite group with one sprite —
-    // mounted (though hidden behind Characteristics) as soon as the
-    // workspace shell exists.
-    expect(root.querySelector(".sprite-browser")).not.toBeNull();
+    // The other sections are built when they are first opened.
+    expect(root.querySelector(".sprite-browser")).toBeNull();
+    const openSection = async (index: number): Promise<void> => {
+      await untilFound(
+        root,
+        () =>
+          (root
+            .querySelector("wuik-tabs")
+            ?.shadowRoot?.querySelectorAll('[role="tab"]').length ?? 0) > index,
+      );
+      root
+        .querySelector("wuik-tabs")
+        ?.shadowRoot?.querySelectorAll<HTMLElement>('[role="tab"]')
+        [index]?.click();
+    };
+
+    // v1-basic.sff carries exactly one sprite group with one sprite.
+    await openSection(2);
+    await untilFound(
+      root,
+      () => root.querySelector(".sprite-browser") !== null,
+    );
     expect(
       root
         .querySelector(".sprite-browser wuik-section-header")
@@ -180,7 +198,11 @@ describe("renderApp — end-to-end character load", () => {
     ).toBe("Sprites (1)");
 
     // sample.air declares 2 animations; the player defaults to the first.
-    expect(root.querySelector(".animation-player")).not.toBeNull();
+    await openSection(3);
+    await untilFound(
+      root,
+      () => root.querySelector(".animation-player") !== null,
+    );
     await untilFound(root, () =>
       /^Frame 1 \/ \d+$/.test(
         root.querySelector(".animation-player__frame-counter")?.textContent ??

@@ -5,6 +5,8 @@
 // yet, see .vibe/decisions/005-characteristics-panel-inline-no-tab-navigation-yet.md.
 import { t } from "../i18n/i18n.ts";
 import { createInfoTooltip } from "../preferences/info-tooltip.ts";
+import { createLink } from "../shell/navigation.ts";
+import type { SectionNavigation } from "../shell/navigation.ts";
 import type { CharacterData, StateFileReport } from "../wasm/types.ts";
 
 /**
@@ -23,9 +25,15 @@ let currentDestroyStatedefTooltip: (() => void) | undefined;
  * Calling this again with a different character fully replaces the
  * previous one's data — no stale values remain.
  */
+export interface CharacteristicsPanelOptions {
+  /** Makes each state number a link to the state in Commands, where there is something to open. */
+  navigation?: SectionNavigation;
+}
+
 export function renderCharacteristicsPanel(
   root: HTMLElement,
   character: CharacterData | null,
+  options: CharacteristicsPanelOptions = {},
 ): void {
   currentDestroyStatedefTooltip?.();
   currentDestroyStatedefTooltip = undefined;
@@ -126,7 +134,14 @@ export function renderCharacteristicsPanel(
     for (const number of sortedStateNumbers) {
       const item = document.createElement("li");
       const tag = document.createElement("wuik-tag");
-      tag.textContent = String(number);
+      tag.appendChild(
+        createLink(
+          options.navigation,
+          { section: "commands", state: number },
+          String(number),
+          `characteristics:state:${number}`,
+        ),
+      );
       item.appendChild(tag);
       list.appendChild(item);
     }

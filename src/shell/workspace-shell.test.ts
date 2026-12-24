@@ -305,21 +305,80 @@ describe("renderWorkspaceShell", () => {
     window.history.replaceState(null, "", "/");
   });
 
-  it("lands on Characteristics by default, with its content visible and every other section already mounted but hidden", () => {
+  it("lands on Characteristics by default, builds only it and the Sounds list, and builds each other section the first time it is opened", async () => {
     const root = document.createElement("div");
-    renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+    document.body.appendChild(root);
+    try {
+      renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
 
-    expect(root.querySelector(".characteristics-panel")).not.toBeNull();
-    expect(root.querySelector(".palette-picker")).not.toBeNull();
-    expect(root.querySelector(".sprite-browser")).not.toBeNull();
-    expect(root.querySelector(".animation-player")).not.toBeNull();
-    expect(root.querySelector(".animation-triggers")).not.toBeNull();
-    expect(root.querySelector(".command-list")).not.toBeNull();
+      expect(root.querySelector(".characteristics-panel")).not.toBeNull();
+      for (const unbuilt of [
+        ".sprite-browser",
+        ".animation-player",
+        ".animation-triggers",
+        ".command-list",
+        ".checks",
+      ]) {
+        expect(root.querySelector(unbuilt), unbuilt).toBeNull();
+      }
+      const panels = Array.from(
+        root.querySelectorAll<HTMLElement>("wuik-tab-panel"),
+      );
+      expect(panels[0].hidden).toBe(false);
 
-    const panels = Array.from(
-      root.querySelectorAll<HTMLElement>("wuik-tab-panel"),
-    );
-    expect(panels[0].hidden).toBe(false);
+      // The palette page is built at once, so that its default reaches the others.
+      expect(root.querySelector(".palette-picker")).not.toBeNull();
+
+      const opened: [number, string][] = [
+        [2, ".sprite-browser"],
+        [3, ".animation-player"],
+        [4, ".animation-triggers"],
+        [5, ".command-list"],
+        [7, ".checks"],
+      ];
+      for (const [index, selector] of opened) {
+        (await tabButton(root, index)).click();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(root.querySelector(selector), selector).not.toBeNull();
+      }
+    } finally {
+      root.remove();
+    }
+  });
+
+  it("builds a section once: coming back to it keeps what it built", async () => {
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    try {
+      renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+      (await tabButton(root, 3)).click();
+      await vi.advanceTimersByTimeAsync(0);
+      const built = root.querySelector(".animation-player");
+      (await tabButton(root, 0)).click();
+      (await tabButton(root, 3)).click();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(root.querySelector(".animation-player")).toBe(built);
+    } finally {
+      root.remove();
+    }
+  });
+
+  it("opens an animation named in the address without the person having opened Animation first, and the links can tell what exists before any section is built", async () => {
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    try {
+      window.location.hash = "#animation/0";
+      renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+      await vi.advanceTimersByTimeAsync(10);
+      expect(root.querySelector(".animation-player")).not.toBeNull();
+      expect(
+        root.querySelector<HTMLElement>("wuik-tab-panel:nth-of-type(4)")
+          ?.hidden,
+      ).toBe(false);
+    } finally {
+      window.location.hash = "";
+      root.remove();
+    }
   });
 
   it("preserves a section's own state (an expanded sprite group) when navigating away and back", async () => {
@@ -503,8 +562,9 @@ describe("renderWorkspaceShell", () => {
     }
   });
 
-  it("gives the palette page the folder's files, so a palette file the character names can be applied", () => {
+  it("gives the palette page the folder's files, so a palette file the character names can be applied", async () => {
     const root = document.createElement("div");
+    document.body.appendChild(root);
     const file = new File([new Uint8Array(768)], "ryu1.act");
     renderWorkspaceShell(
       root,
@@ -513,6 +573,8 @@ describe("renderWorkspaceShell", () => {
       sffBytes,
       { folderFiles: [{ file, relativePath: "ryu/colors/ryu1.act" }] },
     );
+    (await tabButton(root, 1)).click();
+    await vi.advanceTimersByTimeAsync(0);
 
     const button = root.querySelector(
       ".palette-picker__referenced-name wuik-button",
@@ -1350,43 +1412,53 @@ describe("renderWorkspaceShell: see the source of a state", () => {
       new Uint8Array(readFileSync(path.join(publicWasmDir, "character.wasm"))),
   };
 
-  it(
-    "opens a popup with the lines of the state that plays the animation, read from its file",
-    { timeout: 30_000 },
-    async () => {
-      const hero = character();
-      const first = hero.animations[0];
-      if (first === undefined) throw new Error("no animation");
-      first.number = 5;
-      const state = hero.stateDefs[0];
-      if (state === undefined) throw new Error("no state");
-      state.number = 200;
-      state.anim = 5;
-      hero.constantsFile = "hero.cns";
-      const text = "; a state\n[Statedef 200]\ntype = S\nanim = 5\n";
-      const file = new File([text], "hero.cns");
-      const root = document.createElement("div");
-      document.body.append(root);
-      try {
-        renderWorkspaceShell(root, "0.1.0", hero, sffBytes, {
-          bridgeOptions: testOptions,
-          folderFiles: [{ file, relativePath: "hero/hero.cns" }],
-        });
-        root.querySelector<HTMLElement>(".animation-player__source")?.click();
-        await vi.waitFor(() => {
-          expect(
-            root.querySelector(".state-source .state-source__caption")
-              ?.textContent,
-          ).toBe("hero.cns, lines 1 to 4");
-        });
+  it("opens a popup with the lines of the state that plays the animation, read from its file", async () => {
+    const hero = character();
+    const first = hero.animations[0];
+    if (first === undefined) throw new Error("no animation");
+    first.number = 5;
+    const state = hero.stateDefs[0];
+    if (state === undefined) throw new Error("no state");
+    state.number = 200;
+    state.anim = 5;
+    hero.constantsFile = "hero.cns";
+    const text = "; a state\n[Statedef 200]\ntype = S\nanim = 5\n";
+    const file = new File([text], "hero.cns");
+    const root = document.createElement("div");
+    document.body.append(root);
+    try {
+      renderWorkspaceShell(root, "0.1.0", hero, sffBytes, {
+        bridgeOptions: testOptions,
+        folderFiles: [{ file, relativePath: "hero/hero.cns" }],
+      });
+      await vi.waitFor(() =>
         expect(
           root
-            .querySelector(".state-source wuik-code-field")
-            ?.getAttribute("value"),
-        ).toBe(text.trimEnd());
-      } finally {
-        root.remove();
-      }
-    },
-  );
+            .querySelector("wuik-tabs")
+            ?.shadowRoot?.querySelectorAll('[role="tab"]').length,
+        ).toBe(8),
+      );
+      root
+        .querySelector("wuik-tabs")
+        ?.shadowRoot?.querySelectorAll<HTMLElement>('[role="tab"]')[3]
+        ?.click();
+      await vi.waitFor(() =>
+        expect(root.querySelector(".animation-player__source")).not.toBeNull(),
+      );
+      root.querySelector<HTMLElement>(".animation-player__source")?.click();
+      await vi.waitFor(() => {
+        expect(
+          root.querySelector(".state-source .state-source__caption")
+            ?.textContent,
+        ).toBe("hero.cns, lines 1 to 4");
+      });
+      expect(
+        root
+          .querySelector(".state-source wuik-code-field")
+          ?.getAttribute("value"),
+      ).toBe(text.trimEnd());
+    } finally {
+      root.remove();
+    }
+  });
 });

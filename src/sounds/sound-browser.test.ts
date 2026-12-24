@@ -421,24 +421,37 @@ describe("renderSoundBrowser: the list", () => {
 });
 
 describe("renderSoundBrowser: loading the decoder", () => {
-  it("loads the decoder once the sounds are listed, so that the first click does not wait for it", async () => {
+  it("does not load the decoder when the sounds are listed: only when the section is opened or a sound plays", async () => {
     const root = document.createElement("div");
     const warmUp = vi.fn();
-    renderSoundBrowser(root, character(), [gathered("test.snd", SOUNDS)], {
-      readFileBytes: readFileAsBytes,
-      decode: okDecode(),
-      createPlayer: () => fakePlayer().player,
-      warmUp,
-    });
+    const handle = renderSoundBrowser(
+      root,
+      character(),
+      [gathered("test.snd", SOUNDS)],
+      {
+        readFileBytes: readFileAsBytes,
+        decode: okDecode(),
+        createPlayer: () => fakePlayer().player,
+        warmUp,
+      },
+    );
+    await vi.waitFor(() =>
+      expect(root.querySelector(".sound-browser__sound")).not.toBeNull(),
+    );
     expect(warmUp).not.toHaveBeenCalled();
-    await vi.waitFor(() => expect(warmUp).toHaveBeenCalledTimes(1));
+    handle.prepare();
+    handle.prepare();
+    expect(warmUp).toHaveBeenCalledTimes(1);
   });
 
   it("does not load it for a character with no sound to play", async () => {
     const root = document.createElement("div");
     const warmUp = vi.fn();
-    renderSoundBrowser(root, character({ soundFile: "" }), [], { warmUp });
+    const handle = renderSoundBrowser(root, character({ soundFile: "" }), [], {
+      warmUp,
+    });
     await new Promise((resolve) => setTimeout(resolve, 10));
+    handle.prepare();
     expect(warmUp).not.toHaveBeenCalled();
   });
 });

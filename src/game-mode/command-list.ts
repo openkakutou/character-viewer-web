@@ -1307,8 +1307,13 @@ export function renderCommandList(
     number: number;
   }> = [];
 
-  if (sortedStateDefs.length > 0) {
-    const statesGroup = groupView("states");
+  // "All states" is a long list that most people never open: its rows are
+  // made the first time it is open, searched, or asked for by a link.
+  const statesGroup = sortedStateDefs.length > 0 ? groupView("states") : null;
+  let statesBuilt = false;
+  function ensureStatesBuilt(): void {
+    if (statesBuilt || statesGroup === null) return;
+    statesBuilt = true;
     for (const stateDefEntry of sortedStateDefs) {
       const resolvedAnimation = resolveStateAnimation(
         stateDefEntry,
@@ -1421,8 +1426,17 @@ export function renderCommandList(
     paintGroups();
   }
 
+  /** How many rows a group has, built or not. */
+  function groupSize(view: GroupView): number {
+    if (view.id === "states") return sortedStateDefs.length;
+    return view.entries.length;
+  }
+
   function paintGroups(): void {
     const searching = isSearching();
+    for (const view of groupViews) {
+      if (view.id === "states" && isOpen(view)) ensureStatesBuilt();
+    }
     for (const view of groupViews) {
       const matches = matchedIn(view);
       const open = isOpen(view);
@@ -1430,7 +1444,7 @@ export function renderCommandList(
       view.items.hidden = !open;
       view.toggle.toggleAttribute("expanded", open);
       view.labelSpan.textContent = groupLabel(view.id);
-      view.countSpan.textContent = `(${searching ? matches : view.entries.length})`;
+      view.countSpan.textContent = `(${searching ? matches : groupSize(view)})`;
       if (open) {
         for (const entry of view.entries) {
           const hidden = !entry.matched;
@@ -1447,6 +1461,8 @@ export function renderCommandList(
   }
 
   function filter(): void {
+    // A search looks at every state, built or not.
+    if (isSearching()) ensureStatesBuilt();
     const typed = query
       .toLowerCase()
       .split(/[^\p{L}\p{N}]+/u)
@@ -1675,6 +1691,7 @@ export function renderCommandList(
     },
     hasState: (number) => stateByNumber.has(number),
     showState(number) {
+      ensureStatesBuilt();
       const entry = triggerButtons.find(
         (candidate) => candidate.number === number,
       );
