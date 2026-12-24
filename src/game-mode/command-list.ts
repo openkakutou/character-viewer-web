@@ -75,6 +75,8 @@ import { createStageControls } from "./stage-controls.ts";
 export interface CommandListOptions {
   /** Draws a 3D frame's pose into the stage canvas. Defaults to the real three.js renderer (loaded on first use); injectable for testing: jsdom has no WebGL. */
   renderModelFrame?: RenderModelFrame;
+  /** Shows the source of the states named (the shell's popup); absent, there is no "See the source" button. */
+  showStateSource?: (states: number[]) => void;
   /** Draws the hit boxes over the stage canvas. Defaults to the real canvas 2D draw; injectable for testing. */
   drawClsnOverlay?: (
     canvas: HTMLCanvasElement,
@@ -444,9 +446,20 @@ export function renderCommandList(
   soundsSwitch.onChange((on) => cues.setEnabled(on));
 
   // What plays and the switch for its sounds share a line.
+  const sourceNow = document.createElement("wuik-button");
+  sourceNow.className = "command-list__source command-list__source--now";
+  sourceNow.setAttribute("variant", "ghost");
+  sourceNow.hidden = true;
+  sourceNow.textContent = t("stateSource.button", "See the source");
+  sourceNow.addEventListener("click", () => {
+    const state = Number(sourceNow.dataset.state);
+    if (!Number.isNaN(state) && sourceNow.dataset.state !== "") {
+      options.showStateSource?.([state]);
+    }
+  });
   const playingRow = document.createElement("div");
   playingRow.className = "command-list__playing-row";
-  playingRow.append(nowPlaying, soundsSwitch.element);
+  playingRow.append(nowPlaying, sourceNow, soundsSwitch.element);
 
   preview.append(
     detail,
@@ -674,6 +687,15 @@ export function renderCommandList(
   let nowPlayingState: NowPlayingState = { kind: "none" };
 
   function updateNowPlaying(): void {
+    paintNowPlaying();
+    const state =
+      "state" in nowPlayingState ? nowPlayingState.state : undefined;
+    sourceNow.hidden =
+      state === undefined || options.showStateSource === undefined;
+    sourceNow.dataset.state = state === undefined ? "" : String(state);
+  }
+
+  function paintNowPlaying(): void {
     switch (nowPlayingState.kind) {
       case "none":
         nowPlaying.textContent = t(
@@ -1192,6 +1214,16 @@ export function renderCommandList(
         chip.textContent = stateChipText(number);
         chip.addEventListener("click", () => playLinked(number, row));
         leads.appendChild(chip);
+      }
+      const show = options.showStateSource;
+      if (show !== undefined) {
+        const states = [...move.states];
+        const source = document.createElement("wuik-button");
+        source.className = "command-list__source";
+        source.setAttribute("variant", "ghost");
+        source.textContent = t("stateSource.button", "See the source");
+        source.addEventListener("click", () => show(states));
+        leads.appendChild(source);
       }
     }
     detail.appendChild(leads);

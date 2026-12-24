@@ -14,7 +14,8 @@
       "animation": "lire une animation image par image, afficher ses boîtes de collision, exporter un GIF.",
       "inGamePreview": "déclencher les animations comme en combat.",
       "commands": "voir la saisie, le délai et le tampon de chaque commande, l'état auquel elle mène, et jouer son animation.",
-      "sounds": "écouter chaque son du .snd par groupe et numéro, avec les états qui le jouent."
+      "sounds": "écouter chaque son du .snd par groupe et numéro, avec les états qui le jouent.",
+      "checks": "ce qui manque au personnage : animations, portraits, états et sprites que ses fichiers nomment sans les définir."
     }
   },
   "shell": {
@@ -34,7 +35,8 @@
       "animation": "Animation",
       "inGamePreview": "Aperçu en jeu",
       "commands": "Commandes",
-      "sounds": "Sons"
+      "sounds": "Sons",
+      "checks": "Vérifications"
     },
     "sectionHelp": "À propos de {{section}}",
     "linkAnimation": "Animation {{number}}",
@@ -149,7 +151,8 @@
     "statesOne": "Jouée par l'état {{states}}.",
     "statesMany": "Jouée par les états {{states}}.",
     "spriteOf": "Sprite de cette image : {{sprite}}",
-    "emptyHeading": "Aucune animation"
+    "emptyHeading": "Aucune animation",
+    "onionLabel": "Pelure d’oignon"
   },
   "gifExport": {
     "exportGifButton": "Exporter le GIF",
@@ -411,5 +414,37 @@
     "more": " (et {{count}} autre HitDef)",
     "noGuard": "aucune",
     "default": "{{value}} (par défaut)"
+  },
+  "stateSource": {
+    "button": "Voir la source",
+    "headingOne": "Source de l'état {{states}}",
+    "headingMany": "Source des états {{states}}",
+    "none": "Aucun fichier que la visionneuse sait lire ne définit l'état {{state}}.",
+    "lines": "{{file}}, lignes {{first}} à {{last}}"
+  },
+  "checks": {
+    "heading": "Vérifications",
+    "description": "Ce qui manque à un personnage : les animations que jouent les états communs du moteur, les portraits que lit l'écran de sélection, les sprites et les états que ses propres fichiers nomment sans les définir. Chaque ligne nomme son objet : cliquez-le pour l'ouvrir. Rien n'est exécuté : un état ou une animation choisis par une expression ne sont pas suivis.",
+    "summaryNone": "Rien ne manque : {{animations}}, {{sprites}} et {{states}} examinés.",
+    "summaryOne": "1 problème trouvé.",
+    "summaryMany": "{{count}} problèmes trouvés.",
+    "animations": "{{count}} animations",
+    "animationsOne": "1 animation",
+    "spritesMany": "{{count}} sprites",
+    "spritesOne": "1 sprite",
+    "statesMany": "{{count}} états",
+    "statesOne": "1 état",
+    "missingAnimation": "L'animation {{number}} n'est pas dans le .air, et les états communs du moteur la jouent.",
+    "playedByOne": " Jouée par l'état {{states}}.",
+    "playedByMany": " Jouée par les états {{states}}.",
+    "stateWithoutAnimation": "L'état {{state}} joue l'animation {{animation}}, que le .air ne définit pas.",
+    "missingSprite": "Le sprite {{group}}, {{image}} n'est pas dans la planche : l'écran de sélection le lit.",
+    "framesWithoutSprite": "L'animation {{animation}} nomme {{count}} sprites que la planche n'a pas, comme {{sprites}}.",
+    "framesWithoutSpriteOne": "L'animation {{animation}} nomme un sprite que la planche n'a pas : {{sprites}}.",
+    "missingStateOne": "L'état {{state}} est nommé par un ChangeState de l'état {{from}}, et aucun fichier ne le définit.",
+    "missingStateMany": "L'état {{state}} est nommé par un ChangeState des états {{from}}, et aucun fichier ne le définit.",
+    "notesOne": "1 sprite n'est utilisé par aucune animation",
+    "notesMany": "{{count}} sprites ne sont utilisés par aucune animation",
+    "notesMore": "et {{count}} de plus"
   }
 }

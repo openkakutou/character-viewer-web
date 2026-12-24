@@ -16,6 +16,7 @@ const SECTIONS = [
   "In-game preview",
   "Commands",
   "Sounds",
+  "Checks",
 ] as const;
 
 test.describe("the accessibility tree of a section", () => {

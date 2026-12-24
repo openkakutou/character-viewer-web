@@ -13,7 +13,8 @@ export type SectionId =
   | "animation"
   | "inGamePreview"
   | "commands"
-  | "sounds";
+  | "sounds"
+  | "checks";
 
 export type NavTarget =
   | { section: "animation"; number: number }
@@ -41,6 +42,7 @@ export const SECTION_IDS: readonly SectionId[] = [
   "inGamePreview",
   "commands",
   "sounds",
+  "checks",
 ];
 
 export function hashOf(target: NavTarget): string {

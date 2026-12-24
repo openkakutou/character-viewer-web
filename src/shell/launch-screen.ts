@@ -70,6 +70,13 @@ const FEATURES: readonly {
     textDefault:
       "hear each sound of the .snd by group and number, with the states that play it.",
   },
+  {
+    id: "checks",
+    sectionKey: "shell.section.checks",
+    sectionDefault: "Checks",
+    textDefault:
+      "what the character lacks: animations, portraits, states and sprites its files name and do not define.",
+  },
 ];
 
 /** Same "torn down at the top of every call" shape as every other screen's locale subscription. */

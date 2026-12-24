@@ -54,7 +54,12 @@ import {
   effectiveTickDuration,
   isBlankFrame,
 } from "./animation-timing.ts";
-import { type StagePlacement, defaultDrawStagePixels } from "./stage-draw.ts";
+import {
+  type OnionLayer,
+  type StagePlacement,
+  defaultDrawOnion,
+  defaultDrawStagePixels,
+} from "./stage-draw.ts";
 import { createViewportFit } from "./viewport-fit.ts";
 
 // Re-exported so every existing import site (game-mode/*, this file's own
@@ -177,6 +182,13 @@ export function defaultDrawClsnOverlay(
 export interface AnimationPlayerOptions {
   /** Draws a 3D frame's pose into the stage canvas. Defaults to the real three.js renderer (loaded on first use); injectable for testing: jsdom has no WebGL. */
   renderModelFrame?: RenderModelFrame;
+  /** Draws the frames beside the one shown behind it (onion skin). Defaults to the real canvas 2D draw; injectable for testing. */
+  drawOnion?: (
+    canvas: HTMLCanvasElement,
+    layers: readonly OnionLayer[],
+  ) => void;
+  /** Shows the source of the states named (the shell's popup); absent, there is no "See the source" button. */
+  showStateSource?: (states: number[]) => void;
   /** Measures what the poses of an action cover, to frame the stage on it. Defaults to the real three.js measure; injectable for testing. */
   measureModelExtent?: MeasureModelExtent;
   /** Plays a sound of the character when the switch is on; absent, there is no switch. */
@@ -288,6 +300,7 @@ export function renderAnimationPlayer(
     options.resolveSpritePixels ?? defaultResolveSpritePixels;
   const drawPixels = options.drawPixels ?? defaultDrawStagePixels;
   const drawClsnOverlay = options.drawClsnOverlay ?? defaultDrawClsnOverlay;
+  const drawOnion = options.drawOnion ?? defaultDrawOnion;
 
   const spriteByKey = new Map<string, Sprite>();
   for (const group of character.sprites) {
@@ -369,6 +382,18 @@ export function renderAnimationPlayer(
   loopSwitch.setAttribute("label", t("animationPlayer.loopLabel", "Loop"));
   loopWrapper.appendChild(loopSwitch);
 
+  // Onion skin: the frame before and the frame after, faint, behind the one
+  // shown. Off to begin with; for sprites only (a 3D pose is drawn by its model).
+  const onionWrapper = document.createElement("div");
+  onionWrapper.className = "animation-player__toggle";
+  const onionSwitch = document.createElement("wuik-switch");
+  onionSwitch.className = "animation-player__onion";
+  onionSwitch.setAttribute(
+    "label",
+    t("animationPlayer.onionLabel", "Onion skin"),
+  );
+  onionWrapper.appendChild(onionSwitch);
+
   const collisionWrapper = document.createElement("div");
   collisionWrapper.className = "animation-player__toggle";
   const collisionSwitch = document.createElement("wuik-switch");
@@ -417,6 +442,7 @@ export function renderAnimationPlayer(
 
   controls.append(playPauseButton, stepButton, loopWrapper, collisionWrapper);
   if (character.model3d !== undefined) controls.append(facingWrapper);
+  else controls.append(onionWrapper);
 
   const stage = document.createElement("wuik-viewport");
   stage.className = "animation-player__stage";
@@ -481,6 +507,7 @@ export function renderAnimationPlayer(
   let looping = false;
   let showClsn = false;
   let facing: Facing = 1;
+  let showOnion = false;
   let lastPoseSize = "";
   let paletteSlot = 1;
   const tickClock = createTickClock();
@@ -564,6 +591,15 @@ export function renderAnimationPlayer(
                 states: LINK_SLOT,
               });
         statesRef.append(sentenceWithLinks(sentence, names, ", "));
+        const show = options.showStateSource;
+        if (show !== undefined) {
+          const source = document.createElement("wuik-button");
+          source.className = "animation-player__source";
+          source.setAttribute("variant", "ghost");
+          source.textContent = t("stateSource.button", "See the source");
+          source.addEventListener("click", () => show([...states]));
+          statesRef.append(" ", source);
+        }
       }
     }
 
@@ -679,6 +715,48 @@ export function renderAnimationPlayer(
       });
   }
 
+  /** The frames beside the current one, decoded and put behind it. */
+  async function paintOnion(frameIndex: number, token: number): Promise<void> {
+    const sides: { side: OnionLayer["side"]; index: number }[] = [
+      { side: "previous", index: frameIndex - 1 },
+      { side: "next", index: frameIndex + 1 },
+    ];
+    const wanted = sides.flatMap(({ side, index }) => {
+      const neighbour = currentAnimation.frames[index];
+      const placement = box.placements[index];
+      if (
+        neighbour === undefined ||
+        placement === undefined ||
+        placement === null ||
+        isBlankFrame(neighbour)
+      ) {
+        return [];
+      }
+      return [{ side, frame: neighbour, placement }];
+    });
+    if (wanted.length === 0) return;
+    const results = await resolvePixels(
+      sffBytesNonNull,
+      wanted.map(({ frame }) => [frame.group, frame.image] as const),
+      activeOverride,
+      options.bridgeOptions,
+    );
+    if (token !== selectionToken) return;
+    const layers: OnionLayer[] = [];
+    results.forEach((result, index) => {
+      const item = wanted[index];
+      if (item === undefined || !result.ok) return;
+      layers.push({
+        side: item.side,
+        pixels: result.pixels,
+        width: result.width,
+        height: result.height,
+        placement: item.placement,
+      });
+    });
+    drawOnion(canvas, layers);
+  }
+
   function showFrame(): void {
     updateFrameCounter();
     const frame = currentFrame();
@@ -755,6 +833,7 @@ export function renderAnimationPlayer(
             );
           }
         }
+        if (showOnion) void paintOnion(currentFrameIndex, token);
       })
       .catch((err: unknown) => {
         // A rejected promise (e.g. the WASM bridge itself failing to load)
@@ -867,6 +946,11 @@ export function renderAnimationPlayer(
     showFrame();
   });
 
+  onionSwitch.addEventListener("wuik-change", (event) => {
+    showOnion = (event as CustomEvent<{ checked: boolean }>).detail.checked;
+    showFrame();
+  });
+
   collisionSwitch.addEventListener("wuik-change", (event) => {
     showClsn = (event as CustomEvent<{ checked: boolean }>).detail.checked;
     rebuildBox();
@@ -906,6 +990,10 @@ export function renderAnimationPlayer(
     collisionSwitch.setAttribute(
       "label",
       t("animationPlayer.collisionLabel", "Show collision boxes"),
+    );
+    onionSwitch.setAttribute(
+      "label",
+      t("animationPlayer.onionLabel", "Onion skin"),
     );
     facingSwitch.setAttribute(
       "label",

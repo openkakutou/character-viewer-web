@@ -7,3 +7,5 @@
 **Chrome controls (item 033):** `shell/chrome-controls.ts` makes the language selector and the theme switch (the kit's `<wuik-theme-switch>`, short on a viewport under 640px) that the launch screen's corner and the workspace toolbar both hold. On a viewport that narrow the toolbar's "Load character…" is "Load", its full name kept as `aria-label`, so the toolbar takes two rows at 390 px.
 
 - Links between sections (item 034): `navigation.ts` (address grammar, `createLink`), `section-router.ts` (history, Back, focus), `section-header.ts` (one-line header with a help hint). See decision 030.
+
+The shell has an 8th section, Checks (`src/checks/`), and a state-source popup (`state-source-dialog.ts`, fed by `viewer/state-source.ts`): see decision 033.

@@ -238,7 +238,7 @@ describe("renderWorkspaceShell", () => {
     expect(root.querySelector('[slot="sidebar"]')).toBeNull();
   });
 
-  it("builds a vertical wuik-tabs sidebar with exactly the 7 in-scope sections, in order", () => {
+  it("builds a vertical wuik-tabs sidebar with exactly the 8 in-scope sections, in order", () => {
     const root = document.createElement("div");
     renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
 
@@ -253,6 +253,7 @@ describe("renderWorkspaceShell", () => {
       "In-game preview",
       "Commands",
       "Sounds",
+      "Checks",
     ]);
   });
 
@@ -782,6 +783,7 @@ describe("renderWorkspaceShell", () => {
           "Aperçu en jeu",
           "Commandes",
           "Sons",
+          "Vérifications",
         ]);
         expect(
           Array.from(root.querySelectorAll("wuik-tab-panel")).map((panel) =>
@@ -795,6 +797,7 @@ describe("renderWorkspaceShell", () => {
           "Aperçu en jeu",
           "Commandes",
           "Sons",
+          "Vérifications",
         ]);
         // The Sprites tab is still the selected one, and its own expanded
         // group survived the retranslation untouched.
@@ -1330,4 +1333,60 @@ describe("renderWorkspaceShell on a narrow viewport", () => {
       "horizontal",
     );
   });
+});
+
+describe("renderWorkspaceShell: see the source of a state", () => {
+  const publicWasmDir = path.resolve(
+    import.meta.dirname,
+    "..",
+    "..",
+    "public",
+    "wasm",
+  );
+  const testOptions: WasmBridgeOptions = {
+    fetchWasmExecSource: async () =>
+      readFileSync(path.join(publicWasmDir, "wasm_exec.js"), "utf-8"),
+    fetchWasmBytes: async () =>
+      new Uint8Array(readFileSync(path.join(publicWasmDir, "character.wasm"))),
+  };
+
+  it(
+    "opens a popup with the lines of the state that plays the animation, read from its file",
+    { timeout: 30_000 },
+    async () => {
+      const hero = character();
+      const first = hero.animations[0];
+      if (first === undefined) throw new Error("no animation");
+      first.number = 5;
+      const state = hero.stateDefs[0];
+      if (state === undefined) throw new Error("no state");
+      state.number = 200;
+      state.anim = 5;
+      hero.constantsFile = "hero.cns";
+      const text = "; a state\n[Statedef 200]\ntype = S\nanim = 5\n";
+      const file = new File([text], "hero.cns");
+      const root = document.createElement("div");
+      document.body.append(root);
+      try {
+        renderWorkspaceShell(root, "0.1.0", hero, sffBytes, {
+          bridgeOptions: testOptions,
+          folderFiles: [{ file, relativePath: "hero/hero.cns" }],
+        });
+        root.querySelector<HTMLElement>(".animation-player__source")?.click();
+        await vi.waitFor(() => {
+          expect(
+            root.querySelector(".state-source .state-source__caption")
+              ?.textContent,
+          ).toBe("hero.cns, lines 1 to 4");
+        });
+        expect(
+          root
+            .querySelector(".state-source wuik-code-field")
+            ?.getAttribute("value"),
+        ).toBe(text.trimEnd());
+      } finally {
+        root.remove();
+      }
+    },
+  );
 });

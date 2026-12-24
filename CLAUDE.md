@@ -18,7 +18,7 @@ English — all documentation, backlog items, code comments, and other generated
 
 Character data (`.def`/`.sff`/`.air`/`.cns`) is parsed by the `character` Go library (github.com/openkakutou/character), not reimplemented here. This repo consumes it as a WebAssembly module, loaded client-side — no Go toolchain, no server, keeping this project a static site.
 
-A WASM build (`character.wasm` + `wasm_exec.js`) is published on every `character` tagged release (see `character`'s `.vibe/backlog/done/033-wasm-entrypoint-and-release-pipeline.md`). Run `npm run wasm:download -- <version>` (e.g. `npm run wasm:download -- v0.36.1`) to fetch the pinned release assets for a specific `character` version tag straight into `public/wasm/` — no Go toolchain or sibling `../character` checkout needed. `public/wasm/` stays gitignored either way: the artifact is downloaded, never committed.
+A WASM build (`character.wasm` + `wasm_exec.js`) is published on every `character` tagged release (see `character`'s `.vibe/backlog/done/033-wasm-entrypoint-and-release-pipeline.md`). Run `npm run wasm:download -- <version>` (e.g. `npm run wasm:download -- v0.39.0`) to fetch the pinned release assets for a specific `character` version tag straight into `public/wasm/` — no Go toolchain or sibling `../character` checkout needed. `public/wasm/` stays gitignored either way: the artifact is downloaded, never committed.
 
 **The current pin lives in exactly one place: the `wasm:download -- vX.Y.Z` argument in `.github/workflows/deploy-pages.yml`.** That is the source of truth a `character` release should update — see `character`'s own `CLAUDE.md` ("WASM release propagation") and `roadmap`'s `.vibe/decisions/016-wasm-version-pinning-push-based-propagation.md` for the org-wide policy: exact pins, bumped by the producer's own release step, no scheduled job. When bumping by hand, also update the illustrative version number in this section and in `README.md`'s install instructions so they don't drift into stale examples.
 
@@ -36,7 +36,7 @@ Every feature and fix touching MUGEN/Ikemen GO formats or behavior must be compa
 
 ## Architecture
 
-A shipped app: a launch screen takes a character folder, then a workspace of seven sections (Characteristics, Palette, Sprites, Animation, In-game preview, Commands, Sounds) shows the character, in English and French. Nothing here is planned any more; what each package does is in `.vibe/modules/`.
+A shipped app: a launch screen takes a character folder, then a workspace of eight sections (Characteristics, Palette, Sprites, Animation, In-game preview, Commands, Sounds, Checks) shows the character, in English and French. Nothing here is planned any more; what each package does is in `.vibe/modules/`.
 
 ```
 character-viewer-web/
@@ -50,6 +50,7 @@ character-viewer-web/
 │   ├── shell/           # the workspace: tabs, toolbar, section headers, links between sections (hash, Back)
 │   ├── viewer/          # characteristics, palette, sprites, animation player and its list
 │   ├── game-mode/       # in-game preview (animations) and the Commands section (moves, states)
+│   ├── checks/          # the Checks section: what a character lacks
 │   ├── sounds/          # the Sounds section (.snd table, decode at the click) and the sounds a move plays
 │   ├── export/          # GIF export of an animation
 │   ├── preferences/     # beginner mode and the help hints

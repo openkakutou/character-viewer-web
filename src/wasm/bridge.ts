@@ -45,6 +45,40 @@ interface OpenKakutouCharacterGlobal {
     requests: readonly (readonly [number, number])[],
     overrideBytes: Uint8Array | null,
   ): RawSpriteResult[];
+  stateSpans(bytes: Uint8Array): {
+    spans: StateSpan[] | null;
+    error: string | null;
+  };
+}
+
+/** Where a block of a `.cns` or `.cmd` stands: lines are 1-based, `endLine` inclusive (the library's `cns.Span`). */
+export interface StateSpan {
+  kind: "preamble" | "state" | "other";
+  number: number;
+  index: number;
+  headerLine: number;
+  startLine: number;
+  endLine: number;
+}
+
+export type StateSpansResult =
+  | { ok: true; spans: StateSpan[] }
+  | { ok: false; error: string };
+
+/** The lines each state of a `.cns` or `.cmd` file stands on, as the library counts them. */
+export async function stateSpans(
+  bytes: Uint8Array,
+  options: WasmBridgeOptions = {},
+): Promise<StateSpansResult> {
+  await ensureGoRuntimeReady(options);
+  const raw = getOpenKakutouCharacter().stateSpans(bytes);
+  if (raw.error !== null || raw.spans === null) {
+    return {
+      ok: false,
+      error: raw.error ?? "OpenKakutouCharacter.stateSpans returned nothing",
+    };
+  }
+  return { ok: true, spans: raw.spans };
 }
 
 export interface WasmBridgeOptions {

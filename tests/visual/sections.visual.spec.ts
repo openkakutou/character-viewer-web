@@ -169,3 +169,55 @@ test.describe("what a creator checks beside a move", () => {
     await expect(counter).toHaveText(/^Frame \d+ \/ 4$/);
   });
 });
+
+test.describe("what a creator checks of a character", () => {
+  test("Checks lists what the pack lacks, each line with its link, and a link opens what it names", async ({
+    page,
+  }) => {
+    await loadPack(page);
+    await goTo(page, "Checks");
+    await expect(page.locator(".checks__summary")).toHaveText(
+      /\d+ problems found\./,
+    );
+    // Action 200 is played by states 200 and 710, and the pack lacks the engine's common animations.
+    await expect(
+      page.locator(".checks__problems li", {
+        hasText: "Animation 5000 is not in the .air",
+      }),
+    ).toBeVisible();
+    await page.locator(".checks__problems a").first().click();
+    await expect(page).toHaveURL(/#(commands|animation|sprites)\//);
+  });
+
+  test("See the source opens a popup for the states that play the animation, and says when no file defines them", async ({
+    page,
+  }) => {
+    await loadPack(page);
+    await goTo(page, "Animation");
+    await page.evaluate(() => {
+      window.location.hash = "#animation/200";
+    });
+    await page.locator(".animation-player__source").click();
+    const popup = page.locator(".state-source");
+    await expect(popup.locator("[slot=heading]")).toContainText("Source of");
+    // The pack's .def lists no file that defines these states: the popup says so
+    // (the lines of a real state are checked on the collection, see decision 033).
+    await expect(popup.locator(".state-source__none").first()).toContainText(
+      "No file the viewer can read defines state",
+    );
+  });
+
+  test("the onion skin draws the frame before and after, off to begin with", async ({
+    page,
+  }) => {
+    await loadPack(page);
+    await goTo(page, "Animation");
+    const onion = page.locator(".animation-player__onion");
+    await expect(onion).not.toHaveAttribute("checked", "");
+    await onion.click();
+    await page.locator(".animation-player__step").click();
+    await expect(
+      page.locator(".animation-player__frame-counter"),
+    ).toContainText("2 /");
+  });
+});

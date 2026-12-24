@@ -5,6 +5,7 @@ import {
   loadCharacter,
   resetWasmBridgeForTests,
   resolveSpritePixels,
+  stateSpans,
 } from "./bridge.ts";
 
 // The real WASM assets (public/wasm/, gitignored) are fetched via
@@ -452,5 +453,31 @@ describe("resolveSpritePixels", () => {
       testOptions,
     );
     expect(okResult.ok).toBe(true);
+  });
+});
+
+describe("stateSpans", () => {
+  it("says on which lines of a .cns each state stands, from the library", async () => {
+    const result = await stateSpans(
+      textBytes(
+        "; header\n[Statedef 0]\ntype = S\n\n[State 0, a]\ntype = Null\n\n[Statedef 200]\n",
+      ),
+      testOptions,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const states = result.spans.filter((span) => span.kind === "state");
+    expect(states.map((span) => span.number)).toEqual([0, 200]);
+    expect(states[0]).toMatchObject({
+      headerLine: 2,
+      startLine: 1,
+      endLine: 6,
+    });
+    expect(states[1]?.headerLine).toBe(8);
+  });
+
+  it("gives no span for an empty file, and no error", async () => {
+    const result = await stateSpans(textBytes(""), testOptions);
+    expect(result).toEqual({ ok: true, spans: [] });
   });
 });

@@ -48,3 +48,5 @@ A "Play its sounds" switch (off at the start) in the preview panel, shown when t
 ## What a creator checks (item after 034)
 
 Under a move's name, one line per state it leads to: "Startup 3 · Active 4 · Recovery 5 ticks (12 in all) — Damage 23 (3 on guard) · Hits MAF · Guard MA". The timing is computed from the attack boxes of the animation, the rest is read from the HitDef (see decision 032). Beside the stage: a "Show collision boxes" switch, Step (when stopped) and the frame counted.
+
+"See the source" beside the state playing and after "Leads to" opens the lines of those states in a popup (decision 033).

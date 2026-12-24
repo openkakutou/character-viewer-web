@@ -1608,4 +1608,108 @@ describe("the frame shown while the next one decodes (item 031 follow-up)", () =
       expect(renderModelFrame).not.toHaveBeenCalled();
     });
   });
+
+  describe("renderAnimationPlayer: see the source of the states that play it", () => {
+    it("offers the source of those states when the shell can show it", () => {
+      const root = document.createElement("div");
+      const show = vi.fn();
+      const character = characterWithAnimations([
+        { number: 5, frames: [frame()], loopStart: 0 },
+      ]);
+      character.stateDefs = [
+        {
+          number: 7,
+          anim: 5,
+          headerExprs: {},
+          controllers: [],
+        } as never,
+      ];
+      renderAnimationPlayer(root, character, sffBytes, {
+        resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
+        drawPixels: vi.fn(),
+        showStateSource: show,
+      });
+      root.querySelector<HTMLElement>(".animation-player__source")?.click();
+      expect(show).toHaveBeenCalledWith([7]);
+    });
+
+    it("has no button when no state plays the animation", () => {
+      const root = document.createElement("div");
+      renderAnimationPlayer(
+        root,
+        characterWithAnimations([
+          { number: 0, frames: [frame()], loopStart: 0 },
+        ]),
+        sffBytes,
+        {
+          resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
+          drawPixels: vi.fn(),
+          showStateSource: vi.fn(),
+        },
+      );
+      expect(root.querySelector(".animation-player__source")).toBeNull();
+    });
+  });
+
+  describe("onion skin: the frames beside the one shown", () => {
+    function open(frames: Frame[]) {
+      const root = document.createElement("div");
+      const drawOnion = vi.fn();
+      const resolveSpritePixels = vi.fn(
+        async (
+          _sff: Uint8Array,
+          requests: readonly (readonly [number, number])[],
+        ): Promise<SpritePixelResult[]> => requests.map(() => okResult(20, 20)),
+      );
+      const character = characterWithAnimations([
+        { number: 0, frames, loopStart: 0 },
+      ]);
+      renderAnimationPlayer(root, character, sffBytes, {
+        resolveSpritePixels,
+        drawPixels: vi.fn(),
+        drawOnion,
+      });
+      return { root, drawOnion, resolveSpritePixels };
+    }
+
+    const three = [
+      frame({ group: 0, image: 0 }),
+      frame({ group: 0, image: 1 }),
+      frame({ group: 0, image: 0 }),
+    ];
+
+    it("is off to begin with: nothing beside the frame is decoded or drawn", async () => {
+      const { root, drawOnion, resolveSpritePixels } = open(three);
+      await vi.waitFor(() => expect(resolveSpritePixels).toHaveBeenCalled());
+      expect(root.querySelector(".animation-player__onion")).not.toBeNull();
+      expect(drawOnion).not.toHaveBeenCalled();
+      expect(resolveSpritePixels).toHaveBeenCalledTimes(1);
+    });
+
+    it("draws the previous and the next frame once the switch is on, each on its own place of the box", async () => {
+      const { root, drawOnion } = open(three);
+      toggleSwitch(root, "animation-player__onion", true);
+      // Step to the middle frame: both neighbours exist.
+      root.querySelector<HTMLElement>(".animation-player__step")?.click();
+      await vi.waitFor(() =>
+        expect(drawOnion.mock.calls.at(-1)?.[1]).toHaveLength(2),
+      );
+      const [, layers] = drawOnion.mock.calls.at(-1) ?? [];
+      expect(layers.map((layer: { side: string }) => layer.side)).toEqual([
+        "previous",
+        "next",
+      ]);
+      expect(layers[0].placement).toMatchObject({ width: 57, height: 103 });
+    });
+
+    it("has no previous frame before the first one, and no next after the last", async () => {
+      const { root, drawOnion } = open(three);
+      toggleSwitch(root, "animation-player__onion", true);
+      await vi.waitFor(() => expect(drawOnion).toHaveBeenCalled());
+      const [, layers] = drawOnion.mock.calls.at(-1) ?? [];
+      expect(layers.map((layer: { side: string }) => layer.side)).toEqual([
+        "next",
+      ]);
+    });
+  });
 });

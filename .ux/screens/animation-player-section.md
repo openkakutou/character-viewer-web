@@ -58,3 +58,5 @@ The header is the title and a "?" hint on one line; the GIF exports sit with the
 For a character whose `.def` has a `model`, a frame is the model in a pose (a glTF clip at a tick), drawn in the same stage: collision boxes hang from the model's axis (the floor line under the feet), a "Facing left" switch turns the model around (boxes mirrored), and the palette variant chosen in the Palette section dresses it. The first 3D frame loads the 3D library; a sprite character never does. See decision 031.
 
 The 3D stage is framed on the whole action (every pose, the axis, the boxes when shown) and drawn sharp at the stage's size, with the axis cross and floor line as for sprites; In-game preview and Commands frame the same way (decision 031).
+
+An "Onion skin" switch (sprites; off) draws the frame before (red) and after (blue) behind the one shown. "See the source" after the states that play the animation opens the lines of those states (decision 033).

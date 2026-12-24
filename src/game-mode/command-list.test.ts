@@ -1687,6 +1687,50 @@ describe("renderCommandList: the commands", () => {
       step()?.click();
       expect(counter()).toBe("Frame 2 / 3");
     });
+    describe("see the source of a state", () => {
+      function open(showStateSource?: (states: number[]) => void) {
+        const root = document.createElement("div");
+        renderCommandList(root, striker(), sffBytes, {
+          resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
+          drawPixels: vi.fn(),
+          showStateSource,
+        });
+        return root;
+      }
+
+      it("offers the source of the states a move leads to, and of the state that plays", async () => {
+        const show = vi.fn();
+        const root = open(show);
+        select(root, "QCF_x");
+        await vi.advanceTimersByTimeAsync(0);
+        root
+          .querySelector<HTMLElement>(
+            ".command-list__detail .command-list__source",
+          )
+          ?.click();
+        expect(show).toHaveBeenLastCalledWith([1000]);
+
+        const now = root.querySelector<HTMLElement>(
+          ".command-list__source--now",
+        );
+        expect(now?.hidden).toBe(false);
+        now?.click();
+        expect(show).toHaveBeenLastCalledWith([1000]);
+      });
+
+      it("has no such button when the shell offers no way to show it, and none before a state is shown", () => {
+        const root = open(undefined);
+        expect(
+          root
+            .querySelector(".command-list__source--now")
+            ?.hasAttribute("hidden"),
+        ).toBe(true);
+        select(root, "QCF_x");
+        expect(
+          root.querySelector(".command-list__detail .command-list__source"),
+        ).toBeNull();
+      });
+    });
   });
 
   it("says where the state is chosen when a move leads to none the viewer can read: the files of the negative states", () => {

@@ -1214,3 +1214,8 @@ canvas[data-model="3d"] {
   font-size: var(--wuik-font-size-sm);
   color: var(--wuik-color-text-muted);
 }
+
+/* The source of a state: wide enough for the lines of a .cns, and never wider than the window. */
+.state-source__body {
+  width: min(48rem, calc(100vw - 6rem));
+}

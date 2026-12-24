@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-24
+
+### Added
+
+- "See the source" on a state, in Commands (the state playing, and the states a move leads to) and in Animation (the states that play it): a popup with its lines as written, read only and coloured (`.cns` and `.cmd` as `;`-comments, headers and keys, `.zss` as character-editor colours it), with the file and the lines it stands on ("kfm.cns, lines 251 to 303"). The lines are cut by the library's `stateSpans` (`character` v0.39.0).
+- A Checks section: what a character lacks, one line to a problem, the thing named a link to its section: the animations the engine's common states play, the portraits (9000,0 and 9000,1) the select screen reads, a state that plays an animation the `.air` lacks, an animation whose frames name sprites the sheet lacks, a `ChangeState` to a state no file defines. Sprites used by no animation are a note, folded: most characters have dozens. Kung Fu Man has no problem; of twenty characters of the collection, 2 to 43 lines each (the 43 are Link's frames naming sprites its sheet lacks).
+- Onion skin in Animation, off by default: the frame before (red) and the frame after (blue) behind the one shown, on the animation's own box. Sprites only.
+
+### Fixed
+
+- 211 sounds of 54,309 in the collection were listed as refused ("truncated chunk") though the audio is whole: a `LIST` or `ID3` tag cut at the end of the file (203 of them), an odd last byte of 16-bit data (3), a data chunk the file cuts short (1). The game's decoder stops at the audio; so does the viewer's reading now, and snd is given the sound without the cut tail. 4 sounds stay refused (not RIFF 3, no data chunk 1), and one `.snd` whose table cannot be read. No sound of the collection has a format other than PCM.
+
 ## [0.28.0] - 2026-12-24
 
 ### Added
@@ -262,7 +274,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Added the internal bridge that loads a character's data (name, animations, sprites, combat states) from `.def`/`.air`/`.sff`/`.cns` files via the `character` WebAssembly module, laying the groundwork for the viewer's upcoming screens.
 - Adopted the org's shared `web-ui-kit` design system: the app now uses its standard layout frame (toolbar + main content area) and design tokens, so upcoming screens will look and behave consistently with the rest of the OpenKakutou tools.
 
-[Unreleased]: https://github.com/openkakutou/character-viewer-web/compare/v0.28.0...HEAD
+[Unreleased]: https://github.com/openkakutou/character-viewer-web/compare/v0.29.0...HEAD
+[0.29.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.25.0...v0.26.0

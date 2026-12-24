@@ -16,7 +16,9 @@
   - switch "Loop"
   - text: Loop
   - switch "Show collision boxes"
-  - text: Show collision boxes Played by states
+  - text: Show collision boxes
+  - switch "Onion skin"
+  - text: Onion skin Played by states
   - link /State \d+/:
     - /url: "#commands/200"
     - text: ""
@@ -24,7 +26,9 @@
   - link /State \d+/:
     - /url: "#commands/710"
     - text: ""
-  - text: ". Sprite of this frame:"
+  - text: .
+  - button "See the source"
+  - text: "Sprite of this frame:"
   - link "Sprite 0, 0":
     - /url: "#sprites/0,0"
     - text: ""

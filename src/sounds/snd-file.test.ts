@@ -4,6 +4,7 @@ import {
   inspectSound,
   oneSoundFile,
   parseSndTable,
+  playableWave,
 } from "./snd-file.ts";
 import { snd, u32, wav } from "./snd-fixtures.ts";
 
@@ -143,12 +144,11 @@ describe("inspectSound", () => {
     });
   });
 
-  it("says a chunk is truncated, and that a chunk is missing", () => {
-    const truncated = wav({ frames: 4 });
-    truncated.length -= 3;
-    expect(inspect(truncated)).toEqual({
+  it("says a chunk is missing, and a chunk cut before the audio", () => {
+    const cutInFmt = wav({ frames: 4 }).slice(0, 30);
+    expect(inspect(cutInFmt)).toEqual({
       ok: false,
-      error: 'truncated "data" chunk',
+      error: 'truncated "fmt " chunk',
     });
 
     const noFmt = [
@@ -157,6 +157,35 @@ describe("inspectSound", () => {
       ...encoder.encode("WAVE"),
     ];
     expect(inspect(noFmt)).toEqual({ ok: false, error: "missing fmt chunk" });
+  });
+
+  it("plays what is there of a data chunk that the file cuts short, as the game does", () => {
+    const cut = wav({ frames: 4 });
+    cut.length -= 3;
+    expect(inspect(cut)).toEqual({
+      ok: true,
+      format: { sampleRate: 11025, channels: 1, bitsPerSample: 16, frames: 2 },
+    });
+  });
+
+  it("ignores a chunk after the audio that the file cuts short (a LIST or an ID3 tag), and an odd byte of 16-bit data", () => {
+    const withTag = [
+      ...wav({ frames: 4 }),
+      ...encoder.encode("LIST"),
+      ...u32(500),
+      ...encoder.encode("INFO"),
+    ];
+    expect(inspect(withTag)).toMatchObject({
+      ok: true,
+      format: { frames: 4 },
+    });
+    const odd = wav({ frames: 4 });
+    odd.push(9);
+    // the data chunk now claims 8 bytes, the file holds 9: nothing is wrong
+    expect(inspect(odd)).toMatchObject({ ok: true });
+    const oddData = wav({ frames: 4 });
+    oddData[40] = 7; // data size 7, not a multiple of 2
+    expect(inspect(oddData)).toMatchObject({ ok: true, format: { frames: 3 } });
   });
 
   it("says an external file reference of a v2 file cannot be followed here", () => {
@@ -205,5 +234,36 @@ describe("oneSoundFile", () => {
     expect(Array.from(single.slice(entryAt(again, 0).offset))).toEqual(
       wav({ frames: 8 }),
     );
+  });
+});
+
+describe("playableWave", () => {
+  it("is the blob itself when it is clean", () => {
+    const blob = Uint8Array.from(wav({ frames: 4 }));
+    expect(playableWave(blob)).toBe(blob);
+  });
+
+  it("cuts a trailing chunk the file leaves half, and says in the headers what is left", () => {
+    const blob = Uint8Array.from([
+      ...wav({ frames: 4 }),
+      ...encoder.encode("LIST"),
+      ...u32(500),
+      ...encoder.encode("INFO"),
+    ]);
+    const repaired = playableWave(blob);
+    expect(repaired.length).toBe(wav({ frames: 4 }).length);
+    expect(Array.from(repaired.subarray(0, 4))).toEqual(
+      Array.from(encoder.encode("RIFF")),
+    );
+    expect(new DataView(repaired.buffer).getUint32(4, true)).toBe(
+      repaired.length - 8,
+    );
+  });
+
+  it("gives a data chunk that the file cuts short, or of an odd size in 16 bits, the size that is there", () => {
+    const cut = Uint8Array.from(wav({ frames: 4 }));
+    const short = playableWave(cut.subarray(0, cut.length - 3));
+    expect(new DataView(short.buffer).getUint32(40, true)).toBe(4);
+    expect(short.length).toBe(44 + 4);
   });
 });

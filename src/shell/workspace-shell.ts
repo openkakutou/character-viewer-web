@@ -26,6 +26,7 @@
 // section's own state to default while the sidebar's current selection,
 // being untouched, stays exactly where it was.
 import type { TabChangeDetail } from "@openkakutou/web-ui-kit";
+import { renderChecksSection } from "../checks/checks-section.ts";
 import { renderAnimationTriggers } from "../game-mode/animation-triggers.ts";
 import type { AnimationTriggersHandle } from "../game-mode/animation-triggers.ts";
 import { renderCommandList } from "../game-mode/command-list.ts";
@@ -45,10 +46,12 @@ import { renderCharacteristicsPanel } from "../viewer/characteristics-panel.ts";
 import { renderPalettePicker } from "../viewer/palette-picker.ts";
 import { renderSpriteBrowser } from "../viewer/sprite-browser.ts";
 import type { SpriteBrowserHandle } from "../viewer/sprite-browser.ts";
+import { createStateSourceReader } from "../viewer/state-source.ts";
 import type { CharacterData } from "../wasm/types.ts";
 import { createLocaleSwitcher, createThemeSwitch } from "./chrome-controls.ts";
 import { type NavTarget, SECTION_IDS, type SectionId } from "./navigation.ts";
 import { createSectionRouter } from "./section-router.ts";
+import { createStateSourceDialog } from "./state-source-dialog.ts";
 
 // The app's own brand name -- a proper noun, deliberately never translated
 // (see .vibe/decisions/019-i18n-integration-approach.md).
@@ -76,6 +79,7 @@ const SECTION_LABELS: readonly SectionLabel[] = [
   { key: "shell.section.inGamePreview", defaultValue: "In-game preview" },
   { key: "shell.section.commands", defaultValue: "Commands" },
   { key: "shell.section.sounds", defaultValue: "Sounds" },
+  { key: "shell.section.checks", defaultValue: "Checks" },
 ];
 
 /**
@@ -323,6 +327,19 @@ export function renderWorkspaceShell(
   toolbar.appendChild(toolbarRow);
   shell.appendChild(toolbar);
 
+  // "See the source" of a state: one popup for the sections, reading the
+  // files of the character shown (replaced when another is loaded).
+  let stateSourceReader = createStateSourceReader({
+    character,
+    files: options.folderFiles ?? [],
+    bridgeOptions: options.bridgeOptions,
+  });
+  const stateSourceDialog = createStateSourceDialog(() => stateSourceReader);
+  shell.appendChild(stateSourceDialog.element);
+  const showStateSource = (states: number[]): void => {
+    void stateSourceDialog.show(states);
+  };
+
   const tabs = document.createElement("wuik-tabs");
   tabs.setAttribute("orientation", "vertical");
   tabs.className = "workspace-shell__nav";
@@ -370,6 +387,10 @@ export function renderWorkspaceShell(
     tabs,
     t(SECTION_LABELS[6].key, SECTION_LABELS[6].defaultValue),
   );
+  const checks = createSection(
+    tabs,
+    t(SECTION_LABELS[7].key, SECTION_LABELS[7].defaultValue),
+  );
 
   shell.appendChild(tabs);
   root.appendChild(shell);
@@ -405,6 +426,7 @@ export function renderWorkspaceShell(
     inGamePreview: inGamePreview.container,
     commands: commands.container,
     sounds: sounds.container,
+    checks: checks.container,
   };
 
   function hasTarget(target: NavTarget): boolean {
@@ -477,6 +499,11 @@ export function renderWorkspaceShell(
     nextSffBytes: Uint8Array,
     nextFolderFiles: GatheredFile[],
   ): void {
+    stateSourceReader = createStateSourceReader({
+      character: nextCharacter,
+      files: nextFolderFiles,
+      bridgeOptions: options.bridgeOptions,
+    });
     handles?.animationPlayer.pause();
     handles?.animationTriggers.pause();
     handles?.commandList.pause();
@@ -496,7 +523,12 @@ export function renderWorkspaceShell(
       animation.container,
       nextCharacter,
       nextSffBytes,
-      { bridgeOptions: options.bridgeOptions, navigation, soundEffects },
+      {
+        bridgeOptions: options.bridgeOptions,
+        navigation,
+        soundEffects,
+        showStateSource,
+      },
     );
     const animationTriggers = renderAnimationTriggers(
       inGamePreview.container,
@@ -508,7 +540,12 @@ export function renderWorkspaceShell(
       commands.container,
       nextCharacter,
       nextSffBytes,
-      { bridgeOptions: options.bridgeOptions, navigation, soundEffects },
+      {
+        bridgeOptions: options.bridgeOptions,
+        navigation,
+        soundEffects,
+        showStateSource,
+      },
     );
     const soundBrowser = renderSoundBrowser(
       sounds.container,
@@ -520,6 +557,7 @@ export function renderWorkspaceShell(
         onListed: () => router.changed(),
       },
     );
+    renderChecksSection(checks.container, nextCharacter, { navigation });
     renderPalettePicker(palette.container, nextCharacter, nextSffBytes, {
       bridgeOptions: options.bridgeOptions,
       folderFiles: nextFolderFiles,
@@ -642,6 +680,7 @@ export function renderWorkspaceShell(
     inGamePreview,
     commands,
     sounds,
+    checks,
   ].map((section) => section.panel);
 
   // Live locale switching (backlog item 018): the characteristics panel

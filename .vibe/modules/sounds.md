@@ -5,3 +5,5 @@
 **Files:** `src/sounds/*.ts`
 
 - `sound-cues.ts` plans which `PlaySnd` a state plays at a plain time or frame and plays them with an animation; `sounds-switch.ts` is the visible switch and the note of what cannot be told. Used by Commands and Animation (decision 030).
+
+`snd-file.ts` reads a WAVE up to its audio (`waveChunks`, `inspectWave`) and `playableWave` gives snd a blob without a cut tail: decision 033.

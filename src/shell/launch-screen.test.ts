@@ -62,6 +62,7 @@ describe("renderLaunchScreen", () => {
       "In-game preview: trigger animations as in a match.",
       "Commands: see each command's input, time and buffer, the state it leads to, and play its animation.",
       "Sounds: hear each sound of the .snd by group and number, with the states that play it.",
+      "Checks: what the character lacks: animations, portraits, states and sprites its files name and do not define.",
     ]);
   });
 

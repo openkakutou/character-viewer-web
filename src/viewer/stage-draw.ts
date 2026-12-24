@@ -105,3 +105,63 @@ export function defaultDrawStagePixels(
 
   drawAxisMark(ctx, canvas, box);
 }
+
+/** A frame beside the one shown, as the onion skin draws it. */
+export interface OnionLayer {
+  side: "previous" | "next";
+  pixels: Uint8Array;
+  width: number;
+  height: number;
+  placement: FramePlacement;
+}
+
+const ONION_TINT: Record<OnionLayer["side"], string> = {
+  previous: "rgba(255, 80, 80, 0.55)",
+  next: "rgba(80, 140, 255, 0.55)",
+};
+
+/**
+ * Draws the frames beside the one shown behind it, as faint silhouettes (red
+ * for the previous, blue for the next), on the animation's own box: where the
+ * character comes from and where it goes. Real-browser only, like the rest of
+ * this file.
+ */
+export function defaultDrawOnion(
+  canvas: HTMLCanvasElement,
+  layers: readonly OnionLayer[],
+): void {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  for (const layer of layers) {
+    const sprite = document.createElement("canvas");
+    sprite.width = layer.width;
+    sprite.height = layer.height;
+    const spriteContext = sprite.getContext("2d");
+    if (!spriteContext) continue;
+    spriteContext.putImageData(
+      new ImageData(
+        new Uint8ClampedArray(layer.pixels),
+        layer.width,
+        layer.height,
+      ),
+      0,
+      0,
+    );
+    spriteContext.globalCompositeOperation = "source-atop";
+    spriteContext.fillStyle = ONION_TINT[layer.side];
+    spriteContext.fillRect(0, 0, layer.width, layer.height);
+
+    const { placement } = layer;
+    ctx.save();
+    ctx.globalCompositeOperation = "destination-over";
+    ctx.globalAlpha = 0.7;
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(
+      placement.flipH ? placement.x + placement.width : placement.x,
+      placement.flipV ? placement.y + placement.height : placement.y,
+    );
+    ctx.scale(placement.flipH ? -1 : 1, placement.flipV ? -1 : 1);
+    ctx.drawImage(sprite, 0, 0);
+    ctx.restore();
+  }
+}
