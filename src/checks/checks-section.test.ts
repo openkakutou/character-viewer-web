@@ -89,7 +89,7 @@ describe("renderChecksSection", () => {
       (li) => li.textContent,
     );
     expect(lines).toContain(
-      "State 210 plays animation 777, which the .air does not define.",
+      "Animation 777 is played by state 210, and the .air does not define it.",
     );
     expect(lines).toContain(
       "State 3109 is named by a ChangeState of state 200, and no file defines it.",
@@ -135,6 +135,30 @@ describe("renderChecksSection", () => {
       "Animation 5000 is not in the .air, and the engine's common states play it. Played by state 5000.",
     );
     expect(root.querySelector(".checks__problems a")).toBeNull();
+  });
+
+  it("says a group of missing sprites in one line, as runs, with the animations that name them as links", () => {
+    const character = complete();
+    character.animations.push(
+      {
+        number: 8881,
+        frames: [0, 1, 2, 3, 5].map((image) => frame(8881, image)),
+        loopStart: 0,
+      },
+      { number: 8884, frames: [frame(8881, 9)], loopStart: 0 },
+    );
+    const root = document.createElement("div");
+    renderChecksSection(root, character, { navigation: everything });
+    const lines = [...root.querySelectorAll(".checks__problems li")];
+    expect(lines).toHaveLength(1);
+    expect(lines[0]?.textContent).toBe(
+      "Group 8881: 6 sprites are not in the sprite sheet (images 0 to 3, 5, 9). 2 animations name them: 8881, 8884.",
+    );
+    expect(
+      [...(lines[0]?.querySelectorAll("a") ?? [])].map((a) =>
+        a.getAttribute("href"),
+      ),
+    ).toEqual(["#animation/8881", "#animation/8884"]);
   });
 
   it("renders nothing for a character not loaded", () => {

@@ -6,12 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-24
+
+### Changed
+
+- snd pinned to v0.8.0, which reads a `.snd` as Ikemen GO does (4 sounds of 54,309 refused in the collection, 209 before): the viewer no longer repairs a sound before handing it to snd (`playableWave` removed).
+
+### Changed
+
+- The "See the source" popup opens on the first line of the state, and its numbers are the file's own (kit 0.29.2: `first-line`, and a read-only field opens at its start). It used to open on the last lines, numbered from 1.
+- Checks, grouped by cause: one line per sprite group that lacks images ("Group 500: 24 sprites are not in the sprite sheet (images 0 to 23). 2 animations name them: 500, 501."), one line per animation the .air lacks with all the states that play it. Link went from 260 lines to 30.
+- Commands: a state whose `anim` names an animation the .air does not define says "State 4551 plays animation 871, which the .air does not define" instead of "No animation associated with this state".
+- Animation: a frame that names a sprite the sheet lacks says "This frame names sprite 500, 7, which the sprite sheet does not have" instead of the library's raw message.
+
 ## [0.29.0] - 2026-12-24
 
 ### Added
 
 - "See the source" on a state, in Commands (the state playing, and the states a move leads to) and in Animation (the states that play it): a popup with its lines as written, read only and coloured (`.cns` and `.cmd` as `;`-comments, headers and keys, `.zss` as character-editor colours it), with the file and the lines it stands on ("kfm.cns, lines 251 to 303"). The lines are cut by the library's `stateSpans` (`character` v0.39.0).
-- A Checks section: what a character lacks, one line to a problem, the thing named a link to its section: the animations the engine's common states play, the portraits (9000,0 and 9000,1) the select screen reads, a state that plays an animation the `.air` lacks, an animation whose frames name sprites the sheet lacks, a `ChangeState` to a state no file defines. Sprites used by no animation are a note, folded: most characters have dozens. Kung Fu Man has no problem; of twenty characters of the collection, 2 to 43 lines each (the 43 are Link's frames naming sprites its sheet lacks).
+- A Checks section: what a character lacks, one line to a problem, the thing named a link to its section: the animations the engine's common states play, the portraits (9000,0 and 9000,1) the select screen reads, a state that plays an animation the `.air` lacks, an animation whose frames name sprites the sheet lacks, a `ChangeState` to a state no file defines. Sprites used by no animation are a note, folded: most characters have dozens. Kung Fu Man has no problem.
 - Onion skin in Animation, off by default: the frame before (red) and the frame after (blue) behind the one shown, on the animation's own box. Sprites only.
 
 ### Fixed
@@ -274,7 +287,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Added the internal bridge that loads a character's data (name, animations, sprites, combat states) from `.def`/`.air`/`.sff`/`.cns` files via the `character` WebAssembly module, laying the groundwork for the viewer's upcoming screens.
 - Adopted the org's shared `web-ui-kit` design system: the app now uses its standard layout frame (toolbar + main content area) and design tokens, so upcoming screens will look and behave consistently with the rest of the OpenKakutou tools.
 
-[Unreleased]: https://github.com/openkakutou/character-viewer-web/compare/v0.29.0...HEAD
+[Unreleased]: https://github.com/openkakutou/character-viewer-web/compare/v0.30.0...HEAD
+[0.30.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.26.0...v0.27.0

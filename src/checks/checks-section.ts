@@ -22,6 +22,31 @@ const NOTE_LISTED = 60;
 
 let currentUnsubscribeLocale: (() => void) | undefined;
 
+/** "0 to 11, 13, 15 to 17" for the numbers given in ascending order; the first eight runs, then "…". */
+function imageRanges(images: readonly number[]): string {
+  const runs: string[] = [];
+  let start = 0;
+  while (start < images.length) {
+    let end = start;
+    while (images[end + 1] === (images[end] ?? 0) + 1) end += 1;
+    if (end === start) {
+      runs.push(String(images[start]));
+    } else if (end === start + 1) {
+      runs.push(`${images[start]}, ${images[end]}`);
+    } else {
+      runs.push(
+        t("checks.range", "{{first}} to {{last}}", {
+          first: String(images[start]),
+          last: String(images[end]),
+        }),
+      );
+    }
+    start = end + 1;
+  }
+  if (runs.length > 8) return `${runs.slice(0, 8).join(", ")}, …`;
+  return runs.join(", ");
+}
+
 export function renderChecksSection(
   root: HTMLElement,
   character: CharacterData | null,
@@ -96,58 +121,80 @@ export function renderChecksSection(
       }
       case "state-without-animation": {
         const sentence = t(
-          "checks.stateWithoutAnimation",
-          "State {{state}} plays animation {{animation}}, which the .air does not define.",
-          { state: LINK_SLOT, animation: String(finding.animation) },
+          finding.states.length === 1
+            ? "checks.stateWithoutAnimationOne"
+            : "checks.stateWithoutAnimationMany",
+          finding.states.length === 1
+            ? "Animation {{animation}} is played by state {{states}}, and the .air does not define it."
+            : "Animation {{animation}} is played by states {{states}}, and the .air does not define it.",
+          { animation: String(finding.animation), states: LINK_SLOT },
         );
         return sentenceWithLinks(
           sentence,
-          stateLinks([finding.state], key),
+          stateLinks(finding.states, key),
           ", ",
         );
       }
-      case "missing-sprite":
-        return sentenceWithLinks(
-          t(
-            "checks.missingSprite",
-            "Sprite {{group}}, {{image}} is not in the sprite sheet: the select screen reads it.",
-            { group: String(finding.group), image: String(finding.image) },
-          ),
-          [],
-          "",
-        );
-      case "frames-without-sprite": {
-        const names = finding.sprites
-          .slice(0, 3)
-          .map(([group, image]) => `${group}, ${image}`)
-          .join("; ");
-        const sentence =
-          finding.sprites.length === 1
+      case "missing-sprites": {
+        const line = document.createDocumentFragment();
+        const several = finding.images.length > 1;
+        line.append(
+          several
             ? t(
-                "checks.framesWithoutSpriteOne",
-                "Animation {{animation}} names a sprite the sprite sheet lacks: {{sprites}}.",
-                { animation: LINK_SLOT, sprites: names },
+                "checks.missingSprites",
+                "Group {{group}}: {{count}} sprites are not in the sprite sheet (images {{images}}).",
+                {
+                  group: String(finding.group),
+                  images: imageRanges(finding.images),
+                  count: String(finding.images.length),
+                },
               )
             : t(
-                "checks.framesWithoutSprite",
-                "Animation {{animation}} names {{count}} sprites the sprite sheet lacks, such as {{sprites}}.",
+                "checks.missingSprite",
+                "Sprite {{group}}, {{image}} is not in the sprite sheet.",
                 {
-                  animation: LINK_SLOT,
-                  count: String(finding.sprites.length),
-                  sprites: names,
+                  group: String(finding.group),
+                  image: String(finding.images[0]),
                 },
-              );
-        return sentenceWithLinks(
-          sentence,
-          [
-            link(
-              { section: "animation", number: finding.animation },
-              String(finding.animation),
-              `checks:${key}`,
-            ),
-          ],
-          ", ",
+              ),
         );
+        if (finding.animations.length > 0) {
+          const one = finding.animations.length === 1;
+          const keyName = `checks.namedBy${one ? "One" : "Many"}${several ? "Them" : ""}`;
+          const defaults = {
+            namedByOne: " Animation {{animations}} names it.",
+            namedByMany: " {{count}} animations name it: {{animations}}.",
+            namedByOneThem: " Animation {{animations}} names them.",
+            namedByManyThem: " {{count}} animations name them: {{animations}}.",
+          };
+          const sentence = t(
+            keyName,
+            defaults[keyName.slice("checks.".length) as keyof typeof defaults],
+            {
+              count: String(finding.animations.length),
+              animations: LINK_SLOT,
+            },
+          );
+          const links = finding.animations.map((number) =>
+            link(
+              { section: "animation", number },
+              String(number),
+              `checks:${key}:${number}`,
+            ),
+          );
+          line.append(sentenceWithLinks(sentence, links, ", "));
+        }
+        if (finding.selectScreen) {
+          line.append(
+            several
+              ? t(
+                  "checks.selectScreenReadsThem",
+                  " The select screen reads them.",
+                )
+              : t("checks.selectScreenReads", " The select screen reads it."),
+          );
+        }
+        return line;
       }
       case "missing-state": {
         const sentence = t(

@@ -81,8 +81,8 @@ describe("checkCharacter", () => {
     const found = checkCharacter(character).findings;
     expect(found).toContainEqual({
       kind: "state-without-animation",
-      state: 200,
       animation: 777,
+      states: [200],
     });
     expect(
       found.filter((f) => f.kind === "state-without-animation"),
@@ -94,39 +94,79 @@ describe("checkCharacter", () => {
     character.sprites = sheet([0, 0]);
     const found = checkCharacter(character).findings;
     expect(found).toContainEqual({
-      kind: "missing-sprite",
+      kind: "missing-sprites",
       group: 9000,
-      image: 0,
-    });
-    expect(found).toContainEqual({
-      kind: "missing-sprite",
-      group: 9000,
-      image: 1,
+      images: [0, 1],
+      animations: [],
+      selectScreen: true,
     });
     character.sprites = [];
     expect(
       checkCharacter(character).findings.filter(
-        (f) => f.kind === "missing-sprite",
+        (f) => f.kind === "missing-sprites",
       ),
     ).toEqual([]);
   });
 
-  it("gathers the frames of an animation that name sprites the sheet lacks, once each", () => {
+  it("groups by cause: one line for a sprite group with missing images, with every animation that names them", () => {
     const character = complete();
-    character.animations.push({
-      number: 300,
-      frames: [frame(300, 1), frame(300, 1), frame(300, 2), frame(0, 0)],
-      loopStart: 0,
-    });
-    const found = checkCharacter(character).findings;
-    expect(found).toContainEqual({
-      kind: "frames-without-sprite",
-      animation: 300,
-      sprites: [
-        [300, 1],
-        [300, 2],
-      ],
-    });
+    character.animations.push(
+      {
+        number: 300,
+        frames: [frame(300, 1), frame(300, 1), frame(300, 2), frame(0, 0)],
+        loopStart: 0,
+      },
+      { number: 310, frames: [frame(300, 1), frame(400, 0)], loopStart: 0 },
+    );
+    const found = checkCharacter(character).findings.filter(
+      (f) => f.kind === "missing-sprites",
+    );
+    expect(found).toEqual([
+      {
+        kind: "missing-sprites",
+        group: 300,
+        images: [1, 2],
+        animations: [300, 310],
+        selectScreen: false,
+      },
+      {
+        kind: "missing-sprites",
+        group: 400,
+        images: [0],
+        animations: [310],
+        selectScreen: false,
+      },
+    ]);
+  });
+
+  it("puts the group that lacks most images first", () => {
+    const character = complete();
+    character.animations.push(
+      { number: 300, frames: [frame(300, 2)], loopStart: 0 },
+      {
+        number: 310,
+        frames: [frame(400, 1), frame(400, 2), frame(400, 3)],
+        loopStart: 0,
+      },
+    );
+    const found = checkCharacter(character).findings.filter(
+      (f) => f.kind === "missing-sprites",
+    );
+    expect(
+      found.map((f) => (f.kind === "missing-sprites" ? f.group : 0)),
+    ).toEqual([400, 300]);
+  });
+
+  it("groups the states that play the same missing animation in one line", () => {
+    const character = complete();
+    character.stateDefs = [state(200, 777), state(210, 777), state(220, 778)];
+    const found = checkCharacter(character).findings.filter(
+      (f) => f.kind === "state-without-animation",
+    );
+    expect(found).toEqual([
+      { kind: "state-without-animation", animation: 777, states: [200, 210] },
+      { kind: "state-without-animation", animation: 778, states: [220] },
+    ]);
   });
 
   it("notes the sprites no animation uses, leaving the portraits and group 0 alone", () => {

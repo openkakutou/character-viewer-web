@@ -152,7 +152,8 @@
     "statesMany": "Jouée par les états {{states}}.",
     "spriteOf": "Sprite de cette image : {{sprite}}",
     "emptyHeading": "Aucune animation",
-    "onionLabel": "Pelure d’oignon"
+    "onionLabel": "Pelure d’oignon",
+    "spriteMissing": "Cette image nomme le sprite {{group}}, {{image}}, que la planche n'a pas."
   },
   "gifExport": {
     "exportGifButton": "Exporter le GIF",
@@ -240,7 +241,8 @@
     "noticeHeading": "Aucune commande à afficher",
     "emptyHeading": "Rien à jouer",
     "moveDataState": "État {{number}} : {{text}}",
-    "leadsChosenIn": "Son état est choisi dans {{files}}, que la visionneuse ne suit pas."
+    "leadsChosenIn": "Son état est choisi dans {{files}}, que la visionneuse ne suit pas.",
+    "unavailableMissing": "L'état {{state}} joue l'animation {{animation}}, que le .air ne définit pas."
   },
   "animationNames": {
     "standing": "Debout",
@@ -437,14 +439,21 @@
     "missingAnimation": "L'animation {{number}} n'est pas dans le .air, et les états communs du moteur la jouent.",
     "playedByOne": " Jouée par l'état {{states}}.",
     "playedByMany": " Jouée par les états {{states}}.",
-    "stateWithoutAnimation": "L'état {{state}} joue l'animation {{animation}}, que le .air ne définit pas.",
-    "missingSprite": "Le sprite {{group}}, {{image}} n'est pas dans la planche : l'écran de sélection le lit.",
-    "framesWithoutSprite": "L'animation {{animation}} nomme {{count}} sprites que la planche n'a pas, comme {{sprites}}.",
-    "framesWithoutSpriteOne": "L'animation {{animation}} nomme un sprite que la planche n'a pas : {{sprites}}.",
     "missingStateOne": "L'état {{state}} est nommé par un ChangeState de l'état {{from}}, et aucun fichier ne le définit.",
     "missingStateMany": "L'état {{state}} est nommé par un ChangeState des états {{from}}, et aucun fichier ne le définit.",
     "notesOne": "1 sprite n'est utilisé par aucune animation",
     "notesMany": "{{count}} sprites ne sont utilisés par aucune animation",
-    "notesMore": "et {{count}} de plus"
+    "notesMore": "et {{count}} de plus",
+    "stateWithoutAnimationOne": "L'animation {{animation}} est jouée par l'état {{states}}, et le .air ne la définit pas.",
+    "stateWithoutAnimationMany": "L'animation {{animation}} est jouée par les états {{states}}, et le .air ne la définit pas.",
+    "missingSprite": "Le sprite {{group}}, {{image}} n'est pas dans la planche.",
+    "namedByOne": " L'animation {{animations}} le nomme.",
+    "namedByMany": " {{count}} animations le nomment : {{animations}}.",
+    "selectScreenReads": " L'écran de sélection le lit.",
+    "missingSprites": "Groupe {{group}} : {{count}} sprites ne sont pas dans la planche (images {{images}}).",
+    "namedByOneThem": " L'animation {{animations}} les nomme.",
+    "namedByManyThem": " {{count}} animations les nomment : {{animations}}.",
+    "range": "{{first}} à {{last}}",
+    "selectScreenReadsThem": " L'écran de sélection les lit."
   }
 }

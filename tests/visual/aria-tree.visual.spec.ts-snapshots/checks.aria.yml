@@ -48,11 +48,10 @@
     - listitem: /Animation \d+ is not in the \.air, and the engine's common states play it\./
     - listitem: /Animation \d+ is not in the \.air, and the engine's common states play it\./
     - listitem: /Animation \d+ is not in the \.air, and the engine's common states play it\./
-    - listitem: "/Sprite \\d+, 0 is not in the sprite sheet: the select screen reads it\\./"
-    - listitem: "/Sprite \\d+, 1 is not in the sprite sheet: the select screen reads it\\./"
     - listitem:
-      - text: Animation
+      - text: "Group 0: 3 sprites are not in the sprite sheet (images 1 to 3). Animation"
       - link /Animation \d+/:
         - /url: "#animation/200"
         - text: ""
-      - text: names 3 sprites the sprite sheet lacks, such as 0, 1; 0, 2; 0, 3.
+      - text: names them.
+    - listitem: "/Group \\d+: 2 sprites are not in the sprite sheet \\(images 0, 1\\)\\. The select screen reads them\\./"

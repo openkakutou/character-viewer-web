@@ -32,6 +32,7 @@ describe("createStateSourceDialog", () => {
     expect(field?.hasAttribute("readonly")).toBe(true);
     expect(field?.getAttribute("value")).toBe(source.text);
     expect(field?.getAttribute("label")).toBe("hero.cns");
+    expect(field?.getAttribute("first-line")).toBe("5");
     const tokens = (field?.highlight as (text: string) => { type?: string }[])(
       source.text,
     );
@@ -60,5 +61,10 @@ describe("createStateSourceDialog", () => {
     expect(
       dialog.element.querySelector(".state-source__caption")?.textContent,
     ).toBe("hero.cns");
+    expect(
+      dialog.element
+        .querySelector("wuik-code-field")
+        ?.hasAttribute("first-line"),
+    ).toBe(false);
   });
 });

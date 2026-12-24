@@ -83,6 +83,9 @@ export function createStateSourceDialog(
           field.className = "state-source__code";
           field.setAttribute("label", source.file);
           field.setAttribute("readonly", "");
+          if (source.firstLine !== null) {
+            field.setAttribute("first-line", String(source.firstLine));
+          }
           field.setAttribute("value", source.text);
           field.highlight = (text) => highlightSource(text, source.kind);
           body.append(caption, field);

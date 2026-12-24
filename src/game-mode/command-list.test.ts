@@ -397,7 +397,11 @@ describe("renderCommandList", () => {
     expect(resolveSpritePixels).not.toHaveBeenCalled();
     expect(drawPixels).not.toHaveBeenCalled();
     expect(root.textContent).toContain("State 9 selected — no animation");
+    // The state does name an animation (500): the status says which, and that the .air lacks it.
     expect(root.textContent).toContain(
+      "State 9 plays animation 500, which the .air does not define.",
+    );
+    expect(root.textContent).not.toContain(
       "No animation associated with this state.",
     );
     const canvas = root.querySelector<HTMLCanvasElement>(

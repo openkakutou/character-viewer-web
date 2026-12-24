@@ -436,6 +436,33 @@ describe("renderAnimationPlayer", () => {
     });
   });
 
+  it("says in its own words that a frame names a sprite the sprite sheet does not have", async () => {
+    const root = document.createElement("div");
+    const resolveSpritePixels = vi.fn(
+      async (): Promise<SpritePixelResult[]> => [
+        {
+          ok: false,
+          error: "sprite not found: no sprite at group 500, image 7",
+        },
+      ],
+    );
+    const character = characterWithAnimations([
+      { number: 0, frames: [frame()], loopStart: 0 },
+    ]);
+    renderAnimationPlayer(root, character, sffBytes, {
+      resolveSpritePixels,
+      drawPixels: vi.fn(),
+    });
+
+    await vi.waitFor(() => {
+      expect(
+        root.querySelector(".animation-player__preview-status")?.textContent,
+      ).toBe(
+        "This frame names sprite 500, 7, which the sprite sheet does not have.",
+      );
+    });
+  });
+
   it("steps forward one frame at a time while paused", async () => {
     const root = document.createElement("div");
     const drawPixels = vi.fn();

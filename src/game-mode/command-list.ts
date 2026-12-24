@@ -743,6 +743,20 @@ export function renderCommandList(
     }
   }
 
+  /** The number of the animation a state names (by `anim`, or by its own number when unset) when the .air has none of that number; else null. */
+  function animationTheAirLacks(state: number | null): number | null {
+    const stateDef = data.stateDefs.find((entry) => entry.number === state);
+    if (stateDef === undefined || stateDef.headerExprs.anim !== undefined) {
+      return null;
+    }
+    const number = stateDef.anim === 0 ? stateDef.number : stateDef.anim;
+    if (number < 0) return null;
+    if (data.animations.some((animation) => animation.number === number)) {
+      return null;
+    }
+    return number;
+  }
+
   /** Shows the distinct "nothing to play" status, skipping the decode pipeline entirely. */
   function showUnavailable(): void {
     canvas.hidden = true;
@@ -752,10 +766,22 @@ export function renderCommandList(
         "The data names no state this command leads to.",
       );
     } else {
-      status.textContent = t(
-        "commandList.unavailable",
-        "No animation associated with this state.",
-      );
+      const missing = animationTheAirLacks(currentStateNumber);
+      if (missing === null) {
+        status.textContent = t(
+          "commandList.unavailable",
+          "No animation associated with this state.",
+        );
+      } else {
+        status.textContent = t(
+          "commandList.unavailableMissing",
+          "State {{state}} plays animation {{animation}}, which the .air does not define.",
+          {
+            state: String(currentStateNumber),
+            animation: String(missing),
+          },
+        );
+      }
     }
     status.className = "command-list__status command-list__status--unavailable";
   }

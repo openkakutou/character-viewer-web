@@ -157,8 +157,6 @@ interface WaveChunks {
   /** Where the data starts, and how many bytes of it the blob holds (a data chunk the file cuts short counts what is there). */
   dataAt: number;
   dataSize: number;
-  /** The size the data chunk declares. */
-  declaredDataSize: number;
   /** A chunk, before the audio was complete, that the blob cuts short. */
   cut: string | null;
 }
@@ -167,8 +165,8 @@ interface WaveChunks {
  * The chunks of a WAVE blob up to its audio. What comes after the data chunk
  * is not read: the game's decoder (beep's `wav.Decode`) stops there too, so a
  * `LIST` or `ID3` tag that the file cuts short does not make a sound refused
- * (203 of the 211 sounds of the collection that snd's strict decoder refuses
- * are that), and a data chunk the file cuts short plays what is there.
+ * (203 of the 211 sounds of the collection that snd's decoder before v0.8.0
+ * refused were that), and a data chunk the file cuts short plays what is there.
  */
 function waveChunks(blob: Uint8Array): WaveChunks {
   const found: WaveChunks = {
@@ -176,7 +174,6 @@ function waveChunks(blob: Uint8Array): WaveChunks {
     fmtSize: 0,
     dataAt: -1,
     dataSize: -1,
-    declaredDataSize: -1,
     cut: null,
   };
   let position = 12;
@@ -194,7 +191,6 @@ function waveChunks(blob: Uint8Array): WaveChunks {
       found.fmtSize = size;
     } else if (id === "data") {
       found.dataAt = position;
-      found.declaredDataSize = size;
       found.dataSize = fits ? size : blob.length - position;
       return found;
     } else if (!fits) {
@@ -249,36 +245,6 @@ function inspectWave(blob: Uint8Array): SoundInspection {
   return { ok: true, format: { sampleRate, channels, bitsPerSample, frames } };
 }
 
-/**
- * The blob that snd's strict decoder is given for a sound the game plays: the
- * RIFF header and the chunks up to the end of the audio, the data chunk's size
- * being what the blob holds (a whole number of samples). A clean blob is
- * returned as it is.
- */
-export function playableWave(blob: Uint8Array): Uint8Array {
-  if (!isRiffWave(blob)) return blob;
-  const chunks = waveChunks(blob);
-  if (chunks.cut !== null || chunks.fmtAt < 0 || chunks.dataSize < 0) {
-    return blob;
-  }
-  const channels = readU16(blob, chunks.fmtAt + 2);
-  const bytesPerFrame = channels * (readU16(blob, chunks.fmtAt + 14) / 8);
-  const wanted =
-    bytesPerFrame > 0
-      ? Math.floor(chunks.dataSize / bytesPerFrame) * bytesPerFrame
-      : chunks.dataSize;
-  const end = chunks.dataAt + wanted;
-  const clean =
-    chunks.declaredDataSize === wanted &&
-    (end === blob.length || end + (wanted % 2) === blob.length);
-  if (clean) return blob;
-  const repaired = blob.slice(0, end + (wanted % 2));
-  const view = new DataView(repaired.buffer);
-  view.setUint32(chunks.dataAt - 4, wanted, true);
-  view.setUint32(4, repaired.length - 8, true);
-  return repaired;
-}
-
 /** The format and length of a sound, or why snd's decoder would refuse it; only its header is read. */
 export function inspectSound(
   bytes: Uint8Array,
@@ -309,9 +275,7 @@ export function inspectSound(
  * snd's decoder is given, so that a click copies one sound and not a whole file.
  */
 export function oneSoundFile(bytes: Uint8Array, entry: SndEntry): Uint8Array {
-  const blob = playableWave(
-    bytes.subarray(entry.offset, entry.offset + entry.length),
-  );
+  const blob = bytes.subarray(entry.offset, entry.offset + entry.length);
   const file = new Uint8Array(HEADER_SIZE + SUBHEADER_SIZE + blob.length);
   file.set(bytes.subarray(0, VERSION_BYTE_OFFSET + 4), 0);
   const view = new DataView(file.buffer);

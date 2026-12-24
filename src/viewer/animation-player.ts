@@ -654,12 +654,33 @@ export function renderAnimationPlayer(
   // change; a raw WASM/bridge decode error or the empty "shown" state is
   // left untouched.
   let previewStatusKind: "blank" | "loading" | "error" | "shown" = "shown";
+  /** The sprite a frame names and the sheet lacks, when the status says so in the app's own words. */
+  let missingSprite: { group: number; image: number } | null = null;
+
+  function missingSpriteText(group: number, image: number): string {
+    return t(
+      "animationPlayer.spriteMissing",
+      "This frame names sprite {{group}}, {{image}}, which the sprite sheet does not have.",
+      { group: String(group), image: String(image) },
+    );
+  }
 
   function showDecodeError(token: number, message: string): void {
     if (token !== selectionToken) return; // superseded by a later frame
     canvas.hidden = true;
     previewStatusKind = "error";
-    status.textContent = message;
+    const lacking =
+      /^sprite not found: no sprite at group (\d+), image (\d+)/.exec(message);
+    if (lacking === null) {
+      missingSprite = null;
+      status.textContent = message;
+    } else {
+      missingSprite = { group: Number(lacking[1]), image: Number(lacking[2]) };
+      status.textContent = missingSpriteText(
+        missingSprite.group,
+        missingSprite.image,
+      );
+    }
     status.className =
       "animation-player__preview-status animation-player__preview-status--error";
   }
@@ -1015,6 +1036,11 @@ export function renderAnimationPlayer(
       );
     } else if (previewStatusKind === "loading") {
       status.textContent = t("animationPlayer.loading", "Loading…");
+    } else if (previewStatusKind === "error" && missingSprite !== null) {
+      status.textContent = missingSpriteText(
+        missingSprite.group,
+        missingSprite.image,
+      );
     }
   });
 

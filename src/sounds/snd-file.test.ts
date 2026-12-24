@@ -4,7 +4,6 @@ import {
   inspectSound,
   oneSoundFile,
   parseSndTable,
-  playableWave,
 } from "./snd-file.ts";
 import { snd, u32, wav } from "./snd-fixtures.ts";
 
@@ -234,36 +233,5 @@ describe("oneSoundFile", () => {
     expect(Array.from(single.slice(entryAt(again, 0).offset))).toEqual(
       wav({ frames: 8 }),
     );
-  });
-});
-
-describe("playableWave", () => {
-  it("is the blob itself when it is clean", () => {
-    const blob = Uint8Array.from(wav({ frames: 4 }));
-    expect(playableWave(blob)).toBe(blob);
-  });
-
-  it("cuts a trailing chunk the file leaves half, and says in the headers what is left", () => {
-    const blob = Uint8Array.from([
-      ...wav({ frames: 4 }),
-      ...encoder.encode("LIST"),
-      ...u32(500),
-      ...encoder.encode("INFO"),
-    ]);
-    const repaired = playableWave(blob);
-    expect(repaired.length).toBe(wav({ frames: 4 }).length);
-    expect(Array.from(repaired.subarray(0, 4))).toEqual(
-      Array.from(encoder.encode("RIFF")),
-    );
-    expect(new DataView(repaired.buffer).getUint32(4, true)).toBe(
-      repaired.length - 8,
-    );
-  });
-
-  it("gives a data chunk that the file cuts short, or of an odd size in 16 bits, the size that is there", () => {
-    const cut = Uint8Array.from(wav({ frames: 4 }));
-    const short = playableWave(cut.subarray(0, cut.length - 3));
-    expect(new DataView(short.buffer).getUint32(40, true)).toBe(4);
-    expect(short.length).toBe(44 + 4);
   });
 });

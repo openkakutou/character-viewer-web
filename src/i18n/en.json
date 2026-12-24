@@ -152,7 +152,8 @@
     "statesMany": "Played by states {{states}}.",
     "spriteOf": "Sprite of this frame: {{sprite}}",
     "emptyHeading": "No animation",
-    "onionLabel": "Onion skin"
+    "onionLabel": "Onion skin",
+    "spriteMissing": "This frame names sprite {{group}}, {{image}}, which the sprite sheet does not have."
   },
   "gifExport": {
     "exportGifButton": "Export GIF",
@@ -240,7 +241,8 @@
     "noticeHeading": "No commands to show",
     "emptyHeading": "Nothing to play",
     "moveDataState": "State {{number}}: {{text}}",
-    "leadsChosenIn": "Its state is chosen in {{files}}, which the viewer does not follow."
+    "leadsChosenIn": "Its state is chosen in {{files}}, which the viewer does not follow.",
+    "unavailableMissing": "State {{state}} plays animation {{animation}}, which the .air does not define."
   },
   "animationNames": {
     "standing": "Standing",
@@ -437,14 +439,21 @@
     "missingAnimation": "Animation {{number}} is not in the .air, and the engine's common states play it.",
     "playedByOne": " Played by state {{states}}.",
     "playedByMany": " Played by states {{states}}.",
-    "stateWithoutAnimation": "State {{state}} plays animation {{animation}}, which the .air does not define.",
-    "missingSprite": "Sprite {{group}}, {{image}} is not in the sprite sheet: the select screen reads it.",
-    "framesWithoutSprite": "Animation {{animation}} names {{count}} sprites the sprite sheet lacks, such as {{sprites}}.",
-    "framesWithoutSpriteOne": "Animation {{animation}} names a sprite the sprite sheet lacks: {{sprites}}.",
     "missingStateOne": "State {{state}} is named by a ChangeState of state {{from}}, and no file defines it.",
     "missingStateMany": "State {{state}} is named by a ChangeState of states {{from}}, and no file defines it.",
     "notesOne": "1 sprite is used by no animation",
     "notesMany": "{{count}} sprites are used by no animation",
-    "notesMore": "and {{count}} more"
+    "notesMore": "and {{count}} more",
+    "stateWithoutAnimationOne": "Animation {{animation}} is played by state {{states}}, and the .air does not define it.",
+    "stateWithoutAnimationMany": "Animation {{animation}} is played by states {{states}}, and the .air does not define it.",
+    "missingSprite": "Sprite {{group}}, {{image}} is not in the sprite sheet.",
+    "namedByOne": " Animation {{animations}} names it.",
+    "namedByMany": " {{count}} animations name it: {{animations}}.",
+    "selectScreenReads": " The select screen reads it.",
+    "missingSprites": "Group {{group}}: {{count}} sprites are not in the sprite sheet (images {{images}}).",
+    "namedByOneThem": " Animation {{animations}} names them.",
+    "namedByManyThem": " {{count}} animations name them: {{animations}}.",
+    "range": "{{first}} to {{last}}",
+    "selectScreenReadsThem": " The select screen reads them."
   }
 }

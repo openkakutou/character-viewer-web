@@ -34,12 +34,16 @@ function isCommonState(number: number): boolean {
 
 export type Finding =
   | { kind: "missing-animation"; number: number; playedBy: number[] }
-  | { kind: "state-without-animation"; state: number; animation: number }
-  | { kind: "missing-sprite"; group: number; image: number }
+  | { kind: "state-without-animation"; animation: number; states: number[] }
   | {
-      kind: "frames-without-sprite";
-      animation: number;
-      sprites: [number, number][];
+      kind: "missing-sprites";
+      group: number;
+      /** The images of the group the sheet lacks and something names. */
+      images: number[];
+      /** The animations whose frames name them. */
+      animations: number[];
+      /** The select screen reads one of them (9000,0 and 9000,1). */
+      selectScreen: boolean;
     }
   | { kind: "unused-sprite"; group: number; image: number }
   | { kind: "missing-state"; state: number; from: number[] };
@@ -79,7 +83,8 @@ export function checkCharacter(character: CharacterData): Checked {
     });
   }
 
-  // A state that plays an animation the .air does not define.
+  // A state that plays an animation the .air does not define: one line per animation, with its states.
+  const withoutAnimation = new Map<number, number[]>();
   for (const stateDef of character.stateDefs) {
     if (stateDef.headerExprs.anim !== undefined) continue;
     if (stateDef.anim <= 0 && stateDef.number < 0) continue;
@@ -88,37 +93,61 @@ export function checkCharacter(character: CharacterData): Checked {
     // The common animations are already told as required.
     if (REQUIRED_ANIMATIONS.includes(stateDef.anim)) continue;
     if (isCommonState(stateDef.number) && stateDef.number >= 5000) continue;
-    findings.push({
-      kind: "state-without-animation",
-      state: stateDef.number,
-      animation: stateDef.anim,
-    });
+    const states = withoutAnimation.get(stateDef.anim) ?? [];
+    states.push(stateDef.number);
+    withoutAnimation.set(stateDef.anim, states);
+  }
+  for (const [animation, states] of withoutAnimation) {
+    findings.push({ kind: "state-without-animation", animation, states });
   }
 
   if (hasSheet) {
+    // One line per sprite group with missing images (a character that lost a
+    // group of its sheet has dozens of them, all from one cause), with every
+    // animation whose frames name them; the group lacking most images first.
+    const missing = new Map<
+      number,
+      { images: Set<number>; animations: Set<number>; selectScreen: boolean }
+    >();
+    const entryOf = (group: number) => {
+      let entry = missing.get(group);
+      if (entry === undefined) {
+        entry = {
+          images: new Set(),
+          animations: new Set(),
+          selectScreen: false,
+        };
+        missing.set(group, entry);
+      }
+      return entry;
+    };
     for (const [group, image] of REQUIRED_SPRITES) {
       if (!spriteKeys.has(`${group},${image}`)) {
-        findings.push({ kind: "missing-sprite", group, image });
+        const entry = entryOf(group);
+        entry.images.add(image);
+        entry.selectScreen = true;
       }
     }
-    // A frame that names a sprite the sheet lacks (the stage says "sprite not found" for it).
     for (const animation of character.animations) {
-      const lacking = new Map<string, [number, number]>();
       for (const frame of animation.frames) {
         if (frame.group < 0 || frame.image < 0 || frame.pose !== undefined) {
           continue;
         }
-        const key = `${frame.group},${frame.image}`;
-        if (!spriteKeys.has(key)) lacking.set(key, [frame.group, frame.image]);
-      }
-      if (lacking.size > 0) {
-        findings.push({
-          kind: "frames-without-sprite",
-          animation: animation.number,
-          sprites: [...lacking.values()],
-        });
+        if (spriteKeys.has(`${frame.group},${frame.image}`)) continue;
+        const entry = entryOf(frame.group);
+        entry.images.add(frame.image);
+        entry.animations.add(animation.number);
       }
     }
+    const lines = [...missing].map(([group, entry]) => ({
+      kind: "missing-sprites" as const,
+      group,
+      images: [...entry.images].sort((a, b) => a - b),
+      animations: [...entry.animations],
+      selectScreen: entry.selectScreen,
+    }));
+    lines.sort((a, b) => b.images.length - a.images.length);
+    findings.push(...lines);
     // Sprites no frame uses (the portraits and group 0 are read by the engine, not by an animation).
     const used = new Set<string>();
     for (const animation of character.animations) {
