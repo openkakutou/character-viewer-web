@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  defaultPaletteFile,
   parseDefFileReferences,
   parseDefStateFiles,
 } from "./def-files-section.ts";
@@ -138,5 +139,33 @@ st = ok.cns
 
   it("returns nothing when the .def names no state file", () => {
     expect(parseDefStateFiles("[Files]\ncns = a.cns\n")).toEqual([]);
+  });
+});
+
+describe("defaultPaletteFile", () => {
+  it("is the palette the player one slot is given: the first of pal.defaults, whatever order the pal keys are written in", () => {
+    const def = `[Info]
+Pal.Defaults = 4, 5, 6
+[Files]
+pal5 = act/e.act
+pal4 = act/d.act ; the default
+pal1 = act/a.act`;
+    expect(defaultPaletteFile(def)).toBe("act/d.act");
+  });
+
+  it("is palette 1 when the .def lists no default, whatever its place in the file", () => {
+    const def = "[Files]\npal2 = b.act\nPAL1 = a.act\n";
+    expect(defaultPaletteFile(def)).toBe("a.act");
+  });
+
+  it("rolls over to the lowest numbered palette when the wanted one is not named", () => {
+    const def =
+      "[Info]\npal.defaults = 3\n[Files]\npal7 = g.act\npal2 = b.act\n";
+    expect(defaultPaletteFile(def)).toBe("b.act");
+  });
+
+  it("is null when the .def names no palette, or an empty one", () => {
+    expect(defaultPaletteFile("[Files]\nsprite = a.sff\n")).toBeNull();
+    expect(defaultPaletteFile("[Files]\npal1 =\n")).toBeNull();
   });
 });

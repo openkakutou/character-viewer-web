@@ -48,4 +48,15 @@ describe("readFileChunked", () => {
       globalThis.FileReader = original;
     }
   });
+
+  it("tells how far it is after each piece, up to the whole file", async () => {
+    const file = new File([new Uint8Array(150) as BlobPart], "big.snd");
+    const seen: [number, number][] = [];
+    await readFileChunked(file, 64, (done, total) => seen.push([done, total]));
+    expect(seen).toEqual([
+      [64, 150],
+      [128, 150],
+      [150, 150],
+    ]);
+  });
 });

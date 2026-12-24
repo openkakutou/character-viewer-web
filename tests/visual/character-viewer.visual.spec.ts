@@ -289,7 +289,7 @@ test.describe("commands", () => {
   test("says so when the character has no command file", async ({ page }) => {
     await loadFixtureCharacter(page);
     await switchToSection(page, "Commands");
-    await expect(page.locator(".command-list__notice")).toHaveText(
+    await expect(page.locator(".command-list__notice")).toContainText(
       "This character has no command file.",
     );
   });
@@ -420,7 +420,7 @@ test.describe("sounds", () => {
   test("says a character with no sound file has none", async ({ page }) => {
     await loadFixtureCharacter(page);
     await switchToSection(page, "Sounds");
-    await expect(page.locator(".sound-browser__notice")).toHaveText(
+    await expect(page.locator(".sound-browser__notice")).toContainText(
       "This character has no sound file.",
     );
   });

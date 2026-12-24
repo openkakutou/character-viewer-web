@@ -3,7 +3,9 @@ import {
   resetPreferencesForTests,
   setBeginnerMode,
 } from "../preferences/preferences.ts";
+import type { SectionNavigation } from "../shell/navigation.ts";
 import type { SpritePixelResult } from "../wasm/bridge.ts";
+import type { Controller } from "../wasm/types.ts";
 import type {
   Animation,
   CharacterData,
@@ -337,7 +339,10 @@ describe("renderAnimationPlayer", () => {
 
     const header = root.querySelector("wuik-section-header");
     expect(header?.getAttribute("heading")).toBe("Animation");
-    expect(header?.getAttribute("description")).toBe(
+    expect(header?.hasAttribute("description")).toBe(false);
+    expect(
+      header?.querySelector('wuik-help-hint[slot="help"]')?.textContent,
+    ).toBe(
       "Play, step and loop any animation frame by frame, with its collision boxes.",
     );
   });
@@ -1159,5 +1164,279 @@ describe("the frame shown while the next one decodes (item 031 follow-up)", () =
     root.querySelector<HTMLElement>(".animation-player__step")?.click();
     pending[1].resolve([{ ok: false, error: "no such sprite" }]);
     await vi.waitFor(() => expect(canvas.hidden).toBe(true));
+  });
+  describe("renderAnimationPlayer: links to the other sections", () => {
+    function navigation(canOpen: (target: unknown) => boolean = () => true) {
+      const opened: unknown[] = [];
+      const nav: SectionNavigation = {
+        canOpen: canOpen as SectionNavigation["canOpen"],
+        open: (target, from) => {
+          opened.push([target, from]);
+        },
+        onChange: () => () => undefined,
+      };
+      return { nav, opened };
+    }
+
+    function withStates() {
+      const character = characterWithAnimations([
+        {
+          number: 0,
+          frames: [
+            frame({ group: 0, image: 0 }),
+            frame({ group: 0, image: 1 }),
+          ],
+          loopStart: 0,
+        },
+        { number: 200, frames: [frame({ group: 0, image: 1 })], loopStart: 0 },
+      ]);
+      character.stateDefs = [20, 21].map((number) => ({
+        number,
+        type: "S" as const,
+        moveType: "I" as const,
+        physics: "S" as const,
+        anim: 200,
+        ctrl: true,
+        powerAdd: 0,
+        juggle: 0,
+        faceP2: false,
+        hitDefPersist: false,
+        moveHitPersist: false,
+        hitCountPersist: false,
+        sprPriority: 0,
+        headerExprs: {},
+        controllers: [],
+      }));
+      return character;
+    }
+
+    it("names the states that play the animation chosen, each a link to the Commands section", () => {
+      const root = document.createElement("div");
+      const { nav, opened } = navigation();
+      renderAnimationPlayer(root, withStates(), sffBytes, { navigation: nav });
+      selectAnimationNumber(root, "200");
+      const states = root.querySelector(".animation-player__states");
+      expect(states?.textContent).toBe("Played by states 20, 21.");
+      const links = states?.querySelectorAll("a") ?? [];
+      expect([...links].map((link) => link.getAttribute("href"))).toEqual([
+        "#commands/20",
+        "#commands/21",
+      ]);
+      links[1]?.click();
+      expect(opened).toEqual([
+        [{ section: "commands", state: 21 }, "animation:state:21"],
+      ]);
+    });
+
+    it("says when no state plays the animation", () => {
+      const root = document.createElement("div");
+      renderAnimationPlayer(root, withStates(), sffBytes, {
+        navigation: navigation().nav,
+      });
+      expect(root.querySelector(".animation-player__states")?.textContent).toBe(
+        "No state plays this animation.",
+      );
+    });
+
+    it("names the sprite of the frame shown, a link to the Sprites section", () => {
+      const root = document.createElement("div");
+      const { nav, opened } = navigation();
+      renderAnimationPlayer(root, withStates(), sffBytes, { navigation: nav });
+      const link = root.querySelector<HTMLElement>(
+        ".animation-player__sprite a",
+      );
+      expect(link?.textContent).toBe("0, 0");
+      link?.click();
+      expect(opened).toEqual([
+        [{ section: "sprites", group: 0, image: 0 }, "animation:sprite"],
+      ]);
+    });
+
+    it("follows the frame: the sprite named is the one on screen", async () => {
+      vi.useFakeTimers();
+      try {
+        const root = document.createElement("div");
+        renderAnimationPlayer(root, withStates(), sffBytes, {
+          navigation: navigation().nav,
+          resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
+          drawPixels: vi.fn(),
+        });
+        root.querySelector<HTMLElement>(".animation-player__step")?.click();
+        expect(
+          root.querySelector(".animation-player__sprite")?.textContent,
+        ).toContain("0, 1");
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("leaves a name plain when nothing is behind it", () => {
+      const root = document.createElement("div");
+      const { nav } = navigation(
+        (target) => (target as { section: string }).section !== "sprites",
+      );
+      renderAnimationPlayer(root, withStates(), sffBytes, { navigation: nav });
+      selectAnimationNumber(root, "200");
+      expect(root.querySelectorAll(".animation-player__states a")).toHaveLength(
+        2,
+      );
+      expect(root.querySelector(".animation-player__sprite a")).toBeNull();
+      expect(
+        root.querySelector(".animation-player__sprite")?.textContent,
+      ).toContain("0, 1");
+    });
+
+    it("shows no link at all for a section given no navigation", () => {
+      const root = document.createElement("div");
+      renderAnimationPlayer(root, withStates(), sffBytes);
+      expect(root.querySelector(".animation-player__refs a")).toBeNull();
+    });
+
+    it("is told an animation to show, which it chooses and puts in sight", () => {
+      const root = document.createElement("div");
+      const handle = renderAnimationPlayer(root, withStates(), sffBytes, {
+        navigation: navigation().nav,
+      });
+      expect(handle.hasAnimation(200)).toBe(true);
+      expect(handle.hasAnimation(999)).toBe(false);
+      expect(handle.showAnimation(200)).toBe(true);
+      expect(
+        root
+          .querySelector(".animation-list__row[selected]")
+          ?.getAttribute("data-number"),
+      ).toBe("200");
+      expect(
+        root.querySelector(".animation-player__frame-counter")?.textContent,
+      ).toBe("Frame 1 / 1");
+      expect(handle.showAnimation(999)).toBe(false);
+    });
+  });
+  describe("renderAnimationPlayer: the sounds of an animation", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function sound(value: string, line: string): Controller {
+      return {
+        type: "PlaySnd",
+        triggers: [line],
+        triggerAll: [],
+        triggerGroups: [[line]],
+        parameters: { value },
+      };
+    }
+
+    function withSounds() {
+      const character = characterWithAnimations([
+        {
+          number: 200,
+          frames: [frame({ time: 3 }), frame({ time: 3 })],
+          loopStart: 0,
+        },
+      ]);
+      character.stateDefs = [
+        {
+          number: 210,
+          type: "S",
+          moveType: "A",
+          physics: "S",
+          anim: 200,
+          ctrl: false,
+          powerAdd: 0,
+          juggle: 0,
+          faceP2: false,
+          hitDefPersist: false,
+          moveHitPersist: false,
+          hitCountPersist: false,
+          sprPriority: 0,
+          headerExprs: {},
+          controllers: [
+            sound("5, 0", "AnimElem = 2"),
+            sound("5, 1", "Time = 0"),
+            sound("5, 2", "MoveHit"),
+          ],
+        },
+      ];
+      return character;
+    }
+
+    function render(play: ((g: number, s: number) => void) | undefined) {
+      const root = document.createElement("div");
+      renderAnimationPlayer(root, withSounds(), sffBytes, {
+        soundEffects: play === undefined ? undefined : { play },
+        resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
+        drawPixels: vi.fn(),
+      });
+      return root;
+    }
+
+    function switchOn(root: HTMLElement): void {
+      const toggle = root.querySelector<HTMLElement & { checked: boolean }>(
+        ".sounds-switch wuik-switch",
+      );
+      if (toggle === null) throw new Error("no switch");
+      toggle.checked = true;
+      toggle.dispatchEvent(
+        new CustomEvent("wuik-change", {
+          detail: { checked: true, indeterminate: false },
+          bubbles: true,
+        }),
+      );
+    }
+
+    const press = (root: HTMLElement, className: string): void =>
+      root.querySelector<HTMLElement>(`.${className}`)?.click();
+
+    it("has the switch only when the character's sounds can be played, off to begin with", () => {
+      expect(
+        render(undefined)
+          .querySelector(".sounds-switch")
+          ?.hasAttribute("hidden"),
+      ).toBe(true);
+      const play = vi.fn();
+      const root = render(play);
+      expect(root.querySelector(".sounds-switch")?.hasAttribute("hidden")).toBe(
+        false,
+      );
+      press(root, "animation-player__play-pause");
+      vi.advanceTimersByTime(2000);
+      expect(play).not.toHaveBeenCalled();
+    });
+
+    it("plays the sounds of the states that play the animation, at their tick and at their frame, once the switch is on and Play is pressed", async () => {
+      const play = vi.fn();
+      const root = render(play);
+      switchOn(root);
+      press(root, "animation-player__play-pause");
+      await vi.advanceTimersByTimeAsync(1);
+      expect(play).toHaveBeenCalledWith(5, 1);
+      expect(play).not.toHaveBeenCalledWith(5, 0);
+      await vi.advanceTimersByTimeAsync(3 * MS_PER_TICK);
+      expect(play).toHaveBeenCalledWith(5, 0);
+      expect(play).not.toHaveBeenCalledWith(5, 2);
+    });
+
+    it("plays no more sounds once paused", async () => {
+      const play = vi.fn();
+      const root = render(play);
+      switchOn(root);
+      press(root, "animation-player__play-pause");
+      await vi.advanceTimersByTimeAsync(1);
+      press(root, "animation-player__play-pause");
+      play.mockClear();
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(play).not.toHaveBeenCalled();
+    });
+
+    it("says once what it cannot place", () => {
+      const root = render(vi.fn());
+      switchOn(root);
+      expect(root.querySelector(".sounds-switch__note")?.textContent).toBe(
+        "1 sound depends on a condition or an expression, and is not played.",
+      );
+    });
   });
 });

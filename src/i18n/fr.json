@@ -36,7 +36,8 @@
       "inGamePreview": "Aperçu en jeu",
       "commands": "Commandes",
       "sounds": "Sons"
-    }
+    },
+    "sectionHelp": "À propos de {{section}}"
   },
   "preferences": {
     "beginnerModeLabel": "Mode débutant",
@@ -130,7 +131,11 @@
     "blankFrame": "Image vide (aucun sprite pour cette image).",
     "loading": "Chargement…",
     "tooltipClsnLabel": "Que sont les boîtes de collision ?",
-    "tooltipClsnText": "Boîtes d'attaque (rouge) et de vulnérabilité (bleu) pour l'image actuelle."
+    "tooltipClsnText": "Boîtes d'attaque (rouge) et de vulnérabilité (bleu) pour l'image actuelle.",
+    "noState": "Aucun état ne joue cette animation.",
+    "statesOne": "Jouée par l'état {{states}}.",
+    "statesMany": "Jouée par les états {{states}}.",
+    "spriteOf": "Sprite de cette image : {{sprite}}"
   },
   "gifExport": {
     "exportGifButton": "Exporter le GIF",
@@ -212,7 +217,9 @@
     "sounds": "Sons : {{sounds}}",
     "soundsRow": "Sons {{sounds}}",
     "soundsMore": "{{sounds}} et {{count}} autres",
-    "soundCommon": "commun {{key}}"
+    "soundCommon": "commun {{key}}",
+    "soundsRest": " et {{count}} autres",
+    "noticeHeading": "Aucune commande à afficher"
   },
   "animationNames": {
     "standing": "Debout",
@@ -359,6 +366,12 @@
     "cannotPlay": "{{key}} ne peut pas être joué : {{error}}",
     "group": "Groupe {{group}}",
     "reading": "Lecture de {{file}}…",
-    "statesCount": "{{count}} états"
+    "statesCount": "{{count}} états",
+    "noticeHeading": "Aucun son à afficher"
+  },
+  "soundsSwitch": {
+    "label": "Jouer ses sons",
+    "noteOne": "{{count}} son dépend d'une condition ou d'une expression, et n'est pas joué.",
+    "noteMany": "{{count}} sons dépendent d'une condition ou d'une expression, et ne sont pas joués."
   }
 }

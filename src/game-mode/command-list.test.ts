@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { SectionNavigation } from "../shell/navigation.ts";
 import { MS_PER_TICK } from "../viewer/animation-player.ts";
 import type { SpritePixelResult } from "../wasm/bridge.ts";
 import type {
@@ -180,7 +181,10 @@ describe("renderCommandList", () => {
 
     const header = root.querySelector("wuik-section-header");
     expect(header?.getAttribute("heading")).toBe("Commands");
-    expect(header?.getAttribute("description")).toBe(
+    expect(header?.hasAttribute("description")).toBe(false);
+    expect(
+      header?.querySelector('wuik-help-hint[slot="help"]')?.textContent,
+    ).toBe(
       "Each command of the character's command file, with its input, its time and buffer and the state and animation it leads to. Click one to see it play.",
     );
     expect(
@@ -1063,6 +1067,9 @@ describe("renderCommandList: the commands", () => {
     expect(root.querySelector(".command-list__notice")?.textContent).toBe(
       "This character has no command file.",
     );
+    const notice = root.querySelector(".command-list__notice");
+    expect(notice?.tagName).toBe("WUIK-EMPTY-STATE");
+    expect(notice?.getAttribute("heading")).toBe("No commands to show");
     expect(root.querySelectorAll(".command-list__trigger")).toHaveLength(1);
     expect(moveRows(root)).toHaveLength(0);
     expect(
@@ -1193,6 +1200,297 @@ describe("renderCommandList: the commands", () => {
       expect(line?.textContent).toBe("Sounds: 5, 0; common 1, 2");
       rows[1]?.click();
       expect(line?.hidden).toBe(true);
+    });
+  });
+  describe("links to the other sections", () => {
+    function navigation(canOpen: (target: unknown) => boolean = () => true) {
+      const opened: unknown[] = [];
+      const nav: SectionNavigation = {
+        canOpen: canOpen as SectionNavigation["canOpen"],
+        open: (target, from) => {
+          opened.push([target, from]);
+        },
+        onChange: () => () => undefined,
+      };
+      return { nav, opened };
+    }
+
+    function withSounds(): CharacterData {
+      return characterWith(
+        [
+          stateDef({
+            number: 200,
+            anim: 200,
+            controllers: [
+              { type: "PlaySnd", triggers: [], parameters: { value: "5, 0" } },
+              { type: "PlaySnd", triggers: [], parameters: { value: "F1, 2" } },
+            ],
+          }),
+        ],
+        [{ number: 200, frames: [frame()], loopStart: 0 }],
+      );
+    }
+
+    it("makes a sound of the character a link to the Sounds section, and leaves a common sound as text", () => {
+      const root = document.createElement("div");
+      const { nav, opened } = navigation();
+      renderCommandList(root, withSounds(), sffBytes, { navigation: nav });
+      root.querySelector<HTMLElement>(".command-list__trigger")?.click();
+      const line = root.querySelector(".command-list__sounds");
+      expect(line?.textContent).toBe("Sounds: 5, 0; common 1, 2");
+      const links = line?.querySelectorAll("a") ?? [];
+      expect(links).toHaveLength(1);
+      expect(links[0]?.getAttribute("href")).toBe("#sounds/5,0");
+      links[0]?.click();
+      expect(opened).toEqual([
+        [{ section: "sounds", group: 5, sample: 0 }, "commands:sound:5,0"],
+      ]);
+    });
+
+    it("leaves a sound as text while the Sounds section does not hold it", () => {
+      const root = document.createElement("div");
+      const { nav } = navigation(
+        (target) => (target as { section: string }).section !== "sounds",
+      );
+      renderCommandList(root, withSounds(), sffBytes, { navigation: nav });
+      root.querySelector<HTMLElement>(".command-list__trigger")?.click();
+      expect(root.querySelector(".command-list__sounds a")).toBeNull();
+      expect(root.querySelector(".command-list__sounds")?.textContent).toBe(
+        "Sounds: 5, 0; common 1, 2",
+      );
+    });
+
+    it("turns the sounds into links when the Sounds section tells it its sounds are listed", () => {
+      const root = document.createElement("div");
+      let listed = false;
+      let notify: () => void = () => undefined;
+      const nav: SectionNavigation = {
+        canOpen: (target) => listed || target.section !== "sounds",
+        open: () => undefined,
+        onChange: (listener) => {
+          notify = listener;
+          return () => undefined;
+        },
+      };
+      renderCommandList(root, withSounds(), sffBytes, { navigation: nav });
+      root.querySelector<HTMLElement>(".command-list__trigger")?.click();
+      expect(root.querySelector(".command-list__sounds a")).toBeNull();
+      listed = true;
+      notify();
+      expect(root.querySelector(".command-list__sounds a")).not.toBeNull();
+    });
+
+    it("makes the animation being played a link to the Animation section", () => {
+      const root = document.createElement("div");
+      const { nav, opened } = navigation();
+      renderCommandList(root, withSounds(), sffBytes, {
+        navigation: nav,
+        resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
+        drawPixels: vi.fn(),
+      });
+      root.querySelector<HTMLElement>(".command-list__trigger")?.click();
+      const playing = root.querySelector(".command-list__now-playing");
+      expect(playing?.textContent).toBe(
+        "Now playing: State 200 \u2014 Animation 200",
+      );
+      playing?.querySelector("a")?.click();
+      expect(opened).toEqual([
+        [{ section: "animation", number: 200 }, "commands:animation"],
+      ]);
+    });
+
+    it("is told a state to show: its group opens, it is chosen and plays", () => {
+      const root = document.createElement("div");
+      const handle = renderCommandList(root, withSounds(), sffBytes, {
+        navigation: navigation().nav,
+        resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
+        drawPixels: vi.fn(),
+      });
+      expect(handle.hasState(200)).toBe(true);
+      expect(handle.hasState(7)).toBe(false);
+      expect(handle.showState(200)).toBe(true);
+      const row = root.querySelector(".command-list__trigger");
+      expect(row?.hasAttribute("selected")).toBe(true);
+      expect(row?.closest("[hidden]")).toBeNull();
+      expect(
+        root.querySelector(".command-list__now-playing")?.textContent,
+      ).toContain("State 200");
+      expect(handle.showState(7)).toBe(false);
+    });
+
+    it("keeps a state playing when it is shown again, instead of stopping it as a second click would", () => {
+      const root = document.createElement("div");
+      const handle = renderCommandList(root, withSounds(), sffBytes, {
+        navigation: navigation().nav,
+        resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
+        drawPixels: vi.fn(),
+      });
+      handle.showState(200);
+      handle.showState(200);
+      expect(
+        root.querySelector(".command-list__trigger")?.hasAttribute("selected"),
+      ).toBe(true);
+    });
+
+    it("clears a search that hides the state shown", () => {
+      const root = document.createElement("div");
+      const handle = renderCommandList(root, withSounds(), sffBytes, {
+        navigation: navigation().nav,
+        resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
+        drawPixels: vi.fn(),
+      });
+      searchFor(root, "zzz");
+      handle.showState(200);
+      expect(
+        root.querySelector(".command-list__trigger")?.closest("[hidden]"),
+      ).toBeNull();
+    });
+  });
+  it("draws the frames it decodes next with the palette it was given", async () => {
+    const resolveSpritePixels = vi.fn(
+      async (
+        _sff: Uint8Array,
+        _requests: readonly (readonly [number, number])[],
+        _override: Uint8Array | null,
+      ): Promise<SpritePixelResult[]> => [okResult(20, 20)],
+    );
+    const root = document.createElement("div");
+    const handle = renderCommandList(
+      root,
+      characterWith(
+        [stateDef({ number: 200, anim: 200 })],
+        [{ number: 200, frames: [frame()], loopStart: 0 }],
+      ),
+      sffBytes,
+      { resolveSpritePixels },
+    );
+    const palette = new Uint8Array(768).fill(3);
+    handle.setPaletteOverride(palette);
+
+    handle.showState(200);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(resolveSpritePixels.mock.calls[0]?.[2]).toBe(palette);
+  });
+
+  describe("playing the sounds of a state with its animation", () => {
+    function cnsSound(value: string, trigger: string): Controller {
+      return {
+        type: "PlaySnd",
+        triggers: [trigger],
+        triggerAll: [],
+        triggerGroups: [[trigger]],
+        parameters: { value },
+      };
+    }
+
+    function withCues(): CharacterData {
+      return characterWith(
+        [
+          stateDef({
+            number: 200,
+            anim: 200,
+            controllers: [
+              cnsSound("5, 0", "AnimElem = 2"),
+              cnsSound("5, 1", "Time = 6"),
+              cnsSound("5, 2", "MoveHit"),
+            ],
+          }),
+        ],
+        [
+          {
+            number: 200,
+            frames: [frame({ time: 3 }), frame({ time: 3 })],
+            loopStart: 0,
+          },
+        ],
+      );
+    }
+
+    function render(
+      effects: { play: (g: number, s: number) => void } | undefined,
+    ) {
+      const root = document.createElement("div");
+      renderCommandList(root, withCues(), sffBytes, {
+        soundEffects: effects,
+        resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
+        drawPixels: vi.fn(),
+      });
+      return root;
+    }
+
+    function switchOn(root: HTMLElement): void {
+      const toggle = root.querySelector<HTMLElement & { checked: boolean }>(
+        ".sounds-switch wuik-switch",
+      );
+      if (toggle === null) throw new Error("no switch");
+      toggle.checked = true;
+      toggle.dispatchEvent(
+        new CustomEvent("wuik-change", {
+          detail: { checked: true, indeterminate: false },
+          bubbles: true,
+        }),
+      );
+    }
+
+    it("has the switch only when the character's sounds can be played", () => {
+      expect(
+        render(undefined)
+          .querySelector(".sounds-switch")
+          ?.hasAttribute("hidden"),
+      ).toBe(true);
+      expect(
+        render({ play: vi.fn() })
+          .querySelector(".sounds-switch")
+          ?.hasAttribute("hidden"),
+      ).toBe(false);
+    });
+
+    it("plays nothing while the switch is off, which is how it starts", async () => {
+      const play = vi.fn();
+      const root = render({ play });
+      root.querySelector<HTMLElement>(".command-list__trigger")?.click();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(play).not.toHaveBeenCalled();
+    });
+
+    it("plays a sound at its frame, each time the frame comes back round, and one at its tick", async () => {
+      const play = vi.fn();
+      const root = render({ play });
+      switchOn(root);
+      root.querySelector<HTMLElement>(".command-list__trigger")?.click();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(play).not.toHaveBeenCalled();
+      // Frame 2 comes after 3 ticks, and the time cue at 6 ticks.
+      await vi.advanceTimersByTimeAsync(3 * MS_PER_TICK + 1);
+      expect(play).toHaveBeenCalledWith(5, 0);
+      await vi.advanceTimersByTimeAsync(3 * MS_PER_TICK);
+      expect(play).toHaveBeenCalledWith(5, 1);
+      // The loop goes round: frame 2 again, 6 ticks on.
+      await vi.advanceTimersByTimeAsync(3 * MS_PER_TICK);
+      expect(play.mock.calls.filter((call) => call[1] === 0)).toHaveLength(2);
+      expect(play.mock.calls.filter((call) => call[1] === 1)).toHaveLength(1);
+    });
+
+    it("says once that a sound depends on a condition", () => {
+      const root = render({ play: vi.fn() });
+      switchOn(root);
+      root.querySelector<HTMLElement>(".command-list__trigger")?.click();
+      expect(root.querySelector(".sounds-switch__note")?.textContent).toBe(
+        "1 sound depends on a condition or an expression, and is not played.",
+      );
+      expect(root.querySelectorAll(".sounds-switch__note")).toHaveLength(1);
+    });
+
+    it("stops the sounds to come when the playback is stopped", async () => {
+      const play = vi.fn();
+      const root = render({ play });
+      switchOn(root);
+      const row = root.querySelector<HTMLElement>(".command-list__trigger");
+      row?.click();
+      row?.click();
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(play).not.toHaveBeenCalled();
     });
   });
 });

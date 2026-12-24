@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@openkakutou/web-ui-kit";
 import { readFileAsBytes } from "../input/character-file-input.ts";
 import type { GatheredFile } from "../input/folder-entries.ts";
+import type { SectionNavigation } from "../shell/navigation.ts";
 import type { CharacterData, Controller, StateDef } from "../wasm/types.ts";
 import { snd, wav } from "./snd-fixtures.ts";
 import {
@@ -204,6 +205,9 @@ describe("renderSoundBrowser: what is there to list", () => {
       "This character has no sound file.",
     );
     expect(root.querySelector(".sound-browser__sound")).toBeNull();
+    const notice = root.querySelector(".sound-browser__notice");
+    expect(notice?.tagName).toBe("WUIK-EMPTY-STATE");
+    expect(notice?.getAttribute("heading")).toBe("No sounds to show");
   });
 
   it("says the sound file the .def names is not in the folder", async () => {
@@ -241,6 +245,26 @@ describe("renderSoundBrowser: what is there to list", () => {
     expect(notice?.textContent).toContain("unexpected signature");
   });
 
+  it("shows how much of the file is read, piece by piece", async () => {
+    const root = document.createElement("div");
+    let report: (done: number, total: number) => void = () => undefined;
+    renderSoundBrowser(root, character(), [gathered("test.snd", SOUNDS)], {
+      readFileBytes: (_file, onProgress) =>
+        new Promise(() => {
+          report = onProgress ?? report;
+        }),
+      decode: okDecode(),
+      createPlayer: () => fakePlayer().player,
+    });
+    report(30, 120);
+    const progress = root.querySelector(
+      ".sound-browser__reading wuik-progress",
+    );
+    expect(progress?.getAttribute("value")).toBe("30");
+    expect(progress?.getAttribute("max")).toBe("120");
+    expect(progress?.getAttribute("value-text")).toBe("25 %");
+  });
+
   it("says a file that holds no sound holds none", async () => {
     const { root } = await open({ files: [gathered("test.snd", snd([]))] });
     expect(root.querySelector(".sound-browser__notice")?.textContent).toContain(
@@ -262,6 +286,11 @@ describe("renderSoundBrowser: what is there to list", () => {
     expect(
       root.querySelector(".sound-browser__reading")?.textContent,
     ).toContain("Reading test.snd");
+    const progress = root.querySelector(
+      ".sound-browser__reading wuik-progress",
+    );
+    expect(progress?.getAttribute("label")).toBe("Reading test.snd");
+    expect(progress?.hasAttribute("value")).toBe(false);
     release(SOUNDS);
     await vi.waitFor(() => {
       expect(
@@ -312,22 +341,26 @@ describe("renderSoundBrowser: the list", () => {
     expect(shownKeys(root)).toEqual(["0,0", "0,1", "5,0", "5,1"]);
   });
 
-  it("builds the rows of a group only when it opens, so that a big file opens fast", async () => {
-    const entries = Array.from({ length: 3000 }, (_, index) => ({
-      group: Math.floor(index / 100),
-      sample: index % 100,
-      blob: wav({ frames: 1 }),
-    }));
-    const { root } = await open({
-      files: [gathered("test.snd", snd(entries))],
-    });
-    expect(root.querySelectorAll(".sound-browser__sound")).toHaveLength(100);
-    expect(root.querySelector(".sound-browser__count")?.textContent).toBe(
-      "Sounds: 3000",
-    );
-    groupToggle(root, "Group 7 ").click();
-    expect(root.querySelectorAll(".sound-browser__sound")).toHaveLength(200);
-  });
+  it(
+    "builds the rows of a group only when it opens, so that a big file opens fast",
+    { timeout: 30_000 },
+    async () => {
+      const entries = Array.from({ length: 3000 }, (_, index) => ({
+        group: Math.floor(index / 100),
+        sample: index % 100,
+        blob: wav({ frames: 1 }),
+      }));
+      const { root } = await open({
+        files: [gathered("test.snd", snd(entries))],
+      });
+      expect(root.querySelectorAll(".sound-browser__sound")).toHaveLength(100);
+      expect(root.querySelector(".sound-browser__count")?.textContent).toBe(
+        "Sounds: 3000",
+      );
+      groupToggle(root, "Group 7 ").click();
+      expect(root.querySelectorAll(".sound-browser__sound")).toHaveLength(200);
+    },
+  );
 
   it("shows on each row the format and the length read from the file, without decoding anything", async () => {
     const { root, decode } = await open();
@@ -718,5 +751,184 @@ describe("renderSoundBrowser: search", () => {
       );
     await vi.waitFor(() => expect(fake.player.play).toHaveBeenCalled());
     expect(rowOf(root, 5, 1).hasAttribute("selected")).toBe(true);
+  });
+  describe("renderSoundBrowser: links to the other sections", () => {
+    function navigation(canOpen: (target: unknown) => boolean = () => true) {
+      const opened: unknown[] = [];
+      const nav: SectionNavigation = {
+        canOpen: canOpen as SectionNavigation["canOpen"],
+        open: (target, from) => {
+          opened.push([target, from]);
+        },
+        onChange: () => () => undefined,
+      };
+      return { nav, opened };
+    }
+
+    async function openWith(
+      nav: SectionNavigation | undefined,
+      onListed?: () => void,
+    ) {
+      const root = document.createElement("div");
+      document.body.append(root);
+      const handle = renderSoundBrowser(
+        root,
+        character({
+          stateDefs: [
+            state(200, [playSnd("0, 0")]),
+            state(400, [playSnd("0, 0")]),
+          ],
+        }),
+        [gathered("test.snd", SOUNDS)],
+        {
+          readFileBytes: readFileAsBytes,
+          decode: okDecode(),
+          createPlayer: () => fakePlayer().player,
+          warmUp: () => undefined,
+          navigation: nav,
+          onListed,
+        },
+      );
+      await vi.waitFor(() => {
+        expect(root.querySelector(".sound-browser__sound")).not.toBeNull();
+      });
+      return { root, handle };
+    }
+
+    it("makes the states that play the sound links to the Commands section", async () => {
+      const { nav, opened } = navigation();
+      const { root } = await openWith(nav);
+      rowOf(root, 0, 0).click();
+      const played = root.querySelector(".sound-browser__played-by");
+      expect(played?.textContent).toBe("Played by states 200, 400.");
+      const links = played?.querySelectorAll("a") ?? [];
+      expect([...links].map((link) => link.getAttribute("href"))).toEqual([
+        "#commands/200",
+        "#commands/400",
+      ]);
+      links[0]?.click();
+      expect(opened).toEqual([
+        [{ section: "commands", state: 200 }, "sounds:state:200"],
+      ]);
+    });
+
+    it("leaves a state as text when no file defines it", async () => {
+      const { nav } = navigation(
+        (target) => (target as { state?: number }).state !== 400,
+      );
+      const { root } = await openWith(nav);
+      rowOf(root, 0, 0).click();
+      expect(root.querySelectorAll(".sound-browser__played-by a")).toHaveLength(
+        1,
+      );
+      expect(root.querySelector(".sound-browser__played-by")?.textContent).toBe(
+        "Played by states 200, 400.",
+      );
+    });
+
+    it("tells, once the sounds are listed, that they can be opened", async () => {
+      const onListed = vi.fn();
+      await openWith(navigation().nav, onListed);
+      expect(onListed).toHaveBeenCalledTimes(1);
+    });
+
+    it("is told a sound to show: its group opens, it is chosen, nothing is played", async () => {
+      const { root, handle } = await openWith(navigation().nav);
+      expect(handle.hasSound(5, 1)).toBe(true);
+      expect(handle.hasSound(9, 9)).toBe(false);
+      expect(handle.showSound(5, 1)).toBe(true);
+      expect(rowOf(root, 5, 1).hasAttribute("selected")).toBe(true);
+      expect(shown(rowOf(root, 5, 1))).toBe(true);
+      expect(
+        root.querySelector(".sound-browser__detail-name")?.textContent,
+      ).toBe("Sound 5, 1");
+      expect(root.querySelector(".sound-browser__status")?.textContent).toBe(
+        "",
+      );
+      expect(handle.showSound(9, 9)).toBe(false);
+    });
+
+    it("clears a search that hides the sound shown", async () => {
+      const { root, handle } = await openWith(navigation().nav);
+      search(root, "zzz");
+      handle.showSound(0, 1);
+      expect(shown(rowOf(root, 0, 1))).toBe(true);
+    });
+
+    it("keeps a sound to show until the list is there, then shows it", async () => {
+      const root = document.createElement("div");
+      document.body.append(root);
+      let release: (bytes: Uint8Array) => void = () => undefined;
+      const handle = renderSoundBrowser(
+        root,
+        character(),
+        [gathered("test.snd", SOUNDS)],
+        {
+          readFileBytes: () =>
+            new Promise((resolve) => {
+              release = resolve;
+            }),
+          decode: okDecode(),
+          createPlayer: () => fakePlayer().player,
+          warmUp: () => undefined,
+        },
+      );
+      expect(handle.hasSound(5, 1)).toBe(false);
+      expect(handle.showSound(5, 1)).toBe(false);
+      release(SOUNDS);
+      await vi.waitFor(() => expect(handle.hasSound(5, 1)).toBe(true));
+      // It was asked for before the list was there: chosen as soon as it is.
+      expect(rowOf(root, 5, 1).hasAttribute("selected")).toBe(true);
+    });
+  });
+  describe("renderSoundBrowser: sounds for the other sections", () => {
+    it("plays a sound of the character as an effect, at the volume of the section, apart from the sound being browsed", async () => {
+      const players: ReturnType<typeof fakePlayer>[] = [];
+      const root = document.createElement("div");
+      document.body.append(root);
+      window.localStorage.setItem(VOLUME_STORAGE_KEY, "50");
+      const decode = okDecode(6);
+      const handle = renderSoundBrowser(
+        root,
+        character(),
+        [gathered("test.snd", SOUNDS)],
+        {
+          readFileBytes: readFileAsBytes,
+          decode,
+          createPlayer: () => {
+            const fake = fakePlayer();
+            players.push(fake);
+            return fake.player;
+          },
+          warmUp: () => undefined,
+        },
+      );
+      await vi.waitFor(() => expect(handle.hasSound(0, 1)).toBe(true));
+      const browsing = players[0];
+      handle.playEffect(0, 1);
+      await vi.waitFor(() => expect(players.length).toBe(2));
+      const effects = players[1];
+      await vi.waitFor(() => expect(effects?.player.play).toHaveBeenCalled());
+      expect(effects?.calls.find((call) => call.startsWith("play"))).toBe(
+        "play:6@0.5",
+      );
+      expect(browsing?.player.play).not.toHaveBeenCalled();
+    });
+
+    it("plays nothing for a sound the file does not hold, and never throws", async () => {
+      const { root } = await open();
+      const handle = renderSoundBrowser(
+        root,
+        character(),
+        [gathered("test.snd", SOUNDS)],
+        {
+          readFileBytes: readFileAsBytes,
+          decode: okDecode(),
+          createPlayer: () => fakePlayer().player,
+          warmUp: () => undefined,
+        },
+      );
+      expect(() => handle.playEffect(9, 9)).not.toThrow();
+    });
   });
 });

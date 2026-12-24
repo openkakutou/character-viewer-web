@@ -51,3 +51,7 @@ The sprite viewer and animation player pick the same override up (`onPaletteChan
 - **Announcements:** existing status-line announcements unchanged; a character switch that clears an active override should say so explicitly ("Palette override cleared for the new character") so the change isn't silently invisible.
 - **Contrast & targets:** unchanged, already AA.
 - **Motion:** none.
+
+## The palette the character starts with (item 034)
+
+The palette its `.def` gives first (see decision 030) is applied at the start, shown as the active palette and what Reset returns to; "Using each sprite's own palette" is only for a character that names no palette file.

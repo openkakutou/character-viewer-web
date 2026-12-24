@@ -1,3 +1,13 @@
+import { attachListNavigation } from "@openkakutou/web-ui-kit";
+import { onLocaleChange, t } from "../i18n/i18n.ts";
+import { resolveReferencedFile } from "../input/character-file-input.ts";
+import type { GatheredFile } from "../input/folder-entries.ts";
+import {
+  LINK_SLOT,
+  type SectionNavigation,
+  createLink,
+  sentenceWithLinks,
+} from "../shell/navigation.ts";
 // The Sounds section (backlog item 024): the sounds of the character's `.snd`
 // by group and number, each with its format and length, played and stopped one
 // at a time, at a volume kept from one visit to the next; those that cannot be
@@ -8,10 +18,7 @@
 // `snd-file.ts` reads the table and the header of each sound's audio, the rows
 // of a group are made when the group opens, and a sound is decoded, by snd's
 // own WASM build (`sound-decoder.ts`), when it is played.
-import { attachListNavigation } from "@openkakutou/web-ui-kit";
-import { onLocaleChange, t } from "../i18n/i18n.ts";
-import { resolveReferencedFile } from "../input/character-file-input.ts";
-import type { GatheredFile } from "../input/folder-entries.ts";
+import { setSectionHeader } from "../shell/section-header.ts";
 import type { CharacterData } from "../wasm/types.ts";
 import { readFileChunked } from "./read-file-chunked.ts";
 import {
@@ -119,8 +126,15 @@ export function createWebAudioPlayer(): SoundPlayer {
 }
 
 export interface SoundBrowserOptions {
+  /** How a name in this section opens what it names in another; absent, the names stay plain text. */
+  navigation?: SectionNavigation;
+  /** Called once the sounds are listed: they can be opened from other sections from then on. */
+  onListed?: () => void;
   /** Reads a File's bytes. Defaults to a read in pieces (`readFileChunked`); injectable for testing. */
-  readFileBytes?: (file: File) => Promise<Uint8Array>;
+  readFileBytes?: (
+    file: File,
+    onProgress?: (done: number, total: number) => void,
+  ) => Promise<Uint8Array>;
   /** Decodes one sound. Defaults to snd's WASM build; injectable for testing. */
   decode?: (bytes: Uint8Array, entry: SndEntry) => Promise<DecodedSound>;
   /** Forwarded to the default decoder. */
@@ -132,11 +146,29 @@ export interface SoundBrowserOptions {
 }
 
 export interface SoundBrowserHandle {
+  /** Whether the `.snd` holds this sound (false until it is listed). */
+  hasSound(group: number, sample: number): boolean;
+  /** Whether the `.snd` is listed and holds any sound. */
+  hasSounds(): boolean;
+  /**
+   * Chooses a sound named in another section and puts it in sight, without
+   * playing it. Asked before the list is there, it is chosen as soon as it is
+   * and this says false.
+   */
+  showSound(group: number, sample: number): boolean;
+  /** Plays a sound of the character as an effect, at the section's volume, apart from the sound being browsed; one at a time. A sound the file lacks is ignored. */
+  playEffect(group: number, sample: number): void;
   /** Stops what plays: the section was left. */
   pause(): void;
 }
 
-const noopHandle: SoundBrowserHandle = { pause() {} };
+const noopHandle: SoundBrowserHandle = {
+  pause() {},
+  hasSound: () => false,
+  hasSounds: () => false,
+  showSound: () => false,
+  playEffect() {},
+};
 
 /** Same "torn down at the top of every call" shape as every other screen. */
 let currentTeardown: (() => void) | undefined;
@@ -240,6 +272,18 @@ function statesLine(states: readonly number[], shownMax: number): string {
   return t("soundBrowser.statesMany", "States {{states}}", { states: shown });
 }
 
+/** The sentence that says who plays a sound, with `LINK_SLOT` where the states go. */
+function playedBySentence(states: readonly number[]): string {
+  if (states.length === 1) {
+    return t("soundBrowser.playedByOne", "Played by state {{states}}.", {
+      states: LINK_SLOT,
+    });
+  }
+  return t("soundBrowser.playedByMany", "Played by states {{states}}.", {
+    states: LINK_SLOT,
+  });
+}
+
 function playedByText(states: readonly number[]): string {
   if (states.length === 0) {
     return t(
@@ -277,7 +321,10 @@ export function renderSoundBrowser(
   if (character === null) return noopHandle;
   const data: CharacterData = character;
 
-  const readFileBytes = options.readFileBytes ?? readFileChunked;
+  const readFileBytes =
+    options.readFileBytes ??
+    ((file: File, onProgress?: (done: number, total: number) => void) =>
+      readFileChunked(file, undefined, onProgress));
   const decode =
     options.decode ??
     ((bytes: Uint8Array, entry: SndEntry) =>
@@ -302,12 +349,15 @@ export function renderSoundBrowser(
   const count = document.createElement("p");
   count.className = "sound-browser__count";
   count.setAttribute("role", "status");
-  const notice = document.createElement("p");
+  const notice = document.createElement("wuik-empty-state");
   notice.className = "sound-browser__notice";
-  const reading = document.createElement("p");
+  const reading = document.createElement("div");
   reading.className = "sound-browser__reading";
   reading.setAttribute("role", "status");
   reading.hidden = true;
+  const readingText = document.createElement("span");
+  const readingBar = document.createElement("wuik-progress");
+  reading.append(readingText, readingBar);
   const groupsRoot = document.createElement("div");
   groupsRoot.className = "sound-browser__groups";
   groupsRoot.setAttribute("role", "group");
@@ -432,9 +482,9 @@ export function renderSoundBrowser(
   }
 
   function paintStatic(): void {
-    header.setAttribute("heading", t("soundBrowser.heading", "Sounds"));
-    header.setAttribute(
-      "description",
+    setSectionHeader(
+      header,
+      t("soundBrowser.heading", "Sounds"),
       t(
         "soundBrowser.description",
         "The sounds of the character, by group and number: play one, stop it with Escape. The states that play each are listed.",
@@ -546,7 +596,25 @@ export function renderSoundBrowser(
     } else if (selected.inspection.ok) {
       format.textContent = formatText(selected.inspection.format);
     }
-    playedBy.textContent = playedByText(selected.states);
+    paintPlayedBy(selected.states);
+  }
+
+  /** "Played by states 200, 400.", each state a link to the Commands section when a file defines it. */
+  function paintPlayedBy(states: readonly number[]): void {
+    playedBy.replaceChildren();
+    if (states.length === 0 || states.length > STATES_SHOWN_IN_DETAIL) {
+      playedBy.textContent = playedByText(states);
+      return;
+    }
+    const names = states.map((state) =>
+      createLink(
+        options.navigation,
+        { section: "commands", state },
+        String(state),
+        `sounds:state:${state}`,
+      ),
+    );
+    playedBy.append(sentenceWithLinks(playedBySentence(states), names, ", "));
   }
 
   function paintStatus(): void {
@@ -801,6 +869,60 @@ export function renderSoundBrowser(
     preferredRow: () => selected?.row ?? null,
   });
 
+  // ---- Played for another section
+
+  let effectPlayer: SoundPlayer | undefined;
+
+  function playEffect(group: number, sample: number): void {
+    const item = findItem(group, sample);
+    if (item === undefined || bytes === null) return;
+    void (async () => {
+      let audio = decoded.get(item.key);
+      if (audio === undefined) {
+        const result = await decode(bytes as Uint8Array, item.entry);
+        if (!result.ok || tornDown) return;
+        decoded.set(item.key, result);
+        audio = result;
+      }
+      effectPlayer ??= (options.createPlayer ?? createWebAudioPlayer)();
+      effectPlayer.play(audio, volume / 100, () => undefined);
+    })();
+  }
+
+  // ---- Shown from another section
+
+  let pendingShow: { group: number; sample: number } | null = null;
+
+  function findItem(group: number, sample: number): SoundItem | undefined {
+    return items.find(
+      (item) => item.entry.group === group && item.entry.sample === sample,
+    );
+  }
+
+  function showSound(group: number, sample: number): boolean {
+    if (bytes === null) {
+      pendingShow = { group, sample };
+      return false;
+    }
+    const item = findItem(group, sample);
+    if (item === undefined) return false;
+    if (isSearching() && !item.matched) {
+      query = "";
+      search.setAttribute("value", "");
+      manual.clear();
+      filter();
+    }
+    if (playing !== null && playing !== item) stopPlayback();
+    openWhenBrowsing.add(item.group);
+    paintGroups();
+    selected = item;
+    paintSelection();
+    paintDetail();
+    item.row?.scrollIntoView?.({ block: "nearest" });
+    item.row?.shadowRoot?.querySelector("button")?.focus();
+    return true;
+  }
+
   // ---- Reading the file
 
   function buildList(
@@ -893,7 +1015,14 @@ export function renderSoundBrowser(
     paintAll();
     let fileBytes: Uint8Array;
     try {
-      fileBytes = await readFileBytes(resolution.entry.file);
+      fileBytes = await readFileBytes(resolution.entry.file, (done, total) => {
+        readingBar.setAttribute("max", String(total));
+        readingBar.setAttribute("value", String(done));
+        readingBar.setAttribute(
+          "value-text",
+          `${Math.round((done / total) * 100)} %`,
+        );
+      });
     } catch (err) {
       isReading = false;
       if (tornDown) return;
@@ -916,6 +1045,12 @@ export function renderSoundBrowser(
     }
     bytes = fileBytes;
     buildList(table.entries, table.version, fileBytes);
+    options.onListed?.();
+    if (pendingShow !== null) {
+      const { group, sample } = pendingShow;
+      pendingShow = null;
+      showSound(group, sample);
+    }
     (
       options.warmUp ?? (() => warmUpSoundDecoder(options.soundDecoderOptions))
     )();
@@ -924,15 +1059,21 @@ export function renderSoundBrowser(
   function paintAll(): void {
     paintStatic();
     if (loadFailure !== null) {
+      notice.setAttribute(
+        "heading",
+        t("soundBrowser.noticeHeading", "No sounds to show"),
+      );
       notice.textContent = noticeFor();
       notice.hidden = false;
     } else {
       notice.hidden = true;
     }
     reading.hidden = !isReading;
-    reading.textContent = isReading
+    const readingLabel = isReading
       ? t("soundBrowser.reading", "Reading {{file}}…", { file: sndFileName })
       : "";
+    readingText.textContent = readingLabel;
+    readingBar.setAttribute("label", readingLabel.replace(/…$/, ""));
     for (const item of items) {
       item.words = wordsOf(item);
       paintRow(item);
@@ -957,6 +1098,7 @@ export function renderSoundBrowser(
     tornDown = true;
     playToken += 1;
     player.stop();
+    effectPlayer?.stop();
     detachNavigation();
     stopLocale();
   };
@@ -965,5 +1107,9 @@ export function renderSoundBrowser(
     pause() {
       if (playing !== null) stopPlayback();
     },
+    hasSound: (group, sample) => findItem(group, sample) !== undefined,
+    hasSounds: () => items.length > 0,
+    showSound,
+    playEffect,
   };
 }

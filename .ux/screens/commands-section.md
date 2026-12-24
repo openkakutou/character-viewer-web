@@ -40,3 +40,7 @@ A `<wuik-section-header>` ("Commands", one sentence), then two columns (stacked 
 ## Accessibility
 
 An input's drawing is decoration: its label is the input as written in the file. Signs are small text beside their key, explained by the legend. Focus rings are the kit's.
+
+## Sounds with the move (item 034)
+
+A "Play its sounds" switch (off at the start) in the preview panel, shown when the character has sounds: with it on, the move plays the sounds its `PlaySnd` puts at a plain time or frame of the state, at the Sounds section's volume. A line under the switch says how many sounds depend on a condition or an expression and are not played. The state and sound names of the panel are links (see the shell).

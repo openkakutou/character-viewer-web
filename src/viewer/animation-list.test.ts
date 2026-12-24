@@ -322,4 +322,20 @@ describe("createAnimationList", () => {
     second?.click();
     expect(visibleNumbers(list.element)).toHaveLength(200);
   });
+  it("reveals an animation from outside: opens its group, marks it, clears a search that hides it", () => {
+    const { list } = build();
+    searchFor(list.element, "walk");
+    expect(visibleNumbers(list.element)).toEqual([20, 21]);
+    expect(list.reveal(1000)).toBe(true);
+    expect(visibleNumbers(list.element)).toContain(1000);
+    expect(rowOf(list.element, 1000).hasAttribute("selected")).toBe(true);
+    expect(
+      list.element.querySelector(".animation-list__count")?.textContent,
+    ).toBe("Animations: 12");
+  });
+
+  it("says there is no such animation when asked to reveal one the list lacks", () => {
+    const { list } = build();
+    expect(list.reveal(424242)).toBe(false);
+  });
 });

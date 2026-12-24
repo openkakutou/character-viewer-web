@@ -109,9 +109,10 @@ describe("renderAnimationTriggers", () => {
 
     const header = root.querySelector("wuik-section-header");
     expect(header?.getAttribute("heading")).toBe("In-game preview");
-    expect(header?.getAttribute("description")).toBe(
-      "Click an animation to play it in a loop, click it again to stop.",
-    );
+    expect(header?.hasAttribute("description")).toBe(false);
+    expect(
+      header?.querySelector('wuik-help-hint[slot="help"]')?.textContent,
+    ).toBe("Click an animation to play it in a loop, click it again to stop.");
     expect(
       root.querySelector(".animation-triggers__trigger")?.tagName.toLowerCase(),
     ).toBe("wuik-list-row");
@@ -553,5 +554,29 @@ describe("renderAnimationTriggers", () => {
     );
     renderAnimationTriggers(root, null, null);
     expect(root.children).toHaveLength(0);
+  });
+
+  it("draws the frames it decodes next with the palette it was given", async () => {
+    const root = document.createElement("div");
+    const resolveSpritePixels = vi.fn(
+      async (
+        _sff: Uint8Array,
+        _requests: readonly (readonly [number, number])[],
+        _override: Uint8Array | null,
+      ): Promise<SpritePixelResult[]> => [okResult(20, 20)],
+    );
+    const character = characterWithAnimations([
+      { number: 0, frames: [frame()], loopStart: 0 },
+    ]);
+    const handle = renderAnimationTriggers(root, character, sffBytes, {
+      resolveSpritePixels,
+    });
+    const palette = new Uint8Array(768).fill(3);
+    handle.setPaletteOverride(palette);
+
+    root.querySelector<HTMLElement>("wuik-list-row")?.click();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(resolveSpritePixels.mock.calls[0]?.[2]).toBe(palette);
   });
 });

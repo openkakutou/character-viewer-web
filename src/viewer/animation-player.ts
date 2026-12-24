@@ -1,3 +1,15 @@
+import {
+  type GifExportControlsOptions,
+  renderGifExportControls,
+} from "../export/gif-export.ts";
+import { onLocaleChange, t } from "../i18n/i18n.ts";
+import { createInfoTooltip } from "../preferences/info-tooltip.ts";
+import {
+  LINK_SLOT,
+  type SectionNavigation,
+  createLink,
+  sentenceWithLinks,
+} from "../shell/navigation.ts";
 // The animation player (backlog item 007): plays a loaded character's
 // animations back frame by frame, using each frame's resolved sprite image
 // (decoded on demand through the same WASM bridge call the sprite browser
@@ -6,12 +18,13 @@
 // looping, blank-frame, and collision-overlay rules not specified anywhere
 // upstream are documented in
 // .vibe/decisions/009-animation-player-timing-looping-and-collision-overlay-design.md.
+import { setSectionHeader } from "../shell/section-header.ts";
 import {
-  type GifExportControlsOptions,
-  renderGifExportControls,
-} from "../export/gif-export.ts";
-import { onLocaleChange, t } from "../i18n/i18n.ts";
-import { createInfoTooltip } from "../preferences/info-tooltip.ts";
+  type SoundEffects,
+  createCuePlayer,
+  planSoundCues,
+} from "../sounds/sound-cues.ts";
+import { createSoundsSwitch } from "../sounds/sounds-switch.ts";
 import {
   type SpritePixelResult,
   type WasmBridgeOptions,
@@ -23,10 +36,12 @@ import type {
   ClsnBox,
   Frame,
   Sprite,
+  StateDef,
 } from "../wasm/types.ts";
 import { composeAnimationBox } from "./animation-box.ts";
 import type { AnimationBox } from "./animation-box.ts";
 import { createAnimationList } from "./animation-list.ts";
+import { statesByAnimation } from "./animation-states.ts";
 import {
   MS_PER_TICK,
   effectiveTickDuration,
@@ -150,6 +165,10 @@ function defaultDrawClsnOverlay(
 }
 
 export interface AnimationPlayerOptions {
+  /** Plays a sound of the character when the switch is on; absent, there is no switch. */
+  soundEffects?: SoundEffects;
+  /** How a name in this section opens what it names in another; absent, the names stay plain text. */
+  navigation?: SectionNavigation;
   /** Decodes sprite pixels. Defaults to the real WASM bridge; injectable for testing. */
   resolveSpritePixels?: (
     sffBytes: Uint8Array,
@@ -195,11 +214,17 @@ export interface AnimationPlayerHandle {
    * rather than auto-playing again on return.
    */
   pause(): void;
+  /** Whether the character has this animation. */
+  hasAnimation(number: number): boolean;
+  /** Chooses an animation named in another section and puts it in sight; false if there is none. */
+  showAnimation(number: number): boolean;
 }
 
 const noopHandle: AnimationPlayerHandle = {
   setPaletteOverride() {},
   pause() {},
+  hasAnimation: () => false,
+  showAnimation: () => false,
 };
 
 /**
@@ -257,9 +282,9 @@ export function renderAnimationPlayer(
 
   const header = document.createElement("wuik-section-header");
   header.className = "animation-player__header";
-  header.setAttribute("heading", t("animationPlayer.heading", "Animation"));
-  header.setAttribute(
-    "description",
+  setSectionHeader(
+    header,
+    t("animationPlayer.heading", "Animation"),
     t(
       "animationPlayer.description",
       "Play, step and loop any animation frame by frame, with its collision boxes.",
@@ -343,6 +368,18 @@ export function renderAnimationPlayer(
   const frameCounter = document.createElement("p");
   frameCounter.className = "animation-player__frame-counter";
 
+  // The sounds of the states that play the animation, at their frame or tick.
+  const soundsSwitch = createSoundsSwitch();
+  const effects = options.soundEffects;
+  const soundsAvailable = (): boolean =>
+    effects !== undefined && (effects.hasSounds?.() ?? true);
+  soundsSwitch.setAvailable(soundsAvailable());
+  const cues = createCuePlayer(
+    options.soundEffects ?? { play() {} },
+    MS_PER_TICK,
+  );
+  soundsSwitch.onChange((on) => cues.setEnabled(on));
+
   controls.append(
     playPauseButton,
     stepButton,
@@ -364,7 +401,8 @@ export function renderAnimationPlayer(
   status.className = "animation-player__preview-status";
 
   // The GIF exports are this section's main actions: they sit in the
-  // header's actions slot, with their own status line under the buttons.
+  // header's actions slot, on the line of the title; their status line only
+  // takes room when it has something to say.
   const exportRow = document.createElement("div");
   exportRow.className = "animation-player__export";
   exportRow.slot = "actions";
@@ -372,7 +410,15 @@ export function renderAnimationPlayer(
 
   const main = document.createElement("div");
   main.className = "animation-player__main";
-  main.append(controls, stage, status);
+  // What the animation and the frame shown are, named in other sections.
+  const refs = document.createElement("div");
+  refs.className = "animation-player__refs";
+  const statesRef = document.createElement("span");
+  statesRef.className = "animation-player__states";
+  const spriteRef = document.createElement("span");
+  spriteRef.className = "animation-player__sprite";
+  refs.append(statesRef, " ", spriteRef, soundsSwitch.element);
+  main.append(controls, refs, stage, status);
   workbench.append(animationList.element, main);
   panel.appendChild(workbench);
   root.appendChild(panel);
@@ -440,7 +486,81 @@ export function renderAnimationPlayer(
     stepButton.toggleAttribute("disabled", playing);
   }
 
+  const allStates = character.stateDefs;
+  const statesOfAnimation = statesByAnimation(allStates);
+  planCuesFor(currentAnimation);
+  let statesRefKey = "";
+  let spriteRefKey = "";
+
+  /** The states that play the animation and the sprite of the frame, each a link when something is behind it. */
+  function paintRefs(): void {
+    const states = statesOfAnimation.get(currentAnimation.number) ?? [];
+    const statesKey = `${currentAnimation.number}`;
+    if (statesKey !== statesRefKey) {
+      statesRefKey = statesKey;
+      statesRef.replaceChildren();
+      if (states.length === 0) {
+        statesRef.textContent = t(
+          "animationPlayer.noState",
+          "No state plays this animation.",
+        );
+      } else {
+        const names = states.map((state) =>
+          createLink(
+            options.navigation,
+            { section: "commands", state },
+            String(state),
+            `animation:state:${state}`,
+          ),
+        );
+        const sentence =
+          states.length === 1
+            ? t("animationPlayer.statesOne", "Played by state {{states}}.", {
+                states: LINK_SLOT,
+              })
+            : t("animationPlayer.statesMany", "Played by states {{states}}.", {
+                states: LINK_SLOT,
+              });
+        statesRef.append(sentenceWithLinks(sentence, names, ", "));
+      }
+    }
+
+    const frame = currentAnimation.frames[currentFrameIndex];
+    const sprite =
+      frame === undefined || isBlankFrame(frame)
+        ? undefined
+        : spriteByKey.get(`${frame.group},${frame.image}`);
+    const key = frame === undefined ? "" : `${frame.group},${frame.image}`;
+    const nextSpriteKey = sprite === undefined ? `none:${key}` : key;
+    if (nextSpriteKey === spriteRefKey) return;
+    spriteRefKey = nextSpriteKey;
+    spriteRef.replaceChildren();
+    if (frame === undefined || isBlankFrame(frame)) return;
+    const name = createLink(
+      options.navigation,
+      { section: "sprites", group: frame.group, image: frame.image },
+      `${frame.group}, ${frame.image}`,
+      "animation:sprite",
+    );
+    spriteRef.append(
+      sentenceWithLinks(
+        t("animationPlayer.spriteOf", "Sprite of this frame: {{sprite}}", {
+          sprite: LINK_SLOT,
+        }),
+        [name],
+        ", ",
+      ),
+    );
+  }
+
+  function repaintRefs(): void {
+    statesRefKey = "";
+    spriteRefKey = "";
+    paintRefs();
+  }
+
   function updateFrameCounter(): void {
+    paintRefs();
     frameCounter.textContent = t(
       "animationPlayer.frameCounter",
       "Frame {{current}} / {{total}}",
@@ -565,12 +685,32 @@ export function renderAnimationPlayer(
       }
       currentFrameIndex = next;
       showFrame();
+      cues.frameShown(next);
       scheduleNextTick();
     }, ticks * MS_PER_TICK);
   }
 
+  /** Ticks the animation has been through before the frame shown. */
+  function elapsedTicks(): number {
+    let ticks = 0;
+    for (let index = 0; index < currentFrameIndex; index += 1) {
+      ticks += effectiveTickDuration(currentAnimation.frames[index] ?? null);
+    }
+    return ticks;
+  }
+
+  function planCuesFor(animation: Animation): void {
+    const stateDefs = (statesOfAnimation.get(animation.number) ?? [])
+      .map((number) => allStates.find((s) => s.number === number))
+      .filter((stateDef): stateDef is StateDef => stateDef !== undefined);
+    const plan = planSoundCues(stateDefs);
+    cues.setPlan(plan);
+    soundsSwitch.setUndecided(plan.undecided);
+  }
+
   function selectAnimation(animation: Animation): void {
     clearTimer();
+    planCuesFor(animation);
     currentAnimation = animation;
     rebuildBox();
     currentFrameIndex = 0;
@@ -583,6 +723,7 @@ export function renderAnimationPlayer(
     if (!playing) return;
     playing = false;
     clearTimer();
+    cues.stop();
     updatePlayPauseButton();
   }
 
@@ -593,6 +734,8 @@ export function renderAnimationPlayer(
     }
     playing = true;
     updatePlayPauseButton();
+    cues.start(elapsedTicks());
+    cues.frameShown(currentFrameIndex);
     scheduleNextTick();
   });
 
@@ -607,6 +750,7 @@ export function renderAnimationPlayer(
     if (next === null) return;
     currentFrameIndex = next;
     showFrame();
+    cues.frameShown(next);
   });
 
   // A `<wuik-switch>` reports a user toggle through its own `wuik-change`
@@ -630,16 +774,21 @@ export function renderAnimationPlayer(
   // status (only while it's showing this module's own translatable
   // "blank"/"loading" text) retranslate in place — playback position,
   // loop/collision-overlay state, and an in-flight decode are untouched.
+  const stopFollowingNavigation = options.navigation?.onChange(() => {
+    soundsSwitch.setAvailable(soundsAvailable());
+    repaintRefs();
+  });
   currentUnsubscribeLocaleChange = onLocaleChange(() => {
-    header.setAttribute("heading", t("animationPlayer.heading", "Animation"));
-    header.setAttribute(
-      "description",
+    setSectionHeader(
+      header,
+      t("animationPlayer.heading", "Animation"),
       t(
         "animationPlayer.description",
         "Play, step and loop any animation frame by frame, with its collision boxes.",
       ),
     );
     animationList.retranslate();
+    repaintRefs();
     stepButton.textContent = t("animationPlayer.stepButton", "Step");
     stepButton.title = t(
       "animationPlayer.stepButtonTitle",
@@ -669,11 +818,27 @@ export function renderAnimationPlayer(
     }
   });
 
+  const stopFollowingLocale = currentUnsubscribeLocaleChange;
+  currentUnsubscribeLocaleChange = () => {
+    stopFollowingLocale?.();
+    stopFollowingNavigation?.();
+    cues.stop();
+    soundsSwitch.destroy();
+  };
+
   return {
     setPaletteOverride(overridePaletteBytes) {
       activeOverride = overridePaletteBytes;
       showFrame();
     },
     pause: pausePlayback,
+    hasAnimation: (number) => sortedAnimations.some((a) => a.number === number),
+    showAnimation(number) {
+      const animation = sortedAnimations.find((a) => a.number === number);
+      if (animation === undefined) return false;
+      animationList.reveal(number);
+      selectAnimation(animation);
+      return true;
+    },
   };
 }

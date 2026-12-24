@@ -1,3 +1,11 @@
+import { attachListNavigation } from "@openkakutou/web-ui-kit";
+import { onLocaleChange, t } from "../i18n/i18n.ts";
+import {
+  LINK_SLOT,
+  type SectionNavigation,
+  createLink,
+  sentenceWithLinks,
+} from "../shell/navigation.ts";
 // The Commands section (backlog item 025, grown from item 009's Special
 // Moves list so that there is one place for both): the commands of the
 // character's `.cmd` file as moves, each with its inputs drawn as Ikemen GO
@@ -13,9 +21,14 @@
 // for why it is its own section with its own stage instead of a second
 // list feeding item 008's own state machine, and
 // .vibe/decisions/027-commands-section-grown-from-special-moves.md.
-import { attachListNavigation } from "@openkakutou/web-ui-kit";
-import { onLocaleChange, t } from "../i18n/i18n.ts";
+import { setSectionHeader } from "../shell/section-header.ts";
+import {
+  type SoundEffects,
+  createCuePlayer,
+  planSoundCues,
+} from "../sounds/sound-cues.ts";
 import { type SoundRef, soundReferences } from "../sounds/sound-references.ts";
+import { createSoundsSwitch } from "../sounds/sounds-switch.ts";
 import { composeAnimationBox } from "../viewer/animation-box.ts";
 import type { AnimationBox } from "../viewer/animation-box.ts";
 import {
@@ -50,6 +63,10 @@ import type {
 } from "../wasm/types.ts";
 
 export interface CommandListOptions {
+  /** Plays a sound of the character when the switch is on; absent, there is no switch. */
+  soundEffects?: SoundEffects;
+  /** How a name in this section opens what it names in another; absent, the names stay plain text. */
+  navigation?: SectionNavigation;
   /** Decodes sprite pixels. Defaults to the real WASM bridge; injectable for testing. */
   resolveSpritePixels?: (
     sffBytes: Uint8Array,
@@ -79,10 +96,19 @@ export interface CommandListOptions {
 export interface CommandListHandle {
   /** Stops playback at the current frame, a no-op if nothing is playing. */
   pause(): void;
+  /** The palette (an `.act` file's bytes, or `null` for each sprite's own) the frames decoded from now on are drawn with. */
+  setPaletteOverride(overridePaletteBytes: Uint8Array | null): void;
+  /** Whether the character has this state. */
+  hasState(number: number): boolean;
+  /** Opens the list of states on one named in another section, chooses it and puts it in sight; false if there is none. */
+  showState(number: number): boolean;
 }
 
 const noopHandle: CommandListHandle = {
   pause() {},
+  setPaletteOverride() {},
+  hasState: () => false,
+  showState: () => false,
 };
 
 /**
@@ -211,6 +237,7 @@ export function renderCommandList(
   const sffBytesNonNull: Uint8Array = sffBytes;
   const data: CharacterData = character;
 
+  let activeOverride: Uint8Array | null = null;
   const resolvePixels =
     options.resolveSpritePixels ?? defaultResolveSpritePixels;
   const drawPixels = options.drawPixels ?? defaultDrawStagePixels;
@@ -220,8 +247,11 @@ export function renderCommandList(
 
   const header = document.createElement("wuik-section-header");
   header.className = "command-list__header";
-  header.setAttribute("heading", t("commandList.heading", "Commands"));
-  header.setAttribute("description", descriptionText());
+  setSectionHeader(
+    header,
+    t("commandList.heading", "Commands"),
+    descriptionText(),
+  );
   panel.appendChild(header);
 
   const moves = buildMoves(data.commands, data.stateDefs);
@@ -292,7 +322,7 @@ export function renderCommandList(
   count.className = "command-list__count";
   count.setAttribute("role", "status");
 
-  const notice = document.createElement("p");
+  const notice = document.createElement("wuik-empty-state");
   notice.className = "command-list__notice";
 
   const remap = document.createElement("p");
@@ -342,7 +372,24 @@ export function renderCommandList(
   const status = document.createElement("p");
   status.className = "command-list__status";
 
-  preview.append(detail, nowPlaying, soundsLine, stage, status);
+  // The sounds a state plays with its animation, at their frame or tick.
+  const soundsSwitch = createSoundsSwitch();
+  const effects = options.soundEffects;
+  const soundsAvailable = (): boolean =>
+    effects !== undefined && (effects.hasSounds?.() ?? true);
+  soundsSwitch.setAvailable(soundsAvailable());
+  const cues = createCuePlayer(
+    options.soundEffects ?? { play() {} },
+    MS_PER_TICK,
+  );
+  soundsSwitch.onChange((on) => cues.setEnabled(on));
+
+  // What plays and the switch for its sounds share a line.
+  const playingRow = document.createElement("div");
+  playingRow.className = "command-list__playing-row";
+  playingRow.append(nowPlaying, soundsSwitch.element);
+
+  preview.append(detail, playingRow, soundsLine, stage, status);
   body.append(browser, preview);
   panel.appendChild(body);
   root.appendChild(panel);
@@ -422,7 +469,7 @@ export function renderCommandList(
     resolvePixels(
       sffBytesNonNull,
       [[frame.group, frame.image]],
-      null,
+      activeOverride,
       options.bridgeOptions,
     )
       .then(([result]) => {
@@ -480,6 +527,7 @@ export function renderCommandList(
       if (next === null) return; // a 0-frame animation; nothing to advance to
       currentFrameIndex = next;
       showFrame();
+      cues.frameShown(next);
       scheduleNextTick();
     }, ticks * MS_PER_TICK);
   }
@@ -504,13 +552,23 @@ export function renderCommandList(
         );
         return;
       case "playing":
-        nowPlaying.textContent = t(
-          "commandList.nowPlayingPlaying",
-          "Now playing: State {{state}} — Animation {{anim}}",
-          {
-            state: String(nowPlayingState.state),
-            anim: String(nowPlayingState.animation),
-          },
+        nowPlaying.replaceChildren(
+          sentenceWithLinks(
+            t(
+              "commandList.nowPlayingPlaying",
+              "Now playing: State {{state}} — Animation {{anim}}",
+              { state: String(nowPlayingState.state), anim: LINK_SLOT },
+            ),
+            [
+              createLink(
+                options.navigation,
+                { section: "animation", number: nowPlayingState.animation },
+                String(nowPlayingState.animation),
+                "commands:animation",
+              ),
+            ],
+            "",
+          ),
         );
         return;
       case "stopped":
@@ -553,6 +611,7 @@ export function renderCommandList(
   /** Stops playback, freezing the current frame, and clears the active button's pressed state. */
   function stopPlayback(): void {
     clearTimer();
+    cues.stop();
     playing = false;
     if (activeButton) {
       activeButton.removeAttribute("selected");
@@ -568,6 +627,8 @@ export function renderCommandList(
 
   /** Clears an unresolvable state's own selection back to full idle — there is nothing to freeze. */
   function clearSelection(): void {
+    cues.setPlan({ cues: [], undecided: 0 });
+    soundsSwitch.setUndecided(0);
     if (activeButton) {
       activeButton.removeAttribute("selected");
     }
@@ -593,6 +654,8 @@ export function renderCommandList(
     button: HTMLElement,
     replay = false,
   ): void {
+    cues.setPlan({ cues: [], undecided: 0 });
+    soundsSwitch.setUndecided(0);
     // Re-clicking the currently selected row stops it in place instead of
     // restarting it — the only "stop" affordance this section has, same as
     // item 008's own animation triggers.
@@ -641,7 +704,14 @@ export function renderCommandList(
       animation: resolvedAnimation.number,
     };
     updateNowPlaying();
+    const plan = planSoundCues(
+      stateByNumber.has(state) ? [stateByNumber.get(state) as StateDef] : [],
+    );
+    cues.setPlan(plan);
+    soundsSwitch.setUndecided(plan.undecided);
+    cues.start(0);
     showFrame();
+    cues.frameShown(0);
     scheduleNextTick();
   }
 
@@ -847,12 +917,34 @@ export function renderCommandList(
     soundsSubject = states;
     const refs = soundsOfStates(states);
     soundsLine.hidden = refs.length === 0;
-    soundsLine.textContent =
-      refs.length === 0
-        ? ""
-        : t("commandList.sounds", "Sounds: {{sounds}}", {
-            sounds: soundsList(refs),
-          });
+    soundsLine.replaceChildren();
+    if (refs.length === 0) return;
+    const shown = refs
+      .slice(0, SOUNDS_SHOWN)
+      .map((ref) =>
+        ref.source === "own"
+          ? createLink(
+              options.navigation,
+              { section: "sounds", group: ref.group, sample: ref.sample },
+              soundText(ref),
+              `commands:sound:${ref.group},${ref.sample}`,
+            )
+          : document.createTextNode(soundText(ref)),
+      );
+    const more = refs.length - SOUNDS_SHOWN;
+    const list = sentenceWithLinks(
+      t("commandList.sounds", "Sounds: {{sounds}}", { sounds: LINK_SLOT }),
+      shown,
+      "; ",
+    );
+    soundsLine.append(list);
+    if (more > 0) {
+      soundsLine.append(
+        t("commandList.soundsRest", " and {{count}} more", {
+          count: String(more),
+        }),
+      );
+    }
   }
 
   function showMoveDetail(move: Move | null, row?: HTMLElement): void {
@@ -949,6 +1041,8 @@ export function renderCommandList(
   /** Selects a row whose command leads to no state: there is nothing to play, and the status says so. */
   function triggerNoState(button: HTMLElement): void {
     clearTimer();
+    cues.setPlan({ cues: [], undecided: 0 });
+    soundsSwitch.setUndecided(0);
     if (activeButton) activeButton.removeAttribute("selected");
     activeButton = button;
     currentStateNumber = null;
@@ -1186,6 +1280,10 @@ export function renderCommandList(
     notice.hidden = true;
     if (moves.length > 0) return;
     notice.hidden = false;
+    notice.setAttribute(
+      "heading",
+      t("commandList.noticeHeading", "No commands to show"),
+    );
     if (data.commandError !== undefined && data.commandError !== "") {
       notice.textContent = t(
         "commandList.fileError",
@@ -1248,8 +1346,11 @@ export function renderCommandList(
   // currently selected row's own state, since it isn't tracked by
   // `previewStatusKind` (it skips the decode pipeline entirely).
   currentUnsubscribeLocaleChange = onLocaleChange(() => {
-    header.setAttribute("heading", t("commandList.heading", "Commands"));
-    header.setAttribute("description", descriptionText());
+    setSectionHeader(
+      header,
+      t("commandList.heading", "Commands"),
+      descriptionText(),
+    );
     search.setAttribute(
       "label",
       t("commandList.searchLabel", "Find a command"),
@@ -1309,7 +1410,42 @@ export function renderCommandList(
     }
   });
 
+  const stopFollowingNavigation = options.navigation?.onChange(() => {
+    soundsSwitch.setAvailable(soundsAvailable());
+    showSounds(soundsSubject);
+    updateNowPlaying();
+  });
+  const previousTeardown = currentUnsubscribeLocaleChange;
+  currentUnsubscribeLocaleChange = () => {
+    previousTeardown?.();
+    stopFollowingNavigation?.();
+    cues.stop();
+    soundsSwitch.destroy();
+  };
+
   return {
+    setPaletteOverride(overridePaletteBytes) {
+      activeOverride = overridePaletteBytes;
+    },
+    hasState: (number) => stateByNumber.has(number),
+    showState(number) {
+      const entry = triggerButtons.find(
+        (candidate) => candidate.number === number,
+      );
+      if (entry === undefined) return false;
+      if (isSearching()) {
+        query = "";
+        search.setAttribute("value", "");
+        manual.clear();
+        filter();
+      }
+      openWhenBrowsing.add("states");
+      paintGroups();
+      if (activeButton !== entry.button) entry.button.click();
+      entry.button.scrollIntoView?.({ block: "nearest" });
+      entry.button.shadowRoot?.querySelector("button")?.focus();
+      return true;
+    },
     pause: () => {
       if (!activeButton) return; // nothing selected: no-op
       if (playing) {

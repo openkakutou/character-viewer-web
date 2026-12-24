@@ -18,7 +18,7 @@ English — all documentation, backlog items, code comments, and other generated
 
 Character data (`.def`/`.sff`/`.air`/`.cns`) is parsed by the `character` Go library (github.com/openkakutou/character), not reimplemented here. This repo consumes it as a WebAssembly module, loaded client-side — no Go toolchain, no server, keeping this project a static site.
 
-A WASM build (`character.wasm` + `wasm_exec.js`) is published on every `character` tagged release (see `character`'s `.vibe/backlog/done/033-wasm-entrypoint-and-release-pipeline.md`). Run `npm run wasm:download -- <version>` (e.g. `npm run wasm:download -- v0.7.1`) to fetch the pinned release assets for a specific `character` version tag straight into `public/wasm/` — no Go toolchain or sibling `../character` checkout needed. `public/wasm/` stays gitignored either way: the artifact is downloaded, never committed.
+A WASM build (`character.wasm` + `wasm_exec.js`) is published on every `character` tagged release (see `character`'s `.vibe/backlog/done/033-wasm-entrypoint-and-release-pipeline.md`). Run `npm run wasm:download -- <version>` (e.g. `npm run wasm:download -- v0.36.1`) to fetch the pinned release assets for a specific `character` version tag straight into `public/wasm/` — no Go toolchain or sibling `../character` checkout needed. `public/wasm/` stays gitignored either way: the artifact is downloaded, never committed.
 
 **The current pin lives in exactly one place: the `wasm:download -- vX.Y.Z` argument in `.github/workflows/deploy-pages.yml`.** That is the source of truth a `character` release should update — see `character`'s own `CLAUDE.md` ("WASM release propagation") and `roadmap`'s `.vibe/decisions/016-wasm-version-pinning-push-based-propagation.md` for the org-wide policy: exact pins, bumped by the producer's own release step, no scheduled job. When bumping by hand, also update the illustrative version number in this section and in `README.md`'s install instructions so they don't drift into stale examples.
 
@@ -36,27 +36,32 @@ Every feature and fix touching MUGEN/Ikemen GO formats or behavior must be compa
 
 ## Architecture
 
-Early scaffold stage — only the build setup and an entry point exist so far.
+A shipped app: a launch screen takes a character folder, then a workspace of seven sections (Characteristics, Palette, Sprites, Animation, In-game preview, Commands, Sounds) shows the character, in English and French. Nothing here is planned any more; what each package does is in `.vibe/modules/`.
 
 ```
 character-viewer-web/
-├── index.html        # Vite entry HTML
+├── index.html           # Vite entry HTML
 ├── src/
-│   ├── main.ts        # app entry point
-│   ├── version.ts      # app version constant
-│   └── version.test.ts # placeholder test
-├── vite.config.ts     # Vite + Vitest config
+│   ├── main.ts          # app entry point: the launch screen, then the workspace
+│   ├── version.ts       # app version (from package.json)
+│   ├── style.css        # the app's own styles, on the kit's tokens
+│   ├── wasm/            # bridge to the `character` WASM module: load, sprite pixels, the TS types
+│   ├── input/           # the folder picker: finds the .def, resolves the files it names, loads the character
+│   ├── shell/           # the workspace: tabs, toolbar, section headers, links between sections (hash, Back)
+│   ├── viewer/          # characteristics, palette, sprites, animation player and its list
+│   ├── game-mode/       # in-game preview (animations) and the Commands section (moves, states)
+│   ├── sounds/          # the Sounds section (.snd table, decode at the click) and the sounds a move plays
+│   ├── export/          # GIF export of an animation
+│   ├── preferences/     # beginner mode and the help hints
+│   └── i18n/            # English and French texts
+├── tests/visual/        # Playwright: baselines (pinned container) and real-browser checks
+├── scripts/             # download of the WASM builds
+├── public/wasm/         # downloaded `character` and `snd` builds (gitignored)
+├── vite.config.ts       # Vite + Vitest config
 ├── tsconfig.json
-└── biome.json         # lint/format config
+└── biome.json           # lint/format config
 ```
 
-Planned, as features land (not yet present):
-- `src/wasm/` — bridge to the `character` WASM module (load, call bindings, adapt results to TS types)
-- `src/viewer/` — sprite browser, palette picker, animation player, characteristics panel
-- `src/game-mode/` — in-game preview: animation trigger buttons, one-click special move execution
-- `public/wasm/` — the built/downloaded `.wasm` + `wasm_exec.js` (gitignored, see above)
-
-<!-- The import below loads the compact codebase map into every session. It is maintained by /vibe:sync; details (modules/, models.md, glossary.md) stay on-demand. -->
 @.vibe/index.md
 
 ## Development workflow (Vibe Coding)

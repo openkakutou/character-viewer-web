@@ -17,6 +17,7 @@ import { loadCharacter } from "../wasm/bridge.ts";
 import type { WasmBridgeOptions } from "../wasm/bridge.ts";
 import type { CharacterData } from "../wasm/types.ts";
 import {
+  defaultPaletteFile,
   parseDefFileReferences,
   parseDefStateFiles,
 } from "./def-files-section.ts";
@@ -367,6 +368,9 @@ export async function loadCharacterFromChosenDef(
     options,
   );
   if (!result.ok) return { status: "bridge-error", message: result.error };
+  result.character.defaultPalette = defaultPaletteFile(
+    new TextDecoder().decode(defBytes),
+  );
   result.character.stateFileReports = applyLibraryErrors(
     gathered.reports,
     result.character,

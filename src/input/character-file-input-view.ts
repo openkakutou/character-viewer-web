@@ -223,6 +223,11 @@ export function renderCharacterFileInput(
   status.setAttribute("role", "status");
   status.setAttribute("aria-live", "polite");
 
+  // The folder is read and loaded in one go: no way to tell how far it is.
+  const progress = document.createElement("wuik-progress");
+  progress.className = "file-input__progress";
+  progress.hidden = true;
+
   const resetButton = document.createElement("wuik-button");
   resetButton.setAttribute("variant", "ghost");
   resetButton.className = "file-input__reset";
@@ -233,7 +238,7 @@ export function renderCharacterFileInput(
   );
   resetButton.hidden = true;
 
-  panel.append(dropZone, selectionContainer, status, resetButton);
+  panel.append(dropZone, selectionContainer, status, progress, resetButton);
   root.appendChild(panel);
 
   function render(): void {
@@ -254,6 +259,8 @@ export function renderCharacterFileInput(
     );
     status.classList.toggle("file-input__status--error", isError);
     status.textContent = formatStatus(statusDescriptor);
+    progress.hidden = phase !== "loading";
+    progress.setAttribute("label", status.textContent.replace(/…$/, ""));
     resetButton.hidden = phase === "idle" || phase === "loading";
     selectionContainer.hidden = phase !== "needs-selection";
   }

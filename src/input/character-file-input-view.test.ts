@@ -344,8 +344,13 @@ describe("renderCharacterFileInput", () => {
 
     expect(status(root).textContent).toContain("Reading");
     expect(dropZone(root).hasAttribute("disabled")).toBe(true);
+    const bar = root.querySelector<HTMLElement>(".file-input__progress");
+    expect(bar?.tagName).toBe("WUIK-PROGRESS");
+    expect(bar?.hidden).toBe(false);
+    expect(bar?.hasAttribute("value")).toBe(false);
 
     await vi.waitFor(() => expect(onLoaded).toHaveBeenCalledTimes(1));
+    expect(bar?.hidden).toBe(true);
   });
 
   it("replaces previous content instead of appending on repeated renders", () => {

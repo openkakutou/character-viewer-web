@@ -36,7 +36,8 @@
       "inGamePreview": "In-game preview",
       "commands": "Commands",
       "sounds": "Sounds"
-    }
+    },
+    "sectionHelp": "About {{section}}"
   },
   "preferences": {
     "beginnerModeLabel": "Beginner mode",
@@ -130,7 +131,11 @@
     "blankFrame": "Blank frame (no sprite for this frame).",
     "loading": "Loading…",
     "tooltipClsnLabel": "What are collision boxes?",
-    "tooltipClsnText": "Attack (red) and vulnerability (blue) collision boxes for the current frame."
+    "tooltipClsnText": "Attack (red) and vulnerability (blue) collision boxes for the current frame.",
+    "noState": "No state plays this animation.",
+    "statesOne": "Played by state {{states}}.",
+    "statesMany": "Played by states {{states}}.",
+    "spriteOf": "Sprite of this frame: {{sprite}}"
   },
   "gifExport": {
     "exportGifButton": "Export GIF",
@@ -212,7 +217,9 @@
     "sounds": "Sounds: {{sounds}}",
     "soundsRow": "Sounds {{sounds}}",
     "soundsMore": "{{sounds}} and {{count}} more",
-    "soundCommon": "common {{key}}"
+    "soundCommon": "common {{key}}",
+    "soundsRest": " and {{count}} more",
+    "noticeHeading": "No commands to show"
   },
   "animationNames": {
     "standing": "Standing",
@@ -359,6 +366,12 @@
     "cannotPlay": "{{key}} cannot be played: {{error}}",
     "group": "Group {{group}}",
     "reading": "Reading {{file}}…",
-    "statesCount": "{{count}} states"
+    "statesCount": "{{count}} states",
+    "noticeHeading": "No sounds to show"
+  },
+  "soundsSwitch": {
+    "label": "Play its sounds",
+    "noteOne": "{{count}} sound depends on a condition or an expression, and is not played.",
+    "noteMany": "{{count}} sounds depend on a condition or an expression, and are not played."
   }
 }

@@ -1,3 +1,10 @@
+import { onLocaleChange, t } from "../i18n/i18n.ts";
+import {
+  readFileAsBytes,
+  resolveReferencedFile,
+} from "../input/character-file-input.ts";
+import type { GatheredFile } from "../input/folder-entries.ts";
+import { createInfoTooltip } from "../preferences/info-tooltip.ts";
 // The palette picker (backlog item 006): shows which `.act` palette files
 // this character's `.def` references (informational only — this app never
 // has their bytes, see below), and lets the user upload an external `.act`
@@ -9,13 +16,7 @@
 // it, since this app only loads the 4 required character files, never any
 // referenced `.act` file. See
 // .vibe/decisions/010-palette-picker-scope-and-external-override-only.md.
-import { onLocaleChange, t } from "../i18n/i18n.ts";
-import {
-  readFileAsBytes,
-  resolveReferencedFile,
-} from "../input/character-file-input.ts";
-import type { GatheredFile } from "../input/folder-entries.ts";
-import { createInfoTooltip } from "../preferences/info-tooltip.ts";
+import { setSectionHeader } from "../shell/section-header.ts";
 import {
   type SpritePixelResult,
   type WasmBridgeOptions,
@@ -160,9 +161,9 @@ export function renderPalettePicker(
 
   const header = document.createElement("wuik-section-header");
   header.className = "palette-picker__header";
-  header.setAttribute("heading", t("palettePicker.heading", "Palette"));
-  header.setAttribute(
-    "description",
+  setSectionHeader(
+    header,
+    t("palettePicker.heading", "Palette"),
     t(
       "palettePicker.description",
       "Preview an external .act palette on every sprite and animation frame.",
@@ -286,6 +287,17 @@ export function renderPalettePicker(
   panel.append(header, referencedPanel, overridePanel);
   root.appendChild(panel);
 
+  // The palette the character is drawn with before anyone picks another: the
+  // one it starts with, and the one Reset goes back to.
+  const defaultName = characterNonNull.defaultPalette ?? null;
+  const defaultResolution =
+    defaultName === null
+      ? null
+      : resolveReferencedFile(defaultName, folderFiles);
+  const defaultFile =
+    defaultResolution?.status === "success"
+      ? defaultResolution.entry.file
+      : null;
   let activeFileName: string | null = null;
   let activeBytes: Uint8Array | null = null;
   let requestToken = 0;
@@ -308,7 +320,10 @@ export function renderPalettePicker(
           },
         )
       : t("palettePicker.statusUsingOwn", "Using each sprite's own palette.");
-    resetButton.toggleAttribute("disabled", activeFileName === null);
+    resetButton.toggleAttribute(
+      "disabled",
+      activeFileName === (defaultFile?.name ?? null),
+    );
     for (const tag of tags) {
       tag.button.toggleAttribute(
         "pressed",
@@ -432,6 +447,8 @@ export function renderPalettePicker(
     applyOverride(file.name, bytes);
   }
 
+  if (defaultFile !== null) void handleUpload(defaultFile);
+
   // `wuik-files-selected` carries the accepted files (at most one here, the
   // button is not `multiple`), already checked against `accept`.
   uploadButton.addEventListener("wuik-files-selected", (event) => {
@@ -441,9 +458,13 @@ export function renderPalettePicker(
   });
 
   resetButton.addEventListener("click", () => {
-    if (activeFileName === null) return;
+    if (activeFileName === (defaultFile?.name ?? null)) return;
     requestToken++; // discard any in-flight upload's result
-    applyOverride(null, null);
+    if (defaultFile === null) {
+      applyOverride(null, null);
+      return;
+    }
+    void handleUpload(defaultFile);
   });
 
   // Live locale switching (backlog item 018): static labels always
@@ -451,9 +472,9 @@ export function renderPalettePicker(
   // showing this module's own translatable text ("idle"/"checking"/
   // "read-error") — a raw WASM/bridge probe error is left untouched.
   currentUnsubscribeLocaleChange = onLocaleChange(() => {
-    header.setAttribute("heading", t("palettePicker.heading", "Palette"));
-    header.setAttribute(
-      "description",
+    setSectionHeader(
+      header,
+      t("palettePicker.heading", "Palette"),
       t(
         "palettePicker.description",
         "Preview an external .act palette on every sprite and animation frame.",

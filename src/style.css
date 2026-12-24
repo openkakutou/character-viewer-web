@@ -678,7 +678,6 @@ wuik-app-shell {
 .animation-player__export {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
   gap: var(--wuik-space-2);
 }
 
@@ -727,16 +726,19 @@ wuik-app-shell {
 }
 
 .sound-browser__count,
-.sound-browser__notice,
 .sound-browser__reading,
 .sound-browser__empty-search,
 .command-list__count,
-.command-list__notice,
 .command-list__remap,
 .command-list__empty-search {
   margin: 0;
   font-size: var(--wuik-font-size-sm);
   color: var(--wuik-color-text-muted);
+}
+
+.sound-browser__notice,
+.command-list__notice {
+  margin: 0;
 }
 
 .command-list__groups,
@@ -1144,4 +1146,42 @@ wuik-app-shell {
 /* No box with nothing in it when the note says there is no sound to list. */
 .sound-browser__groups:empty {
   display: none;
+}
+
+/* A name that opens what it names in another section (item 034). */
+.section-link {
+  color: var(--wuik-color-primary);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.section-link:focus-visible {
+  outline: var(--wuik-focus-ring-width, 2px) solid var(--wuik-color-focus);
+  outline-offset: 2px;
+  border-radius: var(--wuik-radius-control);
+}
+
+.command-list__playing-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wuik-space-1) var(--wuik-space-4);
+}
+
+.command-list__playing-row > * {
+  margin: 0;
+}
+
+.animation-player__export-status:empty {
+  display: none;
+}
+
+.animation-player__refs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--wuik-space-1) var(--wuik-space-4);
+  margin: 0;
+  font-size: var(--wuik-font-size-sm);
+  color: var(--wuik-color-text-muted);
 }

@@ -70,7 +70,12 @@ export interface SpriteGroup {
 /** A `.cns` state controller, stored as unevaluated trigger/parameter data. */
 export interface Controller {
   type: string;
+  /** Every trigger line, all groups joined: the conditions one after the other, whatever they are to each other. */
   triggers: string[];
+  /** A `.cns` controller's `triggerall` lines (all must hold); absent on a controller made from a `.zss` script. */
+  triggerAll?: string[];
+  /** A `.cns` controller's `trigger1`, `trigger2`... groups: the controller runs when every line of one group holds. Absent on a controller made from a `.zss` script, whose `triggers` are the conditions all around it. */
+  triggerGroups?: string[][];
   parameters: Record<string, string>;
 }
 
@@ -191,6 +196,8 @@ export interface CharacterData {
   scripts?: { file: string; error?: string }[];
   /** One entry per state file of the `.def`, set by the folder loader; absent on a character loaded some other way. */
   stateFileReports?: StateFileReport[];
+  /** Set by the folder input: the palette file (as the `.def` writes it) the character is drawn with before another is picked, `null` when the `.def` names none. */
+  defaultPalette?: string | null;
   /** File paths referenced by the `.def`'s `[Files]` section for player-color variants (e.g. "kfm1.act") — metadata only, this app never has their bytes since it only loads the 4 required files. See the palette picker (item 006). */
   palettes: string[];
   /** Path to this character's sprite sheet (`.sff`) file, as referenced in the `.def` `[Files]` section ("sprite") — metadata only, exactly as written there. */

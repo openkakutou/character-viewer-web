@@ -26,6 +26,14 @@ export default defineConfig({
       baseURL: `http://localhost:${DEV_SERVER_PORT}`,
       colorScheme: "dark",
     },
+    // A baseline fails from 2 pixels in 10,000; the toolbar's version has a
+    // fixed width in a screenshot, so a release moves nothing beside it.
+    expect: {
+      toHaveScreenshot: {
+        maxDiffPixelRatio: 0.0002,
+        stylePath: "./tests/visual/screenshot.css",
+      },
+    },
   }),
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {

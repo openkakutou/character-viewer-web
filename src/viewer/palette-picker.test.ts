@@ -142,7 +142,10 @@ describe("renderPalettePicker", () => {
     });
     const header = root.querySelector("wuik-section-header");
     expect(header?.getAttribute("heading")).toBe("Palette");
-    expect(header?.getAttribute("description")).toBe(
+    expect(header?.hasAttribute("description")).toBe(false);
+    expect(
+      header?.querySelector('wuik-help-hint[slot="help"]')?.textContent,
+    ).toBe(
       "Preview an external .act palette on every sprite and animation frame.",
     );
   });
@@ -572,6 +575,64 @@ describe("renderPalettePicker", () => {
       resetButton(root).click();
 
       expect(root.querySelectorAll(".palette-picker__swatch")).toHaveLength(0);
+    });
+  });
+  describe("the palette the character is drawn with before anyone picks one", () => {
+    function render(extra: Partial<CharacterData> = {}) {
+      const onPaletteChange = vi.fn();
+      const root = document.createElement("div");
+      const entry = folderEntry("kfm1.act", "kfm/colors/KFM1.act");
+      const readFileBytes = vi
+        .fn()
+        .mockResolvedValue(new Uint8Array(768).fill(7));
+      renderPalettePicker(
+        root,
+        fixtureCharacter({
+          palettes: ["colors/kfm1.act"],
+          defaultPalette: "colors/kfm1.act",
+          ...extra,
+        }),
+        sffBytes,
+        {
+          onPaletteChange,
+          readFileBytes,
+          resolveSpritePixels: vi.fn().mockResolvedValue([okPixels()]),
+          drawPixels: vi.fn(),
+          folderFiles: [entry],
+        },
+      );
+      return { root, onPaletteChange };
+    }
+
+    it("is applied everywhere at once, found in the folder", async () => {
+      const { root, onPaletteChange } = render();
+      await vi.waitFor(() => expect(onPaletteChange).toHaveBeenCalledTimes(1));
+      expect(onPaletteChange).toHaveBeenCalledWith(expect.any(Uint8Array));
+      expect(status(root).textContent).toContain("kfm1.act");
+    });
+
+    it("is what Reset goes back to, and Reset is off while it is the one in use", async () => {
+      const { root, onPaletteChange } = render();
+      await vi.waitFor(() => expect(onPaletteChange).toHaveBeenCalledTimes(1));
+      expect(resetButton(root).hasAttribute("disabled")).toBe(true);
+      pickFile(uploadInput(root), actFile("other.act"));
+      await vi.waitFor(() => expect(onPaletteChange).toHaveBeenCalledTimes(2));
+      expect(resetButton(root).hasAttribute("disabled")).toBe(false);
+      resetButton(root).click();
+      await vi.waitFor(() => expect(onPaletteChange).toHaveBeenCalledTimes(3));
+      expect(status(root).textContent).toContain("kfm1.act");
+    });
+
+    it("changes nothing when its file is not in the folder", async () => {
+      const onPaletteChange = vi.fn();
+      renderPalettePicker(
+        document.createElement("div"),
+        fixtureCharacter({ palettes: ["x.act"], defaultPalette: "x.act" }),
+        sffBytes,
+        { onPaletteChange, drawPixels: vi.fn(), folderFiles: [] },
+      );
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(onPaletteChange).not.toHaveBeenCalled();
     });
   });
 });

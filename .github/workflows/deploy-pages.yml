@@ -40,7 +40,7 @@ jobs:
       # — see this repo's own CLAUDE.md ("WASM dependency on character")
       # for where that pin lives.
       - name: Download character WASM release
-        run: npm run wasm:download -- v0.36.0
+        run: npm run wasm:download -- v0.36.1
 
       # The sound section decodes a sound through snd's own WASM build, a
       # separate module with its own wasm_exec.js: public/wasm/snd/. Pinned
@@ -108,7 +108,7 @@ jobs:
       # above — same reason: every surface this suite screenshots decodes a
       # real sprite through the same real WASM build at runtime.
       - name: Download character WASM release
-        run: npm run wasm:download -- v0.36.0
+        run: npm run wasm:download -- v0.36.1
 
       # The sound section decodes a sound through snd's own WASM build, a
       # separate module with its own wasm_exec.js: public/wasm/snd/. Pinned

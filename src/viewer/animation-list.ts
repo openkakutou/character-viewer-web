@@ -114,6 +114,11 @@ export interface AnimationListHandle {
   element: HTMLElement;
   /** Marks an animation chosen from outside and opens its group. */
   select(number: number): void;
+  /**
+   * `select`, then puts the row in sight and the focus on it, clearing a
+   * search that hides it. False when the list holds no such animation.
+   */
+  reveal(number: number): boolean;
   /** Writes every text again in the current language. */
   retranslate(): void;
 }
@@ -470,6 +475,24 @@ export function createAnimationList(
       selected = number;
       paintGroups();
       paintSelection();
+    },
+    reveal(number) {
+      const entry = entryByNumber.get(number);
+      if (entry === undefined) return false;
+      if (isSearching() && !entry.matched) {
+        query = "";
+        search.setAttribute("value", "");
+        manual.clear();
+        filter();
+      }
+      openWhenBrowsing.add(entry.groupId);
+      manual.set(entry.groupId, true);
+      selected = number;
+      paintGroups();
+      paintSelection();
+      entry.row.scrollIntoView?.({ block: "nearest" });
+      entry.row.shadowRoot?.querySelector("button")?.focus();
+      return true;
     },
     retranslate: paintTexts,
   };

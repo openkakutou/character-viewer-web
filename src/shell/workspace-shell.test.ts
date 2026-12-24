@@ -39,6 +39,11 @@ function clickRow(row: HTMLElement | null | undefined): void {
   row?.shadowRoot?.querySelector("button")?.click();
 }
 
+// A shell opens what the address names: no test leaves one behind for the next.
+beforeEach(() => {
+  window.history.replaceState(null, "", "/");
+});
+
 function character(): CharacterData {
   return {
     name: "Ryu",
@@ -259,6 +264,44 @@ describe("renderWorkspaceShell", () => {
     expect(root.querySelector(".sound-browser__notice")?.textContent).toBe(
       "This character has no sound file.",
     );
+  });
+
+  it("opens a state named in the Animation section in the Commands section, and Back returns to the link", async () => {
+    const root = document.createElement("div");
+    document.body.append(root);
+    window.history.replaceState(null, "", "/");
+    const withState = character();
+    const first = withState.stateDefs[0];
+    if (first === undefined) throw new Error("no state in the fixture");
+    first.controllers = [
+      { type: "ChangeAnim", triggers: [], parameters: { value: "0" } },
+    ];
+    renderWorkspaceShell(root, "0.1.0", withState, sffBytes);
+    await vi.advanceTimersByTimeAsync(0);
+    const tabs = root.querySelector("wuik-tabs") as HTMLElement & {
+      selectedIndex: number;
+    };
+    (await tabButton(root, 3)).click();
+    expect(window.location.hash).toBe("#animation");
+
+    const link = root.querySelector<HTMLElement>(
+      '.animation-player__states a[href="#commands/0"]',
+    );
+    expect(link).not.toBeNull();
+    link?.click();
+    expect(tabs.selectedIndex).toBe(5);
+    expect(window.location.hash).toBe("#commands/0");
+    expect(
+      root.querySelector(".command-list__trigger")?.hasAttribute("selected"),
+    ).toBe(true);
+
+    window.history.back();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(tabs.selectedIndex).toBe(3);
+    expect(window.location.hash).toBe("#animation");
+    expect(document.activeElement).toBe(link);
+    root.remove();
+    window.history.replaceState(null, "", "/");
   });
 
   it("lands on Characteristics by default, with its content visible and every other section already mounted but hidden", () => {

@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-24
+
+### Added
+
+- Links between sections: a state named in Animation, Sounds or Commands, a sound named in Commands, and the sprite shown in Animation open the section on it, chosen and in sight. Back (the browser's, or Alt+Left) returns to where you were, with the link focused; the address says where you are (`#sounds/11,1`, `#commands/200`). A name with nothing behind it (a state not in the files, a common sound) stays plain text.
+- A switch "play the sounds" on Commands and Animation, off by default: a move or an animation plays the sounds its `PlaySnd` puts at a plain time or frame of the state (`Time = 3`, `AnimElem = 2`), at the Sounds section's volume. Sounds that depend on a condition or an expression are not played, and a line says how many.
+
+### Fixed
+
+- A character is drawn with the palette its `.def` gives first, as Ikemen GO does, not with the sheet's own: Blanka (SFA) sprite 4301,1 was a black silhouette and is now green. The Palette section shows it as the active palette and Reset returns to it; the Animation, In-game preview and Commands sections use it too.
+
+### Changed
+
+- Each section's title and its explanation are on one line, the explanation in a help hint: the picture is larger (at 1440 by 900, Sprites 885 by 657 before, 885 by 681 after).
+- Moved to web-ui-kit 0.27 and to `character` v0.36.1, which reads sprite sheets of version 1 as Ikemen GO does: a sprite that links to another shows that one, where it showed another picture or an error (Mai (2002) 190,0 was a standing pose and is now the 77 by 91 pose of Ikemen GO; 74,029 sprites of 394 characters of the collection were wrong).
+- A reason with nothing to list in Sounds and Commands is an empty-state notice, and the reading of a large `.snd` and the loading of a folder show a progress bar.
+- The visual tests fail from 2 pixels in 10,000 (was the kit's default), and the toolbar's version has a fixed width in a screenshot.
+
 ## [0.24.0] - 2026-12-24
 
 ### Added
@@ -199,7 +217,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Added the internal bridge that loads a character's data (name, animations, sprites, combat states) from `.def`/`.air`/`.sff`/`.cns` files via the `character` WebAssembly module, laying the groundwork for the viewer's upcoming screens.
 - Adopted the org's shared `web-ui-kit` design system: the app now uses its standard layout frame (toolbar + main content area) and design tokens, so upcoming screens will look and behave consistently with the rest of the OpenKakutou tools.
 
-[Unreleased]: https://github.com/openkakutou/character-viewer-web/compare/v0.24.0...HEAD
+[Unreleased]: https://github.com/openkakutou/character-viewer-web/compare/v0.25.0...HEAD
+[0.25.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.21.0...v0.22.0

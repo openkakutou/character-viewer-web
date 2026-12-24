@@ -154,9 +154,10 @@ describe("renderSpriteBrowser", () => {
 
     const header = root.querySelector("wuik-section-header");
     expect(header?.getAttribute("heading")).toBe("Sprites (3)");
-    expect(header?.getAttribute("description")).toBe(
-      "Browse every sprite of the .sff sheet, one group at a time.",
-    );
+    expect(header?.hasAttribute("description")).toBe(false);
+    expect(
+      header?.querySelector('wuik-help-hint[slot="help"]')?.textContent,
+    ).toBe("Browse every sprite of the .sff sheet, one group at a time.");
     expect(
       root.querySelector(".sprite-browser__preview-status")?.textContent,
     ).toBe("Select a sprite to preview it.");
@@ -496,5 +497,47 @@ describe("renderSpriteBrowser", () => {
 
       expect(root.querySelectorAll(".info-tooltip")).toHaveLength(1);
     });
+  });
+  it("is told a sprite to show: it opens its group, chooses the sprite and says which it is", () => {
+    const root = document.createElement("div");
+    const handle = renderSpriteBrowser(root, characterWithSprites(), sffBytes, {
+      resolveSpritePixels: vi.fn(async () => [
+        { ok: true as const, pixels: new Uint8Array(4), width: 1, height: 1 },
+      ]),
+      drawPixels: vi.fn(),
+    });
+    expect(handle.hasSprite(1, 0)).toBe(true);
+    expect(handle.hasSprite(1, 5)).toBe(false);
+    expect(root.querySelectorAll(".sprite-browser__sprite")).toHaveLength(0);
+
+    expect(handle.showSprite(1, 0)).toBe(true);
+    const rows = root.querySelectorAll(".sprite-browser__sprite");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.hasAttribute("selected")).toBe(true);
+    expect(
+      rows[0]?.closest(".sprite-browser__sprites")?.hasAttribute("hidden"),
+    ).toBe(false);
+    expect(
+      root
+        .querySelectorAll(".sprite-browser__group-toggle")[1]
+        ?.hasAttribute("expanded"),
+    ).toBe(true);
+    expect(handle.showSprite(1, 5)).toBe(false);
+  });
+
+  it("keeps working with a group already open: the sprite is chosen, no row made twice", () => {
+    const root = document.createElement("div");
+    const handle = renderSpriteBrowser(root, characterWithSprites(), sffBytes, {
+      resolveSpritePixels: vi.fn(async () => [
+        { ok: true as const, pixels: new Uint8Array(4), width: 1, height: 1 },
+      ]),
+      drawPixels: vi.fn(),
+    });
+    clickGroupRow(root, 0);
+    handle.showSprite(0, 1);
+    expect(root.querySelectorAll(".sprite-browser__sprite")).toHaveLength(2);
+    expect(
+      root.querySelector(".sprite-browser__sprite[selected]")?.textContent,
+    ).toContain("0, 1");
   });
 });

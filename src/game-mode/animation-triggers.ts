@@ -1,4 +1,5 @@
 import { onLocaleChange, t } from "../i18n/i18n.ts";
+import { setSectionHeader } from "../shell/section-header.ts";
 import { composeAnimationBox } from "../viewer/animation-box.ts";
 import type { AnimationBox } from "../viewer/animation-box.ts";
 import {
@@ -60,10 +61,13 @@ export interface AnimationTriggersOptions {
 export interface AnimationTriggersHandle {
   /** Stops playback at the current frame, a no-op if nothing is playing. */
   pause(): void;
+  /** The palette (an `.act` file's bytes, or `null` for each sprite's own) the frames decoded from now on are drawn with. */
+  setPaletteOverride(overridePaletteBytes: Uint8Array | null): void;
 }
 
 const noopHandle: AnimationTriggersHandle = {
   pause() {},
+  setPaletteOverride() {},
 };
 
 /**
@@ -101,6 +105,7 @@ export function renderAnimationTriggers(
   // reassigned before the closure runs.
   const sffBytesNonNull: Uint8Array = sffBytes;
 
+  let activeOverride: Uint8Array | null = null;
   const resolvePixels =
     options.resolveSpritePixels ?? defaultResolveSpritePixels;
   const drawPixels = options.drawPixels ?? defaultDrawStagePixels;
@@ -110,12 +115,9 @@ export function renderAnimationTriggers(
 
   const header = document.createElement("wuik-section-header");
   header.className = "animation-triggers__header";
-  header.setAttribute(
-    "heading",
+  setSectionHeader(
+    header,
     t("animationTriggers.heading", "In-game preview"),
-  );
-  header.setAttribute(
-    "description",
     t(
       "animationTriggers.description",
       "Click an animation to play it in a loop, click it again to stop.",
@@ -247,7 +249,7 @@ export function renderAnimationTriggers(
     resolvePixels(
       sffBytesNonNull,
       [[frame.group, frame.image]],
-      null,
+      activeOverride,
       options.bridgeOptions,
     )
       .then(([result]) => {
@@ -398,12 +400,9 @@ export function renderAnimationTriggers(
   // place — the active animation/button selection and an in-flight decode
   // are untouched.
   currentUnsubscribeLocaleChange = onLocaleChange(() => {
-    header.setAttribute(
-      "heading",
+    setSectionHeader(
+      header,
       t("animationTriggers.heading", "In-game preview"),
-    );
-    header.setAttribute(
-      "description",
       t(
         "animationTriggers.description",
         "Click an animation to play it in a loop, click it again to stop.",
@@ -433,5 +432,8 @@ export function renderAnimationTriggers(
 
   return {
     pause: stopPlayback,
+    setPaletteOverride(overridePaletteBytes) {
+      activeOverride = overridePaletteBytes;
+    },
   };
 }

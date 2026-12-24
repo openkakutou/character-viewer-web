@@ -37,6 +37,7 @@ import type { GatheredFile } from "../input/folder-entries.ts";
 import { renderBeginnerModeToggle } from "../preferences/beginner-mode-toggle.ts";
 import { renderSoundBrowser } from "../sounds/sound-browser.ts";
 import type { SoundBrowserHandle } from "../sounds/sound-browser.ts";
+import type { SoundEffects } from "../sounds/sound-cues.ts";
 import type { SoundDecoderOptions } from "../sounds/sound-decoder.ts";
 import { renderAnimationPlayer } from "../viewer/animation-player.ts";
 import type { AnimationPlayerHandle } from "../viewer/animation-player.ts";
@@ -46,6 +47,8 @@ import { renderSpriteBrowser } from "../viewer/sprite-browser.ts";
 import type { SpriteBrowserHandle } from "../viewer/sprite-browser.ts";
 import type { CharacterData } from "../wasm/types.ts";
 import { createLocaleSwitcher, createThemeSwitch } from "./chrome-controls.ts";
+import { type NavTarget, SECTION_IDS, type SectionId } from "./navigation.ts";
+import { createSectionRouter } from "./section-router.ts";
 
 // The app's own brand name -- a proper noun, deliberately never translated
 // (see .vibe/decisions/019-i18n-integration-approach.md).
@@ -172,6 +175,8 @@ let currentUnsubscribeLocaleChange: (() => void) | undefined;
 let currentStopFollowingViewport: (() => void) | undefined;
 /** Same shape, for the theme switch's own listeners. */
 let currentDestroyChromeControls: (() => void) | undefined;
+/** Same shape, for the history listener of the links between sections. */
+let currentStopRouter: (() => void) | undefined;
 
 /**
  * Renders the workspace shell into `root`, replacing its previous content.
@@ -192,6 +197,8 @@ export function renderWorkspaceShell(
   currentStopFollowingViewport = undefined;
   currentDestroyChromeControls?.();
   currentDestroyChromeControls = undefined;
+  currentStopRouter?.();
+  currentStopRouter = undefined;
   root.replaceChildren();
 
   const shell = document.createElement("wuik-app-shell");
@@ -401,6 +408,70 @@ export function renderWorkspaceShell(
   // one this function was first called with.
   let currentCharacter = character;
 
+  // The links between sections (item 034): a name in one section opens what
+  // it names in another, through the history, so that Back returns.
+  const containers: Record<SectionId, HTMLElement> = {
+    characteristics: characteristics.container,
+    palette: palette.container,
+    sprites: sprites.container,
+    animation: animation.container,
+    inGamePreview: inGamePreview.container,
+    commands: commands.container,
+    sounds: sounds.container,
+  };
+
+  function hasTarget(target: NavTarget): boolean {
+    switch (target.section) {
+      case "animation":
+        return handles?.animationPlayer.hasAnimation(target.number) ?? false;
+      case "sounds":
+        return (
+          handles?.soundBrowser.hasSound(target.group, target.sample) ?? false
+        );
+      case "commands":
+        return handles?.commandList.hasState(target.state) ?? false;
+      case "sprites":
+        return (
+          handles?.spriteBrowser.hasSprite(target.group, target.image) ?? false
+        );
+    }
+  }
+
+  function showTarget(target: NavTarget): void {
+    switch (target.section) {
+      case "animation":
+        handles?.animationPlayer.showAnimation(target.number);
+        return;
+      case "sounds":
+        handles?.soundBrowser.showSound(target.group, target.sample);
+        return;
+      case "commands":
+        handles?.commandList.showState(target.state);
+        return;
+      case "sprites":
+        handles?.spriteBrowser.showSprite(target.group, target.image);
+        return;
+    }
+  }
+
+  const router = createSectionRouter({
+    selectSection: (id) => tabs.select(SECTION_IDS.indexOf(id)),
+    currentSection: () => SECTION_IDS[tabs.selectedIndex] ?? "characteristics",
+    section: (id) => ({
+      root: containers[id],
+      has: hasTarget,
+      show: showTarget,
+    }),
+  });
+  currentStopRouter = router.stop;
+  const navigation = router.navigation;
+
+  // The sounds of the character, for the sections that play them with an animation.
+  const soundEffects: SoundEffects = {
+    play: (group, sample) => handles?.soundBrowser.playEffect(group, sample),
+    hasSounds: () => handles?.soundBrowser.hasSounds() ?? false,
+  };
+
   /**
    * (Re)renders every section's own content into its already-existing
    * container for `character`/`sffBytes`, pausing whichever previous
@@ -438,7 +509,7 @@ export function renderWorkspaceShell(
       animation.container,
       nextCharacter,
       nextSffBytes,
-      { bridgeOptions: options.bridgeOptions },
+      { bridgeOptions: options.bridgeOptions, navigation, soundEffects },
     );
     const animationTriggers = renderAnimationTriggers(
       inGamePreview.container,
@@ -450,13 +521,17 @@ export function renderWorkspaceShell(
       commands.container,
       nextCharacter,
       nextSffBytes,
-      { bridgeOptions: options.bridgeOptions },
+      { bridgeOptions: options.bridgeOptions, navigation, soundEffects },
     );
     const soundBrowser = renderSoundBrowser(
       sounds.container,
       nextCharacter,
       nextFolderFiles,
-      { soundDecoderOptions: options.soundDecoderOptions },
+      {
+        soundDecoderOptions: options.soundDecoderOptions,
+        navigation,
+        onListed: () => router.changed(),
+      },
     );
     renderPalettePicker(palette.container, nextCharacter, nextSffBytes, {
       bridgeOptions: options.bridgeOptions,
@@ -464,6 +539,8 @@ export function renderWorkspaceShell(
       onPaletteChange: (overridePaletteBytes) => {
         spriteBrowser.setPaletteOverride(overridePaletteBytes);
         animationPlayer.setPaletteOverride(overridePaletteBytes);
+        animationTriggers.setPaletteOverride(overridePaletteBytes);
+        commandList.setPaletteOverride(overridePaletteBytes);
       },
     });
 
@@ -474,6 +551,8 @@ export function renderWorkspaceShell(
       commandList,
       soundBrowser,
     };
+    // The sections drew their names before the handles that tell what can be opened existed.
+    router.changed();
   }
 
   loadCharacterIntoSections(character, sffBytes, options.folderFiles ?? []);
@@ -551,12 +630,17 @@ export function renderWorkspaceShell(
   tabs.addEventListener("wuik-tab-change", (event) => {
     const detail = (event as CustomEvent<TabChangeDetail>).detail;
     if (detail.trigger === "activation") focusSectionHeading(detail.panel);
+    // A section chosen by hand is the address; one opened by a link has its own entry.
+    const id = SECTION_IDS[detail.index];
+    if (detail.trigger !== "api" && id !== undefined) router.sectionChanged(id);
   });
 
   // Characteristics starts selected (never transitions through a `hidden`
   // mutation itself, so the observer above never fires for it on mount) —
   // its own initial focus move is done explicitly here instead.
   focusSectionHeading(characteristics.panel);
+  // What the address names, once `<wuik-tabs>` has built its tabs.
+  setTimeout(() => router.start(), 0);
 
   const allPanels = [
     characteristics,

@@ -26,11 +26,13 @@ function readPiece(blob: Blob): Promise<ArrayBuffer> {
 export async function readFileChunked(
   file: File,
   pieceSize = PIECE_SIZE,
+  onProgress?: (done: number, total: number) => void,
 ): Promise<Uint8Array> {
   const bytes = new Uint8Array(file.size);
   for (let offset = 0; offset < file.size; offset += pieceSize) {
     const piece = await readPiece(file.slice(offset, offset + pieceSize));
     bytes.set(new Uint8Array(piece), offset);
+    onProgress?.(Math.min(offset + pieceSize, file.size), file.size);
   }
   return bytes;
 }

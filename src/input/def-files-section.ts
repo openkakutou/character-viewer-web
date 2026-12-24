@@ -124,3 +124,49 @@ export function parseDefStateFiles(defText: string): StateFileEntry[] {
   if (common !== null) entries.push(common);
   return entries;
 }
+
+const PALETTE_KEY = /^pal(\d+)$/;
+
+/**
+ * The palette file a character is drawn with before anyone picks another, as
+ * Ikemen GO gives it to the player one slot: the first number of the `.def`'s
+ * `pal.defaults` (`[Info]`; the engine reads it as a list of numbers, at
+ * least `{1}`: system.go l.5589, script.go l.3446), and when no `pal<N>` of
+ * that number is named, the lowest numbered one (char.go l.4888-4906, "roll
+ * over to the first available one"). `null` when the `.def` names none. The
+ * pal keys may come in any order in the file.
+ */
+export function defaultPaletteFile(defText: string): string | null {
+  const byNumber = new Map<number, string>();
+  let wanted = 1;
+  let section = "";
+
+  for (const rawLine of defText.split(/\r\n|\r|\n/)) {
+    const line = rawLine.trim();
+    const sectionMatch = line.match(/^\[([^\]]*)\]/);
+    if (sectionMatch) {
+      section = sectionMatch[1].trim().toLowerCase();
+      continue;
+    }
+    const separatorIndex = line.indexOf("=");
+    if (separatorIndex === -1) continue;
+    const key = line.slice(0, separatorIndex).trim().toLowerCase();
+    const value = (line.slice(separatorIndex + 1).split(";")[0] ?? "").trim();
+
+    if (section === "info" && key === "pal.defaults") {
+      const first = Number.parseInt(value.split(",")[0] ?? "", 10);
+      if (Number.isInteger(first) && first >= 1) wanted = first;
+      continue;
+    }
+    if (section !== "files" || value === "") continue;
+    const match = key.match(PALETTE_KEY);
+    if (match === null) continue;
+    const number = Number(match[1]);
+    if (!byNumber.has(number)) byNumber.set(number, value);
+  }
+
+  const exact = byNumber.get(wanted);
+  if (exact !== undefined) return exact;
+  const lowest = Math.min(...byNumber.keys());
+  return byNumber.get(lowest) ?? null;
+}

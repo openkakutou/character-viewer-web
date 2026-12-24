@@ -38,3 +38,7 @@ A `<wuik-section-header>` ("Sounds", one sentence), then two columns (stacked un
 - The list is one tab stop (arrows, Home, End, type-ahead on the group); Down from the search field reaches the first match.
 - Search: every word typed must start the group, the sample, a state number that plays the sound, "state", "unused", "undecodable" or a word of the reason.
 - The volume (0 to 100) is kept in `localStorage`.
+
+## Links and progress (item 034)
+
+"Played by states …" names the states as links to Commands. The reading of a large `.snd` shows a progress bar (by pieces), and a reason with nothing to list is a `<wuik-empty-state>` with the reason as its text.

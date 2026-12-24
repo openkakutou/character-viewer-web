@@ -274,6 +274,27 @@ describe("loadCharacterFromChosenDef / loadCharacterFromFolderFiles", () => {
     ]);
   });
 
+  it("tells which palette file the character is drawn with by default, and none when the .def names none", async () => {
+    const files = [
+      ...completeFolder().slice(1),
+      gathered(
+        "ryu/ryu.def",
+        `${defText()}pal3 = c.act\npal2 = b.act\n[Info]\npal.defaults = 3\n`,
+      ),
+    ];
+    const withPalettes = await loadCharacterFromFolderFiles(files, testOptions);
+    expect(withPalettes.status).toBe("success");
+    if (withPalettes.status !== "success") throw new Error("expected success");
+    expect(withPalettes.character.defaultPalette).toBe("c.act");
+
+    const without = await loadCharacterFromFolderFiles(
+      completeFolder(),
+      testOptions,
+    );
+    if (without.status !== "success") throw new Error("expected success");
+    expect(without.character.defaultPalette).toBeNull();
+  });
+
   it("reports no state file for a .def that names none", async () => {
     const result = await loadCharacterFromFolderFiles(
       completeFolder(),

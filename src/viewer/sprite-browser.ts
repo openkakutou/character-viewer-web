@@ -1,3 +1,5 @@
+import { onLocaleChange, t } from "../i18n/i18n.ts";
+import { createInfoTooltip } from "../preferences/info-tooltip.ts";
 // The sprite browser (backlog item 005): browse every sprite group/image of
 // a loaded character and see its actual decoded pixels. Sprite pixel data
 // is never part of `CharacterData` (metadata only — see wasm/types.ts), so
@@ -9,8 +11,7 @@
 // installable when this screen first shipped, so it used a local
 // scale-to-fit instead (.vibe/decisions/007, now superseded). The animation
 // player and the two game-mode stages use the same viewport.
-import { onLocaleChange, t } from "../i18n/i18n.ts";
-import { createInfoTooltip } from "../preferences/info-tooltip.ts";
+import { setSectionHeader } from "../shell/section-header.ts";
 import {
   type SpritePixelResult,
   type WasmBridgeOptions,
@@ -67,9 +68,17 @@ export interface SpriteBrowserOptions {
 export interface SpriteBrowserHandle {
   /** Re-resolves the currently selected sprite (if any) with `overridePaletteBytes`, and applies it to every future selection until changed again. */
   setPaletteOverride(overridePaletteBytes: Uint8Array | null): void;
+  /** Whether the sheet holds this sprite. */
+  hasSprite(group: number, image: number): boolean;
+  /** Opens a sprite's group, chooses it and puts it in sight; false if the sheet has none. */
+  showSprite(group: number, image: number): boolean;
 }
 
-const noopHandle: SpriteBrowserHandle = { setPaletteOverride() {} };
+const noopHandle: SpriteBrowserHandle = {
+  setPaletteOverride() {},
+  hasSprite: () => false,
+  showSprite: () => false,
+};
 
 /**
  * `renderSpriteBrowser` is only ever really invoked once per session, but
@@ -123,14 +132,11 @@ export function renderSpriteBrowser(
 
   const header = document.createElement("wuik-section-header");
   header.className = "sprite-browser__header";
-  header.setAttribute(
-    "heading",
+  setSectionHeader(
+    header,
     t("spriteBrowser.heading", "Sprites ({{count}})", {
       count: String(totalSpriteCount),
     }),
-  );
-  header.setAttribute(
-    "description",
     t(
       "spriteBrowser.description",
       "Browse every sprite of the .sff sheet, one group at a time.",
@@ -242,6 +248,27 @@ export function renderSpriteBrowser(
     });
   }
 
+  /** What opens a group, by the group's index: set where each group is made. */
+  const expanders = new Map<number, () => void>();
+  const rowsBySprite = new Map<string, HTMLElement>();
+
+  const sheet = character.sprites;
+
+  function findSprite(
+    group: number,
+    image: number,
+  ): { sprite: Sprite; groupIndex: number } | undefined {
+    for (const sheetGroup of sheet) {
+      const sprite = sheetGroup.sprites.find(
+        (candidate) => candidate.group === group && candidate.image === image,
+      );
+      if (sprite !== undefined) {
+        return { sprite, groupIndex: sheetGroup.index };
+      }
+    }
+    return undefined;
+  }
+
   const groupToggles: Array<{
     toggle: HTMLElement;
     index: number;
@@ -271,14 +298,27 @@ export function renderSpriteBrowser(
     spriteList.hidden = true;
 
     let mounted = false;
-    toggle.addEventListener("wuik-toggle", (event) => {
-      const expanded = (event as CustomEvent<{ expanded: boolean }>).detail
-        .expanded;
+    function setExpanded(expanded: boolean): void {
       spriteList.hidden = !expanded;
       if (expanded && !mounted) {
         mounted = true;
-        mountSprites(group, spriteList, selectSprite);
+        const rows = mountSprites(group, spriteList, selectSprite);
+        group.sprites.forEach((sprite, index) => {
+          const row = rows[index];
+          if (row !== undefined) {
+            rowsBySprite.set(`${sprite.group},${sprite.image}`, row);
+          }
+        });
       }
+    }
+    toggle.addEventListener("wuik-toggle", (event) => {
+      setExpanded(
+        (event as CustomEvent<{ expanded: boolean }>).detail.expanded,
+      );
+    });
+    expanders.set(group.index, () => {
+      toggle.setAttribute("expanded", "");
+      setExpanded(true);
     });
 
     groupEl.append(toggle, spriteList);
@@ -294,14 +334,11 @@ export function renderSpriteBrowser(
   // module's own translatable "Loading…" text) retranslate in place —
   // expanded/selected state and an in-flight decode are untouched.
   currentUnsubscribeLocaleChange = onLocaleChange(() => {
-    header.setAttribute(
-      "heading",
+    setSectionHeader(
+      header,
       t("spriteBrowser.heading", "Sprites ({{count}})", {
         count: String(totalSpriteCount),
       }),
-    );
-    header.setAttribute(
-      "description",
       t(
         "spriteBrowser.description",
         "Browse every sprite of the .sff sheet, one group at a time.",
@@ -337,6 +374,20 @@ export function renderSpriteBrowser(
       activeOverride = overridePaletteBytes;
       if (lastSelected) selectSprite(lastSelected.sprite, lastSelected.row);
     },
+    hasSprite(group, image) {
+      return findSprite(group, image) !== undefined;
+    },
+    showSprite(group, image) {
+      const sprite = findSprite(group, image);
+      if (sprite === undefined) return false;
+      expanders.get(sprite.groupIndex)?.();
+      const row = rowsBySprite.get(`${group},${image}`);
+      if (row === undefined) return false;
+      selectSprite(sprite.sprite, row);
+      row.scrollIntoView?.({ block: "nearest" });
+      row.shadowRoot?.querySelector("button")?.focus();
+      return true;
+    },
   };
 }
 
@@ -344,12 +395,15 @@ function mountSprites(
   group: SpriteGroup,
   container: HTMLElement,
   onSelect: (sprite: Sprite, row: HTMLElement) => void,
-): void {
+): HTMLElement[] {
+  const rows: HTMLElement[] = [];
   for (const sprite of group.sprites) {
     const row = document.createElement("wuik-list-row");
     row.className = "sprite-browser__sprite";
     row.textContent = `${sprite.group}, ${sprite.image} — ${sprite.width}×${sprite.height}`;
     row.addEventListener("click", () => onSelect(sprite, row));
     container.appendChild(row);
+    rows.push(row);
   }
+  return rows;
 }
