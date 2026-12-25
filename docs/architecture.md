@@ -24,7 +24,9 @@ flowchart LR
     export --> wasm
     gamemode --> wasm
     gamemode --> viewer
-    wasm -.->|fetch + WebAssembly.instantiate| module["character.wasm\n(public/wasm/, gitignored)"]
+    gamemode --> text["character-text\n(src/character-text/)"]
+    viewer --> text
+    wasm -.->|worker, fetch + WebAssembly.instantiate| module["character.wasm\n(public/wasm/, gitignored)"]
     scripts["scripts\n(scripts/download-wasm.mjs)"] -.->|fetches at dev-setup time| module
     app --> i18n["i18n\n(src/i18n/)"]
     shell --> i18n
@@ -210,22 +212,31 @@ flowchart LR
   so it can never be clipped by a section's own internal scrollbar.
   `beginner-mode-toggle.ts` renders the checkbox+label+hint mounted once
   inside `shell`'s Preferences dialog.
+- **`character-text`** (`src/character-text/`) — what the text of a
+  character's states says without running it: the damage of each attack and
+  why one never comes, where a state goes, what a command leads to (a variable
+  it sets is followed), and which attack can be cancelled into which. Pure
+  functions of the character's data, used by Commands, the In-game preview and
+  the list of moves — see `.vibe/decisions/038-what-a-move-does-read-from-the-text.md`.
 - **`wasm`** (`src/wasm/`) — the bridge to the `character` WebAssembly
-  module. `bridge.ts` loads `wasm_exec.js` and instantiates `character.wasm`
-  client-side (both fetched from `public/wasm/`, which is gitignored — see
-  "WebAssembly dependency" below), then exposes a typed `loadCharacter(...)`
-  wrapper around the module's `OpenKakutouCharacter.load` global, plus a
-  `resolveSpritePixels(...)` wrapper around `OpenKakutouCharacter.resolveSprites`
-  for decoding a specific sprite's actual on-screen pixels on demand — never
-  part of `loadCharacter`'s own JSON contract, which only ever carries
-  sprite metadata. `loadCharacter` asks the module for a character without
-  the controllers of its states (`StateDef.controllerCount` says how many
-  there are, `controllers` is empty); `loadControllers(character)` reads them,
-  once, when a section that needs them is first opened (decision 036), and
-  `resolveSpritePixels` sends the calls of one tick that name the same sheet
-  and palette as one. `types.ts` is the TypeScript mirror of the module's JSON
-  contract (`CharacterData` and its nested shapes) — pure data types, no
-  parsing logic.
+  module, which runs in a worker so that the page answers while a character is
+  read. `character-module.ts` is the message interface (a function of the
+  library by its name, its arguments, its answer) and the implementation that
+  loads `wasm_exec.js` and `character.wasm` (both fetched from `public/wasm/`,
+  which is gitignored — see "WebAssembly dependency" below) where it runs;
+  `character-worker.ts` runs it in a worker and `worker-module.ts` talks to
+  that; under jsdom, which has no worker, the tests use the first directly —
+  see `.vibe/decisions/037-the-module-runs-in-a-worker-and-keeps-the-sheet.md`.
+  `bridge.ts` gives the typed calls. `loadCharacter` hands the `.sff` over to
+  the module, which keeps it, and returns a `SpriteSheet` number that
+  `resolveSpritePixels` decodes from and `closeSheet` frees. It asks for a
+  character without the controllers of its states (`StateDef.controllerCount`
+  says how many there are, `controllers` is empty); `loadControllers(character)`
+  reads them from the state files alone, once, when a section that needs them
+  is first opened, and `resolveSpritePixels` sends the calls of one tick that
+  name the same sheet and palette as one. `types.ts` is the TypeScript mirror of
+  the module's JSON contract (`CharacterData` and its nested shapes) — pure data
+  types, no parsing logic.
 - **`scripts`** (`scripts/download-wasm.mjs`) — dev-only tooling, not part
   of the shipped app bundle. Fetches a pinned `character` release's
   `character.wasm` + `wasm_exec.js` into `public/wasm/` so contributors
@@ -275,21 +286,21 @@ and under the test suite's jsdom environment (`.vibe/decisions/002-wasm-bridge-l
    unreadable file, or the WASM module's own parse error) back to the
    caller — never a thrown exception at any layer.
 5. On success, `shell` replaces the launch screen entirely with the
-   workspace shell, passing the loaded `CharacterData` — and the raw
-   `.sff` bytes just read, threaded through unchanged (see
-   `.vibe/decisions/006-sff-bytes-threaded-through-load-result-for-on-demand-pixel-decode.md`)
+   workspace shell, passing the loaded `CharacterData` — and its sprite
+   sheet, open in the module (see
+   `.vibe/decisions/037-the-module-runs-in-a-worker-and-keeps-the-sheet.md`)
    — to every `viewer` section's own render function plus both of
    `game-mode`'s sections (In-game preview, Commands), all mounted at
    once inside their `<wuik-tab-panel>`.
    Only Characteristics starts visible; the rest wait behind the sidebar.
    A section that reads the controllers of the states (Animation, In-game
    preview, Commands, Checks) first has them read by `wasm.loadControllers`
-   (one more `load`, with the controllers), and shows "Reading the states…"
+   (`loadStates`, the state files alone), and shows "Reading the states…"
    meanwhile; the Sounds list says which states play a sound once they are read.
    Reloading the page starts over from step 1 — session state (loaded
    character, active section) is not persisted across a reload.
 6. Selecting a sprite in the sprite browser is a separate, later
-   round trip: it calls `wasm.resolveSpritePixels` with the `.sff` bytes
+   round trip: it calls `wasm.resolveSpritePixels` with the sheet
    from step 5 and just that one sprite's `(group, image)`, decoding pixels
    only for the sprite actually selected. A slower response for an
    already-superseded selection is discarded rather than overwriting a

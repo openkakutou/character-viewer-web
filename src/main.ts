@@ -30,8 +30,8 @@ export function renderApp(
   options: RenderAppOptions = {},
 ): void {
   renderLaunchScreen(root, {
-    onLoaded: (character, sffBytes, folderFiles) => {
-      renderWorkspaceShell(root, version, character, sffBytes, {
+    onLoaded: (character, sheet, folderFiles) => {
+      renderWorkspaceShell(root, version, character, sheet, {
         bridgeOptions: options.bridgeOptions,
         folderFiles,
       });

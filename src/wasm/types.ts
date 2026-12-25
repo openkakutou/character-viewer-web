@@ -73,12 +73,10 @@ export interface SpriteGroup {
 /** A `.cns` state controller, stored as unevaluated trigger/parameter data. */
 export interface Controller {
   type: string;
-  /** Every trigger line, all groups joined: the conditions one after the other, whatever they are to each other. */
+  /** Every trigger line, in the order of the file: what each is to the others is `conditionsOf`'s (trigger-conditions.ts). */
   triggers: string[];
-  /** A `.cns` controller's `triggerall` lines (all must hold); absent on a controller made from a `.zss` script. */
-  triggerAll?: string[];
-  /** A `.cns` controller's `trigger1`, `trigger2`... groups: the controller runs when every line of one group holds. Absent on a controller made from a `.zss` script, whose `triggers` are the conditions all around it. */
-  triggerGroups?: string[][];
+  /** What each line of `triggers` is in a `.cns` or `.cmd`: 0 a `triggerall`, N a `triggerN`, -1 a name the engine does not read. Absent on a controller made from a `.zss` script, whose `triggers` are the conditions all around it. */
+  triggerNumbers?: number[];
   parameters: Record<string, string>;
 }
 
@@ -228,13 +226,3 @@ export interface CharacterData {
   /** Additional state definition (`.st`) file paths beyond `constantsFile`, as referenced in the `.def` `[Files]` section ("st", "st1", "st2", ...), in file order — metadata only. */
   stateFiles: string[];
 }
-
-/**
- * Result of the typed bridge wrapper: exactly one of `character`/`error` is
- * ever meaningful, mirroring the WASM module's own `{character, error}`
- * contract one level up in TypeScript, as a discriminated union instead of
- * a thrown exception.
- */
-export type CharacterResult =
-  | { ok: true; character: CharacterData }
-  | { ok: false; error: string };

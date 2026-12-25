@@ -158,7 +158,7 @@ describe("compositeFrameRgba", () => {
   });
 });
 
-const sffBytes = new Uint8Array([9, 9, 9]);
+const sheet = 1;
 
 function okResult(
   width: number,
@@ -180,7 +180,7 @@ function okResult(
 describe("encodeAnimationGif", () => {
   it("errors on an animation with no frames instead of producing an empty file", async () => {
     const anim: Animation = { number: 0, frames: [], loopStart: 0 };
-    const result = await encodeAnimationGif(sffBytes, character(), anim, null);
+    const result = await encodeAnimationGif(sheet, character(), anim, null);
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.error).toMatch(/no frames/i);
@@ -195,7 +195,7 @@ describe("encodeAnimationGif", () => {
     };
     const resolveSpritePixels = vi.fn(async () => [okResult(4, 4)]);
     const result = await encodeAnimationGif(
-      sffBytes,
+      sheet,
       character({
         sprites: [{ index: 0, sprites: [sprite({ width: 4, height: 4 })] }],
       }),
@@ -228,7 +228,7 @@ describe("encodeAnimationGif", () => {
       loopStart: 0,
     };
     const result = await encodeAnimationGif(
-      sffBytes,
+      sheet,
       character({
         sprites: [
           {
@@ -256,7 +256,7 @@ describe("encodeAnimationGif", () => {
       loopStart: 0,
     };
     const result = await encodeAnimationGif(
-      sffBytes,
+      sheet,
       character({
         sprites: [
           {
@@ -289,7 +289,7 @@ describe("encodeAnimationGif", () => {
       requests.map(() => okResult(2, 2)),
     );
     await encodeAnimationGif(
-      sffBytes,
+      sheet,
       character({
         sprites: [{ index: 0, sprites: [sprite({ width: 2, height: 2 })] }],
       }),
@@ -307,7 +307,7 @@ describe("encodeAnimationGif", () => {
     const resolveSpritePixels = vi.fn(async () => [okResult(2, 2)]);
     const override = new Uint8Array([1, 2, 3]);
     await encodeAnimationGif(
-      sffBytes,
+      sheet,
       character({
         sprites: [{ index: 0, sprites: [sprite({ width: 2, height: 2 })] }],
       }),
@@ -316,10 +316,9 @@ describe("encodeAnimationGif", () => {
       { resolveSpritePixels },
     );
     expect(resolveSpritePixels).toHaveBeenCalledWith(
-      sffBytes,
+      sheet,
       expect.anything(),
       override,
-      undefined,
     );
   });
 
@@ -330,7 +329,7 @@ describe("encodeAnimationGif", () => {
       loopStart: 0,
     };
     const resolveSpritePixels = vi.fn(async () => []);
-    const result = await encodeAnimationGif(sffBytes, character(), anim, null, {
+    const result = await encodeAnimationGif(sheet, character(), anim, null, {
       resolveSpritePixels,
     });
     expect(result.ok).toBe(true);
@@ -346,7 +345,7 @@ describe("encodeAnimationGif", () => {
       } as SpritePixelResult,
     ]);
     const result = await encodeAnimationGif(
-      sffBytes,
+      sheet,
       character({
         sprites: [{ index: 0, sprites: [sprite({ width: 2, height: 2 })] }],
       }),
@@ -390,7 +389,7 @@ describe("renderGifExportControls", () => {
     renderGifExportControls(
       root,
       character({ name: "Kung Fu Man", animations: [anim3] }),
-      sffBytes,
+      sheet,
       () => anim3,
       () => null,
       { encodeAnimationGif, triggerDownload },
@@ -403,7 +402,7 @@ describe("renderGifExportControls", () => {
     await vi.advanceTimersByTimeAsync(0);
 
     expect(encodeAnimationGif).toHaveBeenCalledWith(
-      sffBytes,
+      sheet,
       expect.objectContaining({ name: "Kung Fu Man" }),
       anim3,
       null,
@@ -425,7 +424,7 @@ describe("renderGifExportControls", () => {
     renderGifExportControls(
       root,
       character({ name: "Kung Fu Man", animations: [anim3, stand] }),
-      sffBytes,
+      sheet,
       () => anim3, // currently selected animation is #3, not Stand
       () => null,
       { encodeAnimationGif, triggerDownload },
@@ -438,7 +437,7 @@ describe("renderGifExportControls", () => {
     await vi.advanceTimersByTimeAsync(0);
 
     expect(encodeAnimationGif).toHaveBeenCalledWith(
-      sffBytes,
+      sheet,
       expect.anything(),
       stand,
       null,
@@ -458,7 +457,7 @@ describe("renderGifExportControls", () => {
     renderGifExportControls(
       root,
       character({ name: "Kung Fu Man", animations: [anim3] }), // no Animation 0
-      sffBytes,
+      sheet,
       () => anim3,
       () => null,
       { encodeAnimationGif, triggerDownload },
@@ -486,7 +485,7 @@ describe("renderGifExportControls", () => {
     renderGifExportControls(
       root,
       character({ name: "Kung Fu Man", animations: [anim3] }),
-      sffBytes,
+      sheet,
       () => anim3,
       () => null,
       { encodeAnimationGif, triggerDownload },
@@ -516,7 +515,7 @@ describe("renderGifExportControls", () => {
     renderGifExportControls(
       root,
       character({ name: "Kung Fu Man", animations: [anim3] }),
-      sffBytes,
+      sheet,
       () => anim3,
       () => null,
       { encodeAnimationGif, triggerDownload },
@@ -546,7 +545,7 @@ describe("renderGifExportControls", () => {
     renderGifExportControls(
       root,
       character({ name: "Ryu" }),
-      sffBytes,
+      sheet,
       () => anim3,
       () => null,
     );

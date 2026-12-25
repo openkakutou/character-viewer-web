@@ -1,7 +1,12 @@
 // A character's commands as moves: the `[Command]` sections that share a name
 // are one move with several inputs (Kung Fu Man's two TripleKFPalm, one with
-// x and one with y), each move says which states the file's `[Statedef -1]`
-// leads to when it is recognised, and which of three kinds it is.
+// x and one with y), each move says which states it leads to
+// when it is recognised (command-routes.ts), and which of three kinds it is.
+import {
+  type CommandRoute,
+  type CommandUse,
+  commandUses,
+} from "../character-text/command-routes.ts";
 import type { CommandFile, StateDef } from "../wasm/types.ts";
 import { MOTION_ALIASES, numpadOf, parseInput } from "./command-input.ts";
 import type { ParsedInput } from "./command-input.ts";
@@ -33,8 +38,10 @@ export interface Move {
   name: string;
   kind: MoveKind;
   inputs: MoveInput[];
-  /** The states a ChangeState reached when the command is recognised, sorted, a literal number each. */
+  /** The states the command leads to from the states of every tick: those reached straight, then those by way of a variable, each part sorted. */
   states: number[];
+  /** What the character's states do with the command; `null` when none reads it. */
+  use: CommandUse | null;
 }
 
 // Names Ikemen GO appends to every character: data/common.cmd (recovery,
@@ -59,43 +66,19 @@ function kindOf(name: string, inputs: readonly MoveInput[]): MoveKind {
   return "move";
 }
 
-/** `command = "name"` in a trigger, not `command != "name"`; every name in an or of several. */
-const COMMAND_TRIGGER = /command\s*(!?=)\s*"([^"]*)"/gi;
-const LITERAL_NUMBER = /^-?\d+$/;
-
-function commandNamesIn(trigger: string): string[] {
-  const names: string[] = [];
-  for (const match of trigger.matchAll(COMMAND_TRIGGER)) {
-    if (match[1] === "=") names.push((match[2] ?? "").toLowerCase());
-  }
-  return names;
-}
-
-function statesLedByCommand(
-  stateDefs: readonly StateDef[],
-): Map<string, Set<number>> {
-  const led = new Map<string, Set<number>>();
-  for (const stateDef of stateDefs) {
-    for (const controller of stateDef.controllers) {
-      if (controller.type.toLowerCase() !== "changestate") continue;
-      const value = (controller.parameters.value ?? "").trim();
-      if (!LITERAL_NUMBER.test(value)) continue;
-      for (const trigger of controller.triggers) {
-        for (const name of commandNamesIn(trigger)) {
-          const states = led.get(name) ?? new Set<number>();
-          states.add(Number(value));
-          led.set(name, states);
-        }
-      }
-    }
-  }
-  return led;
+function statesOf(use: CommandUse | null): number[] {
+  const everyTick = (use?.routes ?? []).filter((route) => route.from === null);
+  const sorted = (routes: readonly CommandRoute[]): number[] =>
+    routes.map((route) => route.state).sort((a, b) => a - b);
+  const straight = everyTick.filter((route) => route.through === null);
+  const through = everyTick.filter((route) => route.through !== null);
+  return [...new Set([...sorted(straight), ...sorted(through)])];
 }
 
 /**
  * The moves of a command file, in the order of its first `[Command]` of each
  * name. `ownStates` are the character's own states: a `[Statedef -1]` can sit
- * in the `.cns` as well as in the `.cmd`, and both lead to states.
+ * in the `.cns` as well as in the `.cmd`, and any state can read a command.
  */
 export function buildMoves(
   commandFile: CommandFile,
@@ -120,18 +103,13 @@ export function buildMoves(
     byName.set(command.name, inputs);
   }
 
-  const reaching = [
-    ...commandFile.states,
-    ...ownStates.filter((stateDef) => stateDef.number < 0),
-  ];
-  const led = statesLedByCommand(reaching);
+  const uses = commandUses([...commandFile.states, ...ownStates]);
 
   const moves: Move[] = [];
   for (const [name, inputs] of byName) {
-    const states = [...(led.get(name.toLowerCase()) ?? [])].sort(
-      (a, b) => a - b,
-    );
-    moves.push({ name, kind: kindOf(name, inputs), inputs, states });
+    const use = uses.get(name.toLowerCase()) ?? null;
+    const states = statesOf(use);
+    moves.push({ name, kind: kindOf(name, inputs), inputs, states, use });
   }
   return moves;
 }

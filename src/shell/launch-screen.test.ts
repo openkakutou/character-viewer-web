@@ -109,7 +109,7 @@ describe("renderLaunchScreen — end-to-end character load", () => {
     resetWasmBridgeForTests();
   });
 
-  it("calls onLoaded with the loaded character and sffBytes once the 4 real files validate", async () => {
+  it("calls onLoaded with the loaded character and sheet once the 4 real files validate", async () => {
     const root = document.createElement("div");
     const onLoaded = vi.fn();
     renderLaunchScreen(root, { onLoaded, bridgeOptions: testOptions });
@@ -170,8 +170,8 @@ describe("renderLaunchScreen — end-to-end character load", () => {
 
     await vi.waitFor(() => expect(onLoaded).toHaveBeenCalledTimes(1));
 
-    const [character, sffBytes] = onLoaded.mock.calls[0];
+    const [character, sheet] = onLoaded.mock.calls[0];
     expect(character.name).toBe("Launch Screen Character");
-    expect(sffBytes).toBeInstanceOf(Uint8Array);
+    expect(sheet).toBeGreaterThan(0);
   });
 });

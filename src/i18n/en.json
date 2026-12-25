@@ -244,7 +244,31 @@
     "emptyHeading": "Nothing to play",
     "moveDataState": "State {{number}}: {{text}}",
     "leadsChosenIn": "Its state is chosen in {{files}}, which the viewer does not follow.",
-    "unavailableMissing": "State {{state}} plays animation {{animation}}, which the .air does not define."
+    "unavailableMissing": "State {{state}} plays animation {{animation}}, which the .air does not define.",
+    "through": "By way of {{variable}}, which state {{state}} sets when the command is done",
+    "attacksLabel": "Attacks of state {{number}}",
+    "leadsUnread": "No state of the files read asks for this command.",
+    "leadsFrom": "In state {{from}}, goes on to {{states}}",
+    "leadsUntold": "Leads to a state its text computes: {{expressions}}",
+    "leadsReadIn": "Read in {{states}}, which the viewer cannot follow to a state.",
+    "path": {
+      "notRead": "not in the files read",
+      "noAttack": "no attack",
+      "change": "Changes to {{states}}",
+      "helper": "Makes a helper in {{states}}",
+      "hit": "When it hits, puts the player in {{states}}",
+      "more": " and {{count}} more with no attack",
+      "untold": "Also goes to a state its text computes: {{expressions}}",
+      "counter": "When it catches an attack (ReversalDef), puts the player in {{states}}"
+    },
+    "cancel": {
+      "contact": "Once it touches, hit or guarded: {{states}}",
+      "hit": "Once it hits: {{states}}",
+      "any": "Whether it touches or not: {{states}}",
+      "none": "The files name no attack it can be cancelled into.",
+      "into": "Can be cancelled into: {{count}}",
+      "from": "Attacks that can be cancelled into it: {{count}}"
+    }
   },
   "animationNames": {
     "standing": "Standing",
@@ -409,15 +433,30 @@
   "moveData": {
     "timing": "Startup {{startup}} · Active {{active}} · Recovery {{recovery}} ticks ({{total}} in all)",
     "noAttackBox": "No attack box in its animation",
-    "noHitDef": "no HitDef in this state",
     "damage": "Damage {{damage}}",
-    "damageExpression": "Damage by an expression",
     "guardDamage": " ({{damage}} on guard)",
     "hits": "Hits {{flags}}",
     "guard": "Guard {{flags}}",
-    "more": " (and {{count}} more HitDef)",
     "noGuard": "none",
-    "default": "{{value}} (default)"
+    "default": "{{value}} (default)",
+    "never": {
+      "false": "“{{trigger}}” is never true",
+      "element": "it waits for “{{trigger}}”, and animation {{animation}} has {{elements}} elements",
+      "elementOne": "it waits for “{{trigger}}”, and animation {{animation}} has 1 element",
+      "time": "it waits for “{{trigger}}”, and the state ends with animation {{animation}}, after {{ticks}} ticks",
+      "noBox": "animation {{animation}} has no attack box (Clsn1)",
+      "noBoxAfter": "it starts at “{{trigger}}”, and animation {{animation}} has no attack box (Clsn1) from there on"
+    },
+    "neverComes": "This hit never comes: {{reasons}}.",
+    "damageNone": "Damage 0 (none written)",
+    "depends": " · Depends on {{variables}}",
+    "dependsMore": " · Depends on {{variables}} and {{count}} more",
+    "lifeNone": "TargetLifeAdd with no value written",
+    "lifeTaken": "Takes {{life}} life from the opponent it holds (TargetLifeAdd)",
+    "lifeAdded": "Adds {{life}} to the life of the opponent it holds (TargetLifeAdd)",
+    "projectile": "Projectile: {{text}}",
+    "noAttack": "no attack in this state (HitDef, Projectile, TargetLifeAdd)",
+    "attacks": "{{count}} attacks"
   },
   "stateSource": {
     "button": "See the source",

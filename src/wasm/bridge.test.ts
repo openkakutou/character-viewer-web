@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  type SpriteSheet,
   actionSpans,
+  closeSheet,
   controllersPending,
   loadCharacter,
   loadControllers,
@@ -54,6 +56,16 @@ beforeEach(() => {
   resetWasmBridgeForTests();
 });
 
+/** Watches a function of the library, once it is loaded. */
+function watchLibrary(name: string) {
+  const library = (
+    globalThis as unknown as {
+      OpenKakutouCharacter: Record<string, (...args: unknown[]) => unknown>;
+    }
+  ).OpenKakutouCharacter;
+  return vi.spyOn(library, name);
+}
+
 describe("loadCharacter without the controllers", () => {
   it("leaves every state's controllers empty and counts them", async () => {
     const result = await loadCharacter(
@@ -94,6 +106,32 @@ describe("loadCharacter without the controllers", () => {
     expect(states[0]?.controllers).toHaveLength(2);
     expect(loadControllers(result.character, testOptions)).toBe(first);
     expect(result.character.stateDefs).toBe(states);
+  });
+
+  it("reads the state files alone for them: the character is not loaded again", async () => {
+    const result = await loadCharacter(
+      defBytes,
+      airBytes,
+      sffBytes,
+      cnsBytes,
+      null,
+      null,
+      testOptions,
+    );
+    if (!result.ok) throw new Error("expected ok result");
+    const loads = watchLibrary("load");
+
+    await loadControllers(result.character, testOptions);
+
+    expect(loads).not.toHaveBeenCalled();
+    const [holding] = result.character.stateDefs[0]?.controllers ?? [];
+    expect(holding).toEqual({
+      type: "ChangeState",
+      triggers: ['Command = "holdback"', "StateType = S"],
+      triggerNumbers: [1, 2],
+      parameters: { ctrl: "0", value: "10" },
+    });
+    loads.mockRestore();
   });
 
   it("has nothing to read, and leaves as it is, a character that loadCharacter did not make", async () => {
@@ -300,6 +338,30 @@ describe("loadCharacter", () => {
     expect(result.error).toContain("sprite");
   });
 
+  it("frees the sheet of a character it could not load", async () => {
+    await openedSheet();
+    const closes = watchLibrary("closeSff");
+
+    const garbage = textBytes("this is not a valid .sff file");
+    const result = await loadCharacter(
+      defBytes,
+      airBytes,
+      garbage,
+      cnsBytes,
+      null,
+      null,
+      testOptions,
+    );
+
+    expect(result.ok).toBe(false);
+    await vi.waitFor(() => expect(closes).toHaveBeenCalledTimes(1));
+    expect(closes.mock.results[0]?.value).toEqual({
+      closed: true,
+      error: null,
+    });
+    closes.mockRestore();
+  });
+
   it("returns a typed error instead of throwing when every buffer is empty", async () => {
     const empty = new Uint8Array(0);
 
@@ -432,6 +494,54 @@ describe("loadCharacter", () => {
   });
 });
 
+describe("a module that cannot be had", () => {
+  const broken = {
+    ...testOptions,
+    fetchWasmBytes: async () => {
+      throw new Error("no network");
+    },
+  };
+
+  it("is a typed error for a load, and the next one tries again", async () => {
+    const load = (options: typeof testOptions) =>
+      loadCharacter(
+        defBytes,
+        airBytes,
+        fixture("v1-basic.sff"),
+        cnsBytes,
+        null,
+        null,
+        options,
+      );
+
+    expect(await load(broken)).toEqual({ ok: false, error: "no network" });
+    expect((await load(testOptions)).ok).toBe(true);
+  });
+
+  it("is a typed error for the states, which can be asked again", async () => {
+    const loaded = await loadCharacter(
+      defBytes,
+      airBytes,
+      sffBytes,
+      cnsBytes,
+      null,
+      null,
+      testOptions,
+    );
+    if (!loaded.ok) throw new Error("expected ok result");
+    resetWasmBridgeForTests();
+
+    expect(await loadControllers(loaded.character, broken)).toEqual({
+      ok: false,
+      error: "no network",
+    });
+    expect(controllersPending(loaded.character)).toBe(true);
+    expect(await loadControllers(loaded.character, testOptions)).toEqual({
+      ok: true,
+    });
+  });
+});
+
 describe("warmUpWasm", () => {
   it("loads the module ahead, so that the first loadCharacter does not fetch it again", async () => {
     let bytesFetches = 0;
@@ -496,14 +606,29 @@ describe("warmUpWasm", () => {
   });
 });
 
+/** The sheet of the fixture, as loading a character leaves it: open. */
+async function openedSheet(): Promise<SpriteSheet> {
+  const result = await loadCharacter(
+    defBytes,
+    airBytes,
+    sffBytes,
+    cnsBytes,
+    null,
+    null,
+    testOptions,
+  );
+  if (!result.ok) throw new Error("expected ok result");
+  return result.sheet;
+}
+
 describe("resolveSpritePixels", () => {
+  let sheet: SpriteSheet;
+  beforeEach(async () => {
+    sheet = await openedSheet();
+  });
+
   it("decodes a real sprite's pixels at its correct dimensions", async () => {
-    const [result] = await resolveSpritePixels(
-      sffBytes,
-      [[0, 0]],
-      null,
-      testOptions,
-    );
+    const [result] = await resolveSpritePixels(sheet, [[0, 0]], null);
 
     expect(result.ok).toBe(true);
     if (!result.ok) throw new Error("expected ok result");
@@ -515,13 +640,12 @@ describe("resolveSpritePixels", () => {
 
   it("returns one typed result per request, in the same order", async () => {
     const results = await resolveSpritePixels(
-      sffBytes,
+      sheet,
       [
         [0, 0],
         [999, 999],
       ],
       null,
-      testOptions,
     );
 
     expect(results).toHaveLength(2);
@@ -530,79 +654,47 @@ describe("resolveSpritePixels", () => {
   });
 
   it("returns a distinguishable error for a sprite that doesn't exist, instead of throwing", async () => {
-    const [result] = await resolveSpritePixels(
-      sffBytes,
-      [[999, 999]],
-      null,
-      testOptions,
-    );
+    const [result] = await resolveSpritePixels(sheet, [[999, 999]], null);
 
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error("expected error result");
     expect(result.error).toContain("sprite not found");
   });
 
-  it("returns a typed error instead of throwing for malformed sffBytes", async () => {
-    const garbageSffBytes = textBytes("this is not a valid .sff file");
+  it("says a sheet that was closed is not open, and still answers for another", async () => {
+    const other = await openedSheet();
+    closeSheet(sheet);
 
-    const [result] = await resolveSpritePixels(
-      garbageSffBytes,
-      [[0, 0]],
-      null,
-      testOptions,
-    );
+    const [closed] = await resolveSpritePixels(sheet, [[0, 0]], null);
+    const [open] = await resolveSpritePixels(other, [[0, 0]], null);
 
-    expect(result.ok).toBe(false);
-    if (result.ok) throw new Error("expected error result");
-    expect(result.error.length).toBeGreaterThan(0);
-  });
-
-  it("still returns a correct result after a prior call reported an error", async () => {
-    const garbageSffBytes = textBytes("garbage");
-    const [errorResult] = await resolveSpritePixels(
-      garbageSffBytes,
-      [[0, 0]],
-      null,
-      testOptions,
-    );
-    expect(errorResult.ok).toBe(false);
-
-    const [okResult] = await resolveSpritePixels(
-      sffBytes,
-      [[0, 0]],
-      null,
-      testOptions,
-    );
-    expect(okResult.ok).toBe(true);
+    expect(closed).toEqual({
+      ok: false,
+      error: "the sprite sheet is closed",
+    });
+    expect(open?.ok).toBe(true);
   });
 });
 
 describe("resolveSpritePixels asked together", () => {
-  function sheetCalls() {
-    const library = (
-      globalThis as unknown as {
-        OpenKakutouCharacter: {
-          resolveSprites: (...args: unknown[]) => unknown;
-        };
-      }
-    ).OpenKakutouCharacter;
-    return vi.spyOn(library, "resolveSprites");
-  }
+  let sheet: SpriteSheet;
+  beforeEach(async () => {
+    sheet = await openedSheet();
+  });
 
   it("gives the sheet to the module once for the calls of one tick, each its own results", async () => {
-    await resolveSpritePixels(sffBytes, [[0, 0]], null, testOptions);
-    const calls = sheetCalls();
+    await resolveSpritePixels(sheet, [[0, 0]], null);
+    const calls = watchLibrary("resolveSprites");
 
     const [one, two] = await Promise.all([
-      resolveSpritePixels(sffBytes, [[0, 0]], null, testOptions),
+      resolveSpritePixels(sheet, [[0, 0]], null),
       resolveSpritePixels(
-        sffBytes,
+        sheet,
         [
           [999, 999],
           [0, 0],
         ],
         null,
-        testOptions,
       ),
     ]);
 
@@ -613,13 +705,13 @@ describe("resolveSpritePixels asked together", () => {
   });
 
   it("keeps apart the calls that do not share a palette", async () => {
-    await resolveSpritePixels(sffBytes, [[0, 0]], null, testOptions);
-    const calls = sheetCalls();
+    await resolveSpritePixels(sheet, [[0, 0]], null);
+    const calls = watchLibrary("resolveSprites");
     const act = new Uint8Array(768);
 
     await Promise.all([
-      resolveSpritePixels(sffBytes, [[0, 0]], null, testOptions),
-      resolveSpritePixels(sffBytes, [[0, 0]], act, testOptions),
+      resolveSpritePixels(sheet, [[0, 0]], null),
+      resolveSpritePixels(sheet, [[0, 0]], act),
     ]);
 
     expect(calls).toHaveBeenCalledTimes(2);

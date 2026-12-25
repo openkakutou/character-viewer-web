@@ -42,7 +42,7 @@ function characterWithAnimations(animations: Animation[]): CharacterData {
   };
 }
 
-const sffBytes = new Uint8Array([1, 2, 3]);
+const sheet = 1;
 
 function okResult(width: number, height: number): SpritePixelResult {
   return {
@@ -68,7 +68,7 @@ describe("renderAnimationTriggers", () => {
     expect(root.children).toHaveLength(0);
   });
 
-  it("renders nothing when sffBytes is missing", () => {
+  it("renders nothing when sheet is missing", () => {
     const root = document.createElement("div");
     renderAnimationTriggers(root, characterWithAnimations([]), null);
     expect(root.children).toHaveLength(0);
@@ -76,7 +76,7 @@ describe("renderAnimationTriggers", () => {
 
   it("shows an explicit empty state for a character with no animations", () => {
     const root = document.createElement("div");
-    renderAnimationTriggers(root, characterWithAnimations([]), sffBytes);
+    renderAnimationTriggers(root, characterWithAnimations([]), sheet);
     expect(root.textContent).toContain("No animations");
   });
 
@@ -87,7 +87,7 @@ describe("renderAnimationTriggers", () => {
       { number: 5, frames: [frame()], loopStart: 0 },
       { number: 100, frames: [frame()], loopStart: 0 },
     ]);
-    renderAnimationTriggers(root, character, sffBytes);
+    renderAnimationTriggers(root, character, sheet);
 
     const buttons = Array.from(
       root.querySelectorAll<HTMLElement>(".animation-triggers__trigger"),
@@ -104,7 +104,7 @@ describe("renderAnimationTriggers", () => {
     renderAnimationTriggers(
       root,
       characterWithAnimations([{ number: 5, frames: [frame()], loopStart: 0 }]),
-      sffBytes,
+      sheet,
     );
 
     const header = root.querySelector("wuik-section-header");
@@ -123,7 +123,7 @@ describe("renderAnimationTriggers", () => {
     renderAnimationTriggers(
       root,
       characterWithAnimations([{ number: 5, frames: [frame()], loopStart: 0 }]),
-      sffBytes,
+      sheet,
     );
     expect(
       root.querySelector(".animation-triggers__stage")?.tagName.toLowerCase(),
@@ -137,11 +137,7 @@ describe("renderAnimationTriggers", () => {
       frames: [frame()],
       loopStart: 0,
     }));
-    renderAnimationTriggers(
-      root,
-      characterWithAnimations(animations),
-      sffBytes,
-    );
+    renderAnimationTriggers(root, characterWithAnimations(animations), sheet);
 
     const list = root.querySelector(".animation-triggers__list");
     expect(list).not.toBeNull();
@@ -156,7 +152,7 @@ describe("renderAnimationTriggers", () => {
     const character = characterWithAnimations([
       { number: 0, frames: [frame()], loopStart: 0 },
     ]);
-    renderAnimationTriggers(root, character, sffBytes, { resolveSpritePixels });
+    renderAnimationTriggers(root, character, sheet, { resolveSpritePixels });
 
     expect(resolveSpritePixels).not.toHaveBeenCalled();
     expect(root.textContent).toContain("No animation selected");
@@ -175,7 +171,7 @@ describe("renderAnimationTriggers", () => {
         loopStart: 0,
       },
     ]);
-    renderAnimationTriggers(root, character, sffBytes, {
+    renderAnimationTriggers(root, character, sheet, {
       resolveSpritePixels,
       drawPixels,
     });
@@ -184,12 +180,7 @@ describe("renderAnimationTriggers", () => {
 
     await vi.advanceTimersByTimeAsync(0);
     expect(drawPixels).toHaveBeenCalledTimes(1);
-    expect(resolveSpritePixels).toHaveBeenCalledWith(
-      sffBytes,
-      [[1, 2]],
-      null,
-      undefined,
-    );
+    expect(resolveSpritePixels).toHaveBeenCalledWith(sheet, [[1, 2]], null);
     expect(root.textContent).toContain("Now playing: Animation 3");
     const button = root.querySelector<HTMLElement>(
       ".animation-triggers__trigger",
@@ -206,7 +197,7 @@ describe("renderAnimationTriggers", () => {
     const drawPixels = vi.fn();
     const resolveSpritePixels = vi.fn(
       async (
-        _sff: Uint8Array,
+        _sheet: number,
         requests: readonly (readonly [number, number])[],
       ): Promise<SpritePixelResult[]> =>
         requests.map(([, image]) =>
@@ -250,7 +241,7 @@ describe("renderAnimationTriggers", () => {
         },
       ],
     };
-    renderAnimationTriggers(root, character, sffBytes, {
+    renderAnimationTriggers(root, character, sheet, {
       resolveSpritePixels,
       drawPixels,
     });
@@ -292,7 +283,7 @@ describe("renderAnimationTriggers", () => {
           loopStart: 0,
         },
       ]),
-      sffBytes,
+      sheet,
       { resolveSpritePixels, drawPixels: vi.fn() },
     );
 
@@ -325,7 +316,7 @@ describe("renderAnimationTriggers", () => {
         loopStart: 0,
       },
     ]);
-    renderAnimationTriggers(root, character, sffBytes, {
+    renderAnimationTriggers(root, character, sheet, {
       resolveSpritePixels,
       drawPixels,
     });
@@ -361,7 +352,7 @@ describe("renderAnimationTriggers", () => {
       // not "did the still-legitimately-looping second one redraw".
       { number: 1, frames: [frame({ time: 1000 })], loopStart: 0 },
     ]);
-    renderAnimationTriggers(root, character, sffBytes, {
+    renderAnimationTriggers(root, character, sheet, {
       resolveSpritePixels,
       drawPixels,
     });
@@ -403,7 +394,7 @@ describe("renderAnimationTriggers", () => {
         loopStart: 0,
       },
     ]);
-    renderAnimationTriggers(root, character, sffBytes, {
+    renderAnimationTriggers(root, character, sheet, {
       resolveSpritePixels,
       drawPixels,
     });
@@ -433,7 +424,7 @@ describe("renderAnimationTriggers", () => {
     const character = characterWithAnimations([
       { number: 0, frames: [frame({ group: -1, image: -1 })], loopStart: 0 },
     ]);
-    renderAnimationTriggers(root, character, sffBytes, {
+    renderAnimationTriggers(root, character, sheet, {
       resolveSpritePixels,
       drawPixels,
     });
@@ -460,7 +451,7 @@ describe("renderAnimationTriggers", () => {
     const character = characterWithAnimations([
       { number: 0, frames: [frame()], loopStart: 0 },
     ]);
-    renderAnimationTriggers(root, character, sffBytes, {
+    renderAnimationTriggers(root, character, sheet, {
       resolveSpritePixels,
       drawPixels: vi.fn(),
     });
@@ -482,7 +473,7 @@ describe("renderAnimationTriggers", () => {
     const character = characterWithAnimations([
       { number: 0, frames: [frame()], loopStart: 0 },
     ]);
-    renderAnimationTriggers(root, character, sffBytes, {
+    renderAnimationTriggers(root, character, sheet, {
       resolveSpritePixels,
       drawPixels: vi.fn(),
     });
@@ -508,7 +499,7 @@ describe("renderAnimationTriggers", () => {
           loopStart: 0,
         },
       ]);
-      const handle = renderAnimationTriggers(root, character, sffBytes, {
+      const handle = renderAnimationTriggers(root, character, sheet, {
         resolveSpritePixels,
         drawPixels,
       });
@@ -533,7 +524,7 @@ describe("renderAnimationTriggers", () => {
       const character = characterWithAnimations([
         { number: 0, frames: [frame()], loopStart: 0 },
       ]);
-      const handle = renderAnimationTriggers(root, character, sffBytes);
+      const handle = renderAnimationTriggers(root, character, sheet);
       expect(() => handle.pause()).not.toThrow();
       expect(root.textContent).toContain("No animation selected");
     });
@@ -550,7 +541,7 @@ describe("renderAnimationTriggers", () => {
     renderAnimationTriggers(
       root,
       characterWithAnimations([{ number: 0, frames: [frame()], loopStart: 0 }]),
-      sffBytes,
+      sheet,
     );
     renderAnimationTriggers(root, null, null);
     expect(root.children).toHaveLength(0);
@@ -560,7 +551,7 @@ describe("renderAnimationTriggers", () => {
     const root = document.createElement("div");
     const resolveSpritePixels = vi.fn(
       async (
-        _sff: Uint8Array,
+        _sheet: number,
         _requests: readonly (readonly [number, number])[],
         _override: Uint8Array | null,
       ): Promise<SpritePixelResult[]> => [okResult(20, 20)],
@@ -568,7 +559,7 @@ describe("renderAnimationTriggers", () => {
     const character = characterWithAnimations([
       { number: 0, frames: [frame()], loopStart: 0 },
     ]);
-    const handle = renderAnimationTriggers(root, character, sffBytes, {
+    const handle = renderAnimationTriggers(root, character, sheet, {
       resolveSpritePixels,
     });
     const palette = new Uint8Array(768).fill(3);
@@ -601,7 +592,7 @@ describe("renderAnimationTriggers", () => {
         character: { scale: 1, groundOrigin: [0, 0, 0], rootBone: "r" },
       },
     };
-    const handle = renderAnimationTriggers(root, character, sffBytes, {
+    const handle = renderAnimationTriggers(root, character, sheet, {
       renderModelFrame,
       measureModelExtent: vi
         .fn()
@@ -665,7 +656,7 @@ describe("renderAnimationTriggers", () => {
         ],
         ...overrides,
       };
-      renderAnimationTriggers(root, character, sffBytes, {
+      renderAnimationTriggers(root, character, sheet, {
         resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
         drawPixels: vi.fn(),
         drawClsnOverlay,
@@ -711,7 +702,7 @@ describe("renderAnimationTriggers", () => {
       await vi.advanceTimersByTimeAsync(0);
       const line = root.querySelector(".animation-triggers__move-data");
       expect(line?.textContent).toBe(
-        "Startup 3 · Active 4 · Recovery 5 ticks (12 in all) — no HitDef in this state",
+        "Startup 3 · Active 4 · Recovery 5 ticks (12 in all)",
       );
     });
 

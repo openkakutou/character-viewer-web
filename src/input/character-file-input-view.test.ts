@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@openkakutou/web-ui-kit";
 import { initAppI18n } from "../i18n/i18n.ts";
 import { resetWasmBridgeForTests } from "../wasm/bridge.ts";
-import type { WasmBridgeOptions } from "../wasm/bridge.ts";
+import type { SpriteSheet, WasmBridgeOptions } from "../wasm/bridge.ts";
 import type { CharacterData } from "../wasm/types.ts";
 import { renderCharacterFileInput } from "./character-file-input-view.ts";
 
@@ -140,12 +140,12 @@ describe("renderCharacterFileInput", () => {
     await selectViaPicker(root, requiredFolderFiles("Picker Test Character"));
 
     expect(onLoaded).toHaveBeenCalledTimes(1);
-    const [character, sffBytes] = onLoaded.mock.calls[0] as [
+    const [character, sheet] = onLoaded.mock.calls[0] as [
       CharacterData,
-      Uint8Array,
+      SpriteSheet,
     ];
     expect(character.name).toBe("Picker Test Character");
-    expect(sffBytes).toEqual(fixtureBytes("v1-basic.sff"));
+    expect(sheet).toBeGreaterThan(0);
     // The gathered folder travels with the character, so the palette page can look its named files up.
     const folderFiles = onLoaded.mock.calls[0][2] as { relativePath: string }[];
     expect(folderFiles.map((entry) => entry.relativePath)).toEqual([

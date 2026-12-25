@@ -244,7 +244,31 @@
     "emptyHeading": "Rien à jouer",
     "moveDataState": "État {{number}} : {{text}}",
     "leadsChosenIn": "Son état est choisi dans {{files}}, que la visionneuse ne suit pas.",
-    "unavailableMissing": "L'état {{state}} joue l'animation {{animation}}, que le .air ne définit pas."
+    "unavailableMissing": "L'état {{state}} joue l'animation {{animation}}, que le .air ne définit pas.",
+    "through": "Par {{variable}}, que l'état {{state}} fixe quand la commande est faite",
+    "attacksLabel": "Attaques de l'état {{number}}",
+    "leadsUnread": "Aucun état des fichiers lus ne demande cette commande.",
+    "leadsFrom": "Dans l'état {{from}}, enchaîne sur : {{states}}",
+    "leadsUntold": "Mène à un état que son texte calcule : {{expressions}}",
+    "leadsReadIn": "Lue par des états que la visionneuse ne peut pas suivre plus loin : {{states}}",
+    "path": {
+      "notRead": "absent des fichiers lus",
+      "noAttack": "aucune attaque",
+      "change": "Passe à : {{states}}",
+      "helper": "Crée un « helper » : {{states}}",
+      "hit": "Quand il touche, met le joueur dans : {{states}}",
+      "more": " et {{count}} autres sans attaque",
+      "untold": "Va aussi à un état que son texte calcule : {{expressions}}",
+      "counter": "Quand il pare une attaque (ReversalDef), met le joueur dans : {{states}}"
+    },
+    "cancel": {
+      "contact": "Une fois qu'elle a touché, garde comprise : {{states}}",
+      "hit": "Une fois qu'elle a touché sans garde : {{states}}",
+      "any": "Qu'elle touche ou non : {{states}}",
+      "none": "Les fichiers ne nomment aucune attaque dans laquelle l'annuler.",
+      "into": "S'annule dans : {{count}}",
+      "from": "Attaques qui s'annulent dans celle-ci : {{count}}"
+    }
   },
   "animationNames": {
     "standing": "Debout",
@@ -409,15 +433,30 @@
   "moveData": {
     "timing": "Démarrage {{startup}} · Actif {{active}} · Récupération {{recovery}} ticks ({{total}} au total)",
     "noAttackBox": "Aucune boîte d'attaque dans son animation",
-    "noHitDef": "aucun HitDef dans cet état",
     "damage": "Dégâts {{damage}}",
-    "damageExpression": "Dégâts par une expression",
     "guardDamage": " ({{damage}} en garde)",
     "hits": "Touche {{flags}}",
     "guard": "Garde {{flags}}",
-    "more": " (et {{count}} autre HitDef)",
     "noGuard": "aucune",
-    "default": "{{value}} (par défaut)"
+    "default": "{{value}} (par défaut)",
+    "never": {
+      "false": "« {{trigger}} » n'est jamais vrai",
+      "element": "il attend « {{trigger}} », et l'animation {{animation}} a {{elements}} éléments",
+      "elementOne": "il attend « {{trigger}} », et l'animation {{animation}} a 1 élément",
+      "time": "il attend « {{trigger}} », et l'état finit avec l'animation {{animation}}, après {{ticks}} ticks",
+      "noBox": "l'animation {{animation}} n'a aucune boîte d'attaque (Clsn1)",
+      "noBoxAfter": "il commence à « {{trigger}} », et l'animation {{animation}} n'a plus de boîte d'attaque (Clsn1) à partir de là"
+    },
+    "neverComes": "Ce coup ne vient jamais : {{reasons}}.",
+    "damageNone": "Dégâts 0 (aucun écrit)",
+    "depends": " · Dépend de {{variables}}",
+    "dependsMore": " · Dépend de {{variables}} et {{count}} autres",
+    "lifeNone": "TargetLifeAdd sans valeur écrite",
+    "lifeTaken": "Prend {{life}} de vie à l'adversaire tenu (TargetLifeAdd)",
+    "lifeAdded": "Ajoute {{life}} à la vie de l'adversaire tenu (TargetLifeAdd)",
+    "projectile": "Projectile : {{text}}",
+    "noAttack": "aucune attaque dans cet état (HitDef, Projectile, TargetLifeAdd)",
+    "attacks": "{{count}} attaques"
   },
   "stateSource": {
     "button": "Voir la source",

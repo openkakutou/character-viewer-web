@@ -1,3 +1,4 @@
+import { readAttacks } from "../character-text/state-attacks.ts";
 import { onLocaleChange, t } from "../i18n/i18n.ts";
 import type {
   MeasureModelExtent,
@@ -34,7 +35,7 @@ import { createViewportFit } from "../viewer/viewport-fit.ts";
 // checkbox) and why the same button that started it also stops it.
 import {
   type SpritePixelResult,
-  type WasmBridgeOptions,
+  type SpriteSheet,
   resolveSpritePixels as defaultResolveSpritePixels,
 } from "../wasm/bridge.ts";
 import type {
@@ -44,7 +45,7 @@ import type {
   Frame,
   Sprite,
 } from "../wasm/types.ts";
-import { hitDefOf, moveDataText, moveTiming } from "./move-data.ts";
+import { moveDataText, moveTiming } from "./move-data.ts";
 import { createStageControls } from "./stage-controls.ts";
 
 export interface AnimationTriggersOptions {
@@ -63,13 +64,10 @@ export interface AnimationTriggersOptions {
   measureModelExtent?: MeasureModelExtent;
   /** Decodes sprite pixels. Defaults to the real WASM bridge; injectable for testing. */
   resolveSpritePixels?: (
-    sffBytes: Uint8Array,
+    sheet: SpriteSheet,
     requests: readonly (readonly [number, number])[],
     overridePaletteBytes: Uint8Array | null,
-    options?: WasmBridgeOptions,
   ) => Promise<SpritePixelResult[]>;
-  /** Forwarded to the default resolveSpritePixels; ignored if resolveSpritePixels is overridden. */
-  bridgeOptions?: WasmBridgeOptions;
   /** Draws decoded pixels onto the preview canvas. Defaults to the real canvas 2D draw; injectable for testing. */
   drawPixels?: (
     canvas: HTMLCanvasElement,
@@ -115,14 +113,14 @@ let currentDestroyViewportFit: (() => void) | undefined;
 /**
  * Renders the in-game preview's animation trigger list into `root`,
  * replacing its previous content (and any in-flight playback/decode state)
- * entirely. `character === null` or `sffBytes === null` (nothing loaded
+ * entirely. `character === null` or `sheet === null` (nothing loaded
  * yet) renders nothing, mirroring the sprite browser's and animation
  * player's own convention.
  */
 export function renderAnimationTriggers(
   root: HTMLElement,
   character: CharacterData | null,
-  sffBytes: Uint8Array | null,
+  sheet: SpriteSheet | null,
   options: AnimationTriggersOptions = {},
 ): AnimationTriggersHandle {
   currentUnsubscribeLocaleChange?.();
@@ -130,11 +128,11 @@ export function renderAnimationTriggers(
   currentDestroyViewportFit?.();
   currentDestroyViewportFit = undefined;
   root.replaceChildren();
-  if (character === null || sffBytes === null) return noopHandle;
+  if (character === null || sheet === null) return noopHandle;
   // Narrowed into a fresh binding: TS does not carry a parameter's narrowed
   // type into a nested closure since it can't prove the parameter isn't
   // reassigned before the closure runs.
-  const sffBytesNonNull: Uint8Array = sffBytes;
+  const sheetNonNull: SpriteSheet = sheet;
 
   let activeOverride: Uint8Array | null = null;
   let paletteSlot = 1;
@@ -349,12 +347,7 @@ export function renderAnimationTriggers(
       status.className = "animation-triggers__status";
     }
 
-    resolvePixels(
-      sffBytesNonNull,
-      [[frame.group, frame.image]],
-      activeOverride,
-      options.bridgeOptions,
-    )
+    resolvePixels(sheetNonNull, [[frame.group, frame.image]], activeOverride)
       .then(([result]) => {
         if (token !== selectionToken) return; // superseded by a later trigger
 
@@ -458,11 +451,15 @@ export function renderAnimationTriggers(
     updateNowPlaying();
   }
 
+  const { stateDefs } = character;
+  const attacks = readAttacks(character);
+
   /** The timing of the animation, computed, and the damage and flags of the first state that plays it, read. */
   function paintMoveData(animation: Animation): void {
     const number = statesOfAnimation.get(animation.number)?.[0];
-    const stateDef = character?.stateDefs.find((s) => s.number === number);
-    const text = moveDataText(moveTiming(animation), hitDefOf(stateDef));
+    const stateDef = stateDefs.find((s) => s.number === number);
+    const found = stateDef === undefined ? null : attacks.attacksOf(stateDef);
+    const text = moveDataText(moveTiming(animation), found);
     moveData.hidden = text === null;
     moveData.textContent = text ?? "";
   }

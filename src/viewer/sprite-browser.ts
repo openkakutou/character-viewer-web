@@ -14,7 +14,7 @@ import { createInfoTooltip } from "../preferences/info-tooltip.ts";
 import { setSectionHeader } from "../shell/section-header.ts";
 import {
   type SpritePixelResult,
-  type WasmBridgeOptions,
+  type SpriteSheet,
   resolveSpritePixels as defaultResolveSpritePixels,
 } from "../wasm/bridge.ts";
 import type { CharacterData, Sprite, SpriteGroup } from "../wasm/types.ts";
@@ -48,13 +48,10 @@ export function defaultDrawPixels(
 export interface SpriteBrowserOptions {
   /** Decodes sprite pixels. Defaults to the real WASM bridge; injectable for testing. */
   resolveSpritePixels?: (
-    sffBytes: Uint8Array,
+    sheet: SpriteSheet,
     requests: readonly (readonly [number, number])[],
     overridePaletteBytes: Uint8Array | null,
-    options?: WasmBridgeOptions,
   ) => Promise<SpritePixelResult[]>;
-  /** Forwarded to the default resolveSpritePixels; ignored if resolveSpritePixels is overridden. */
-  bridgeOptions?: WasmBridgeOptions;
   /** Draws decoded pixels onto the preview canvas. Defaults to the real canvas 2D draw; injectable for testing. */
   drawPixels?: (
     canvas: HTMLCanvasElement,
@@ -96,13 +93,13 @@ let currentDestroyViewportFit: (() => void) | undefined;
 /**
  * Renders the sprite browser into `root`, replacing its previous content
  * (and any in-flight selection state) entirely. `character === null` or
- * `sffBytes === null` (nothing loaded yet) renders nothing, mirroring the
+ * `sheet === null` (nothing loaded yet) renders nothing, mirroring the
  * characteristics panel's convention.
  */
 export function renderSpriteBrowser(
   root: HTMLElement,
   character: CharacterData | null,
-  sffBytes: Uint8Array | null,
+  sheet: SpriteSheet | null,
   options: SpriteBrowserOptions = {},
 ): SpriteBrowserHandle {
   currentUnsubscribeLocaleChange?.();
@@ -112,11 +109,11 @@ export function renderSpriteBrowser(
   currentDestroyViewportFit?.();
   currentDestroyViewportFit = undefined;
   root.replaceChildren();
-  if (character === null || sffBytes === null) return noopHandle;
+  if (character === null || sheet === null) return noopHandle;
   // Narrowed into a fresh binding: TS does not carry a parameter's narrowed
   // type into a nested closure (selectSprite, below) since it can't prove
   // the parameter isn't reassigned before the closure runs.
-  const sffBytesNonNull: Uint8Array = sffBytes;
+  const sheetNonNull: SpriteSheet = sheet;
 
   const resolvePixels =
     options.resolveSpritePixels ?? defaultResolveSpritePixels;
@@ -280,10 +277,9 @@ export function renderSpriteBrowser(
     status.classList.remove("sprite-browser__preview-status--error");
 
     resolvePixels(
-      sffBytesNonNull,
+      sheetNonNull,
       [[sprite.group, sprite.image]],
       activeOverride,
-      options.bridgeOptions,
     ).then(([result]) => {
       if (token !== selectionToken) return; // superseded by a later selection
 
@@ -307,13 +303,13 @@ export function renderSpriteBrowser(
   const expanders = new Map<number, () => void>();
   const rowsBySprite = new Map<string, HTMLElement>();
 
-  const sheet = character.sprites;
+  const spriteGroups = character.sprites;
 
   function findSprite(
     group: number,
     image: number,
   ): { sprite: Sprite; groupIndex: number } | undefined {
-    for (const sheetGroup of sheet) {
+    for (const sheetGroup of spriteGroups) {
       const sprite = sheetGroup.sprites.find(
         (candidate) => candidate.group === group && candidate.image === image,
       );

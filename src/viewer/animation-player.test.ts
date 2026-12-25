@@ -84,7 +84,7 @@ function characterWithAnimations(animations: Animation[]): CharacterData {
   };
 }
 
-const sffBytes = new Uint8Array([1, 2, 3]);
+const sheet = 1;
 
 function okResult(width: number, height: number): SpritePixelResult {
   return {
@@ -243,7 +243,7 @@ describe("renderAnimationPlayer", () => {
   it("shows an explicit empty state for a character with no animations", () => {
     const root = document.createElement("div");
     const character = characterWithAnimations([]);
-    renderAnimationPlayer(root, character, sffBytes);
+    renderAnimationPlayer(root, character, sheet);
     expect(root.textContent).toContain("No animations");
   });
 
@@ -253,7 +253,7 @@ describe("renderAnimationPlayer", () => {
       { number: 200, frames: [frame()], loopStart: 0 },
       { number: 100, frames: [frame()], loopStart: 0 },
     ]);
-    renderAnimationPlayer(root, character, sffBytes);
+    renderAnimationPlayer(root, character, sheet);
 
     expect(root.querySelector("wuik-select")).toBeNull();
     expect(root.querySelector(".animation-list__search")).not.toBeNull();
@@ -269,7 +269,7 @@ describe("renderAnimationPlayer", () => {
       { number: 100, frames: [frame()], loopStart: 0 },
       { number: 200, frames: [frame()], loopStart: 0 },
     ]);
-    renderAnimationPlayer(root, character, sffBytes);
+    renderAnimationPlayer(root, character, sheet);
     const selectedNumbers = (): (string | undefined)[] =>
       Array.from(
         root.querySelectorAll<HTMLElement>(".animation-list__row[selected]"),
@@ -303,7 +303,7 @@ describe("renderAnimationPlayer", () => {
         controllers: [],
       },
     ];
-    renderAnimationPlayer(root, character, sffBytes);
+    renderAnimationPlayer(root, character, sheet);
     const row = root.querySelector(".animation-list__row");
     expect(row?.textContent).toContain("State 210");
   });
@@ -313,7 +313,7 @@ describe("renderAnimationPlayer", () => {
     renderAnimationPlayer(
       root,
       characterWithAnimations([{ number: 0, frames: [frame()], loopStart: 0 }]),
-      sffBytes,
+      sheet,
       {
         resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
         drawPixels: vi.fn(),
@@ -334,7 +334,7 @@ describe("renderAnimationPlayer", () => {
     renderAnimationPlayer(
       root,
       characterWithAnimations([{ number: 0, frames: [frame()], loopStart: 0 }]),
-      sffBytes,
+      sheet,
     );
 
     const header = root.querySelector("wuik-section-header");
@@ -352,7 +352,7 @@ describe("renderAnimationPlayer", () => {
     renderAnimationPlayer(
       root,
       characterWithAnimations([{ number: 0, frames: [frame()], loopStart: 0 }]),
-      sffBytes,
+      sheet,
     );
 
     const actions = root.querySelector('wuik-section-header [slot="actions"]');
@@ -375,7 +375,7 @@ describe("renderAnimationPlayer", () => {
         loopStart: 0,
       },
     ]);
-    renderAnimationPlayer(root, character, sffBytes, {
+    renderAnimationPlayer(root, character, sheet, {
       resolveSpritePixels,
       drawPixels,
     });
@@ -383,12 +383,7 @@ describe("renderAnimationPlayer", () => {
     await vi.waitFor(() => {
       expect(drawPixels).toHaveBeenCalledTimes(1);
     });
-    expect(resolveSpritePixels).toHaveBeenCalledWith(
-      sffBytes,
-      [[0, 0]],
-      null,
-      undefined,
-    );
+    expect(resolveSpritePixels).toHaveBeenCalledWith(sheet, [[0, 0]], null);
     expect(root.textContent).toContain("Frame 1 / 2");
   });
 
@@ -401,7 +396,7 @@ describe("renderAnimationPlayer", () => {
     const character = characterWithAnimations([
       { number: 0, frames: [frame({ group: -1, image: -1 })], loopStart: 0 },
     ]);
-    renderAnimationPlayer(root, character, sffBytes, {
+    renderAnimationPlayer(root, character, sheet, {
       resolveSpritePixels,
       drawPixels,
     });
@@ -426,7 +421,7 @@ describe("renderAnimationPlayer", () => {
     const character = characterWithAnimations([
       { number: 0, frames: [frame()], loopStart: 0 },
     ]);
-    renderAnimationPlayer(root, character, sffBytes, {
+    renderAnimationPlayer(root, character, sheet, {
       resolveSpritePixels,
       drawPixels: vi.fn(),
     });
@@ -449,7 +444,7 @@ describe("renderAnimationPlayer", () => {
     const character = characterWithAnimations([
       { number: 0, frames: [frame()], loopStart: 0 },
     ]);
-    renderAnimationPlayer(root, character, sffBytes, {
+    renderAnimationPlayer(root, character, sheet, {
       resolveSpritePixels,
       drawPixels: vi.fn(),
     });
@@ -476,7 +471,7 @@ describe("renderAnimationPlayer", () => {
         loopStart: 0,
       },
     ]);
-    renderAnimationPlayer(root, character, sffBytes, {
+    renderAnimationPlayer(root, character, sheet, {
       resolveSpritePixels,
       drawPixels,
     });
@@ -488,12 +483,7 @@ describe("renderAnimationPlayer", () => {
     stepButton?.click();
 
     await vi.waitFor(() => expect(drawPixels).toHaveBeenCalledTimes(2));
-    expect(resolveSpritePixels).toHaveBeenLastCalledWith(
-      sffBytes,
-      [[0, 1]],
-      null,
-      undefined,
-    );
+    expect(resolveSpritePixels).toHaveBeenLastCalledWith(sheet, [[0, 1]], null);
     expect(root.textContent).toContain("Frame 2 / 2");
   });
 
@@ -505,7 +495,7 @@ describe("renderAnimationPlayer", () => {
     const character = characterWithAnimations([
       { number: 0, frames: [frame(), frame()], loopStart: 0 },
     ]);
-    renderAnimationPlayer(root, character, sffBytes, {
+    renderAnimationPlayer(root, character, sheet, {
       resolveSpritePixels,
       drawPixels: vi.fn(),
     });
@@ -542,7 +532,7 @@ describe("renderAnimationPlayer", () => {
         loopStart: 0,
       },
     ]);
-    renderAnimationPlayer(root, character, sffBytes, {
+    renderAnimationPlayer(root, character, sheet, {
       resolveSpritePixels,
       drawPixels,
     });
@@ -585,7 +575,7 @@ describe("renderAnimationPlayer", () => {
         loopStart: 1,
       },
     ]);
-    renderAnimationPlayer(root, character, sffBytes, {
+    renderAnimationPlayer(root, character, sheet, {
       resolveSpritePixels,
       drawPixels,
     });
@@ -618,7 +608,7 @@ describe("renderAnimationPlayer", () => {
       },
       { number: 1, frames: [frame({ time: 5 })], loopStart: 0 },
     ]);
-    renderAnimationPlayer(root, character, sffBytes, {
+    renderAnimationPlayer(root, character, sheet, {
       resolveSpritePixels,
       drawPixels,
     });
@@ -657,7 +647,7 @@ describe("renderAnimationPlayer", () => {
         loopStart: 0,
       },
     ]);
-    renderAnimationPlayer(root, character, sffBytes, {
+    renderAnimationPlayer(root, character, sheet, {
       resolveSpritePixels,
       drawPixels,
     });
@@ -691,7 +681,7 @@ describe("renderAnimationPlayer", () => {
         loopStart: 0,
       },
     ]);
-    renderAnimationPlayer(root, character, sffBytes, {
+    renderAnimationPlayer(root, character, sheet, {
       resolveSpritePixels,
       drawPixels,
       drawClsnOverlay,
@@ -717,7 +707,7 @@ describe("renderAnimationPlayer", () => {
     const character = characterWithAnimations([
       { number: 0, frames: [frame()], loopStart: 0 },
     ]);
-    renderAnimationPlayer(root, character, sffBytes);
+    renderAnimationPlayer(root, character, sheet);
 
     const labels = new Map([
       ["animation-player__loop", "Loop"],
@@ -735,7 +725,7 @@ describe("renderAnimationPlayer", () => {
     renderAnimationPlayer(
       root,
       characterWithAnimations([{ number: 0, frames: [frame()], loopStart: 0 }]),
-      sffBytes,
+      sheet,
     );
     renderAnimationPlayer(root, null, null);
     expect(root.children).toHaveLength(0);
@@ -749,7 +739,7 @@ describe("renderAnimationPlayer", () => {
         characterWithAnimations([
           { number: 0, frames: [frame()], loopStart: 0 },
         ]),
-        sffBytes,
+        sheet,
       );
       expect(
         root.querySelector(".animation-player__export-gif"),
@@ -761,7 +751,7 @@ describe("renderAnimationPlayer", () => {
 
     it("mounts no export controls for a character with no animations", () => {
       const root = document.createElement("div");
-      renderAnimationPlayer(root, characterWithAnimations([]), sffBytes);
+      renderAnimationPlayer(root, characterWithAnimations([]), sheet);
       expect(root.querySelector(".animation-player__export-gif")).toBeNull();
       expect(root.querySelector(".animation-player__export-stand")).toBeNull();
     });
@@ -775,7 +765,7 @@ describe("renderAnimationPlayer", () => {
         { number: 0, frames: [frame()], loopStart: 0 },
         { number: 5, frames: [frame()], loopStart: 0 },
       ]);
-      renderAnimationPlayer(root, character, sffBytes, {
+      renderAnimationPlayer(root, character, sheet, {
         encodeAnimationGif,
         triggerDownload: vi.fn(),
       });
@@ -786,7 +776,7 @@ describe("renderAnimationPlayer", () => {
       await vi.advanceTimersByTimeAsync(0);
 
       expect(encodeAnimationGif).toHaveBeenCalledWith(
-        sffBytes,
+        sheet,
         character,
         expect.objectContaining({ number: 5 }),
         null,
@@ -802,7 +792,7 @@ describe("renderAnimationPlayer", () => {
       const character = characterWithAnimations([
         { number: 0, frames: [frame()], loopStart: 0 },
       ]);
-      const handle = renderAnimationPlayer(root, character, sffBytes, {
+      const handle = renderAnimationPlayer(root, character, sheet, {
         encodeAnimationGif,
         triggerDownload: vi.fn(),
       });
@@ -814,7 +804,7 @@ describe("renderAnimationPlayer", () => {
       await vi.advanceTimersByTimeAsync(0);
 
       expect(encodeAnimationGif).toHaveBeenCalledWith(
-        sffBytes,
+        sheet,
         character,
         expect.anything(),
         override,
@@ -840,7 +830,7 @@ describe("renderAnimationPlayer", () => {
           loopStart: 0,
         },
       ]);
-      const handle = renderAnimationPlayer(root, character, sffBytes, {
+      const handle = renderAnimationPlayer(root, character, sheet, {
         resolveSpritePixels,
         drawPixels,
       });
@@ -874,7 +864,7 @@ describe("renderAnimationPlayer", () => {
       const character = characterWithAnimations([
         { number: 0, frames: [frame(), frame()], loopStart: 0 },
       ]);
-      const handle = renderAnimationPlayer(root, character, sffBytes, {
+      const handle = renderAnimationPlayer(root, character, sheet, {
         resolveSpritePixels,
         drawPixels,
       });
@@ -901,7 +891,7 @@ describe("renderAnimationPlayer", () => {
           loopStart: 0,
         },
       ]);
-      const handle = renderAnimationPlayer(root, character, sffBytes, {
+      const handle = renderAnimationPlayer(root, character, sheet, {
         resolveSpritePixels,
         drawPixels,
       });
@@ -928,7 +918,7 @@ describe("renderAnimationPlayer", () => {
 
     it("keeps the info icon hidden when beginner mode is off", () => {
       const root = document.createElement("div");
-      renderAnimationPlayer(root, characterWithOneFrame(), sffBytes, {
+      renderAnimationPlayer(root, characterWithOneFrame(), sheet, {
         resolveSpritePixels: vi.fn(async () => [okResult(57, 103)]),
       });
 
@@ -940,7 +930,7 @@ describe("renderAnimationPlayer", () => {
     it("shows an info icon explaining collision boxes, next to the toggle, when beginner mode is on", () => {
       setBeginnerMode(true);
       const root = document.createElement("div");
-      renderAnimationPlayer(root, characterWithOneFrame(), sffBytes, {
+      renderAnimationPlayer(root, characterWithOneFrame(), sheet, {
         resolveSpritePixels: vi.fn(async () => [okResult(57, 103)]),
       });
 
@@ -956,8 +946,8 @@ describe("renderAnimationPlayer", () => {
       const options = {
         resolveSpritePixels: vi.fn(async () => [okResult(57, 103)]),
       };
-      renderAnimationPlayer(root, characterWithOneFrame(), sffBytes, options);
-      renderAnimationPlayer(root, characterWithOneFrame(), sffBytes, options);
+      renderAnimationPlayer(root, characterWithOneFrame(), sheet, options);
+      renderAnimationPlayer(root, characterWithOneFrame(), sheet, options);
 
       setBeginnerMode(true);
 
@@ -987,14 +977,14 @@ describe("one box for the whole animation (backlog item 031)", () => {
     const drawPixels = vi.fn();
     const resolveSpritePixels = vi.fn(
       async (
-        _sff: Uint8Array,
+        _sheet: number,
         requests: readonly (readonly [number, number])[],
       ): Promise<SpritePixelResult[]> =>
         requests.map(([, image]) =>
           image === 0 ? okResult(57, 103) : okResult(20, 20),
         ),
     );
-    renderAnimationPlayer(root, characterWithAnimations(animations), sffBytes, {
+    renderAnimationPlayer(root, characterWithAnimations(animations), sheet, {
       resolveSpritePixels,
       drawPixels,
     });
@@ -1099,7 +1089,7 @@ describe("one box for the whole animation (backlog item 031)", () => {
     renderAnimationPlayer(
       root,
       characterWithAnimations([twoFrameAnimation]),
-      sffBytes,
+      sheet,
       {
         resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
         drawPixels: vi.fn(),
@@ -1134,7 +1124,7 @@ describe("the frame shown while the next one decodes (item 031 follow-up)", () =
       pending.push(next);
       return next.promise;
     });
-    renderAnimationPlayer(root, characterWithAnimations([three]), sffBytes, {
+    renderAnimationPlayer(root, characterWithAnimations([three]), sheet, {
       resolveSpritePixels,
       drawPixels,
     });
@@ -1242,7 +1232,7 @@ describe("the frame shown while the next one decodes (item 031 follow-up)", () =
     it("names the states that play the animation chosen, each a link to the Commands section", () => {
       const root = document.createElement("div");
       const { nav, opened } = navigation();
-      renderAnimationPlayer(root, withStates(), sffBytes, { navigation: nav });
+      renderAnimationPlayer(root, withStates(), sheet, { navigation: nav });
       selectAnimationNumber(root, "200");
       const states = root.querySelector(".animation-player__states");
       expect(states?.textContent).toBe("Played by states 20, 21.");
@@ -1259,7 +1249,7 @@ describe("the frame shown while the next one decodes (item 031 follow-up)", () =
 
     it("says when no state plays the animation", () => {
       const root = document.createElement("div");
-      renderAnimationPlayer(root, withStates(), sffBytes, {
+      renderAnimationPlayer(root, withStates(), sheet, {
         navigation: navigation().nav,
       });
       expect(root.querySelector(".animation-player__states")?.textContent).toBe(
@@ -1270,7 +1260,7 @@ describe("the frame shown while the next one decodes (item 031 follow-up)", () =
     it("names the sprite of the frame shown, a link to the Sprites section", () => {
       const root = document.createElement("div");
       const { nav, opened } = navigation();
-      renderAnimationPlayer(root, withStates(), sffBytes, { navigation: nav });
+      renderAnimationPlayer(root, withStates(), sheet, { navigation: nav });
       const link = root.querySelector<HTMLElement>(
         ".animation-player__sprite a",
       );
@@ -1285,7 +1275,7 @@ describe("the frame shown while the next one decodes (item 031 follow-up)", () =
       vi.useFakeTimers();
       try {
         const root = document.createElement("div");
-        renderAnimationPlayer(root, withStates(), sffBytes, {
+        renderAnimationPlayer(root, withStates(), sheet, {
           navigation: navigation().nav,
           resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
           drawPixels: vi.fn(),
@@ -1304,7 +1294,7 @@ describe("the frame shown while the next one decodes (item 031 follow-up)", () =
       const { nav } = navigation(
         (target) => (target as { section: string }).section !== "sprites",
       );
-      renderAnimationPlayer(root, withStates(), sffBytes, { navigation: nav });
+      renderAnimationPlayer(root, withStates(), sheet, { navigation: nav });
       selectAnimationNumber(root, "200");
       expect(root.querySelectorAll(".animation-player__states a")).toHaveLength(
         2,
@@ -1317,13 +1307,13 @@ describe("the frame shown while the next one decodes (item 031 follow-up)", () =
 
     it("shows no link at all for a section given no navigation", () => {
       const root = document.createElement("div");
-      renderAnimationPlayer(root, withStates(), sffBytes);
+      renderAnimationPlayer(root, withStates(), sheet);
       expect(root.querySelector(".animation-player__refs a")).toBeNull();
     });
 
     it("is told an animation to show, which it chooses and puts in sight", () => {
       const root = document.createElement("div");
-      const handle = renderAnimationPlayer(root, withStates(), sffBytes, {
+      const handle = renderAnimationPlayer(root, withStates(), sheet, {
         navigation: navigation().nav,
       });
       expect(handle.hasAnimation(200)).toBe(true);
@@ -1352,8 +1342,7 @@ describe("the frame shown while the next one decodes (item 031 follow-up)", () =
       return {
         type: "PlaySnd",
         triggers: [line],
-        triggerAll: [],
-        triggerGroups: [[line]],
+        triggerNumbers: [1],
         parameters: { value },
       };
     }
@@ -1394,7 +1383,7 @@ describe("the frame shown while the next one decodes (item 031 follow-up)", () =
 
     function render(play: ((g: number, s: number) => void) | undefined) {
       const root = document.createElement("div");
-      renderAnimationPlayer(root, withSounds(), sffBytes, {
+      renderAnimationPlayer(root, withSounds(), sheet, {
         soundEffects: play === undefined ? undefined : { play },
         resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
         drawPixels: vi.fn(),
@@ -1516,7 +1505,7 @@ describe("the frame shown while the next one decodes (item 031 follow-up)", () =
       const drawClsnOverlay = vi.fn();
       const drawPixels = vi.fn();
       const resolveSpritePixels = vi.fn();
-      const handle = renderAnimationPlayer(root, character, sffBytes, {
+      const handle = renderAnimationPlayer(root, character, sheet, {
         renderModelFrame,
         measureModelExtent,
         drawClsnOverlay,
@@ -1616,7 +1605,7 @@ describe("the frame shown while the next one decodes (item 031 follow-up)", () =
         characterWithAnimations([
           { number: 0, frames: [frame()], loopStart: 0 },
         ]),
-        sffBytes,
+        sheet,
         {
           resolveSpritePixels: async () => [okResult(20, 20)],
           drawPixels: vi.fn(),
@@ -1651,7 +1640,7 @@ describe("the frame shown while the next one decodes (item 031 follow-up)", () =
           controllers: [],
         } as never,
       ];
-      renderAnimationPlayer(root, character, sffBytes, {
+      renderAnimationPlayer(root, character, sheet, {
         resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
         drawPixels: vi.fn(),
         showStateSource: show,
@@ -1667,7 +1656,7 @@ describe("the frame shown while the next one decodes (item 031 follow-up)", () =
         characterWithAnimations([
           { number: 0, frames: [frame()], loopStart: 0 },
         ]),
-        sffBytes,
+        sheet,
         {
           resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
           drawPixels: vi.fn(),
@@ -1688,7 +1677,7 @@ describe("the frame shown while the next one decodes (item 031 follow-up)", () =
           loopStart: 0,
         },
       ]);
-      renderAnimationPlayer(root, character, sffBytes, {
+      renderAnimationPlayer(root, character, sheet, {
         resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
         drawPixels: vi.fn(),
         showAnimationSource: show,
@@ -1716,7 +1705,7 @@ describe("the frame shown while the next one decodes (item 031 follow-up)", () =
         characterWithAnimations([
           { number: 5, frames: [frame()], loopStart: 0 },
         ]),
-        sffBytes,
+        sheet,
         {
           resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
           drawPixels: vi.fn(),
@@ -1734,14 +1723,14 @@ describe("the frame shown while the next one decodes (item 031 follow-up)", () =
       const drawOnion = vi.fn();
       const resolveSpritePixels = vi.fn(
         async (
-          _sff: Uint8Array,
+          _sheet: number,
           requests: readonly (readonly [number, number])[],
         ): Promise<SpritePixelResult[]> => requests.map(() => okResult(20, 20)),
       );
       const character = characterWithAnimations([
         { number: 0, frames, loopStart: 0 },
       ]);
-      renderAnimationPlayer(root, character, sffBytes, {
+      renderAnimationPlayer(root, character, sheet, {
         resolveSpritePixels,
         drawPixels: vi.fn(),
         drawOnion,

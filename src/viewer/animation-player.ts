@@ -33,7 +33,7 @@ import {
 import { createSoundsSwitch } from "../sounds/sounds-switch.ts";
 import {
   type SpritePixelResult,
-  type WasmBridgeOptions,
+  type SpriteSheet,
   resolveSpritePixels as defaultResolveSpritePixels,
 } from "../wasm/bridge.ts";
 import type {
@@ -199,13 +199,10 @@ export interface AnimationPlayerOptions {
   navigation?: SectionNavigation;
   /** Decodes sprite pixels. Defaults to the real WASM bridge; injectable for testing. */
   resolveSpritePixels?: (
-    sffBytes: Uint8Array,
+    sheet: SpriteSheet,
     requests: readonly (readonly [number, number])[],
     overridePaletteBytes: Uint8Array | null,
-    options?: WasmBridgeOptions,
   ) => Promise<SpritePixelResult[]>;
-  /** Forwarded to the default resolveSpritePixels; ignored if resolveSpritePixels is overridden. */
-  bridgeOptions?: WasmBridgeOptions;
   /** Draws decoded pixels onto the preview canvas. Defaults to the real canvas 2D draw; injectable for testing. */
   drawPixels?: (
     canvas: HTMLCanvasElement,
@@ -276,13 +273,13 @@ let currentDestroyClsnTooltip: (() => void) | undefined;
 /**
  * Renders the animation player into `root`, replacing its previous content
  * (and any in-flight playback/decode state) entirely. `character === null`
- * or `sffBytes === null` (nothing loaded yet) renders nothing, mirroring the
+ * or `sheet === null` (nothing loaded yet) renders nothing, mirroring the
  * sprite browser's own convention.
  */
 export function renderAnimationPlayer(
   root: HTMLElement,
   character: CharacterData | null,
-  sffBytes: Uint8Array | null,
+  sheet: SpriteSheet | null,
   options: AnimationPlayerOptions = {},
 ): AnimationPlayerHandle {
   currentUnsubscribeLocaleChange?.();
@@ -292,11 +289,11 @@ export function renderAnimationPlayer(
   currentDestroyViewportFit?.();
   currentDestroyViewportFit = undefined;
   root.replaceChildren();
-  if (character === null || sffBytes === null) return noopHandle;
+  if (character === null || sheet === null) return noopHandle;
   // Narrowed into a fresh binding: TS does not carry a parameter's narrowed
   // type into a nested closure since it can't prove the parameter isn't
   // reassigned before the closure runs.
-  const sffBytesNonNull: Uint8Array = sffBytes;
+  const sheetNonNull: SpriteSheet = sheet;
 
   const resolvePixels =
     options.resolveSpritePixels ?? defaultResolveSpritePixels;
@@ -540,12 +537,11 @@ export function renderAnimationPlayer(
   renderGifExportControls(
     exportRow,
     character,
-    sffBytesNonNull,
+    sheetNonNull,
     () => currentAnimation,
     () => activeOverride,
     {
       resolveSpritePixels: options.resolveSpritePixels,
-      bridgeOptions: options.bridgeOptions,
       encodeAnimationGif: options.encodeAnimationGif,
       triggerDownload: options.triggerDownload,
     },
@@ -772,10 +768,9 @@ export function renderAnimationPlayer(
     });
     if (wanted.length === 0) return;
     const results = await resolvePixels(
-      sffBytesNonNull,
+      sheetNonNull,
       wanted.map(({ frame }) => [frame.group, frame.image] as const),
       activeOverride,
-      options.bridgeOptions,
     );
     if (token !== selectionToken) return;
     const layers: OnionLayer[] = [];
@@ -825,12 +820,7 @@ export function renderAnimationPlayer(
       status.className = "animation-player__preview-status";
     }
 
-    resolvePixels(
-      sffBytesNonNull,
-      [[frame.group, frame.image]],
-      activeOverride,
-      options.bridgeOptions,
-    )
+    resolvePixels(sheetNonNull, [[frame.group, frame.image]], activeOverride)
       .then(([result]) => {
         if (token !== selectionToken) return; // superseded by a later frame
 

@@ -15,7 +15,7 @@ import { parseGlbInfo } from "../model3d/glb-info.ts";
 // rules are ported from the sibling `*-editor`/`*-viewer-web` apps' own
 // already-shipped folder input.
 import { loadCharacter } from "../wasm/bridge.ts";
-import type { WasmBridgeOptions } from "../wasm/bridge.ts";
+import type { SpriteSheet, WasmBridgeOptions } from "../wasm/bridge.ts";
 import type { CharacterData } from "../wasm/types.ts";
 import {
   defaultPaletteFile,
@@ -181,14 +181,12 @@ export interface FileReadError {
 
 /**
  * Outcome of reading the resolved files and passing them to the WASM
- * bridge. `sffBytes` on success is the same raw `.sff` bytes already read,
- * threaded through (not re-read) so a caller can later decode a specific
- * sprite's actual pixels on demand via `resolveSpritePixels` —
- * `character`'s metadata-only bytes never carry that. See
- * .vibe/decisions/006-sff-bytes-threaded-through-load-result-for-on-demand-pixel-decode.md.
+ * bridge. `sheet` on success is the character's sprite sheet, open in the
+ * module: what `resolveSpritePixels` decodes a sprite from. Whoever takes it
+ * closes it (`closeSheet`).
  */
 export type CharacterInputResult =
-  | { status: "success"; character: CharacterData; sffBytes: Uint8Array }
+  | { status: "success"; character: CharacterData; sheet: SpriteSheet }
   | { status: "read-error"; error: FileReadError }
   | { status: "bridge-error"; message: string };
 
@@ -462,7 +460,7 @@ export async function loadCharacterFromChosenDef(
   return {
     status: "success",
     character: result.character,
-    sffBytes: bytesByKind.sff,
+    sheet: result.sheet,
   };
 }
 

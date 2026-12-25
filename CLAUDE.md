@@ -18,7 +18,7 @@ English — all documentation, backlog items, code comments, and other generated
 
 Character data (`.def`/`.sff`/`.air`/`.cns`) is parsed by the `character` Go library (github.com/openkakutou/character), not reimplemented here. This repo consumes it as a WebAssembly module, loaded client-side — no Go toolchain, no server, keeping this project a static site.
 
-A WASM build (`character.wasm` + `wasm_exec.js`) is published on every `character` tagged release (see `character`'s `.vibe/backlog/done/033-wasm-entrypoint-and-release-pipeline.md`). Run `npm run wasm:download -- <version>` (e.g. `npm run wasm:download -- v0.42.0`) to fetch the pinned release assets for a specific `character` version tag straight into `public/wasm/` — no Go toolchain or sibling `../character` checkout needed. `public/wasm/` stays gitignored either way: the artifact is downloaded, never committed.
+A WASM build (`character.wasm` + `wasm_exec.js`) is published on every `character` tagged release (see `character`'s `.vibe/backlog/done/033-wasm-entrypoint-and-release-pipeline.md`). Run `npm run wasm:download -- <version>` (e.g. `npm run wasm:download -- v0.43.0`) to fetch the pinned release assets for a specific `character` version tag straight into `public/wasm/` — no Go toolchain or sibling `../character` checkout needed. `public/wasm/` stays gitignored either way: the artifact is downloaded, never committed.
 
 **The current pin lives in exactly one place: the `wasm:download -- vX.Y.Z` argument in `.github/workflows/deploy-pages.yml`.** That is the source of truth a `character` release should update — see `character`'s own `CLAUDE.md` ("WASM release propagation") and `roadmap`'s `.vibe/decisions/016-wasm-version-pinning-push-based-propagation.md` for the org-wide policy: exact pins, bumped by the producer's own release step, no scheduled job. When bumping by hand, also update the illustrative version number in this section and in `README.md`'s install instructions so they don't drift into stale examples.
 
@@ -45,7 +45,8 @@ character-viewer-web/
 │   ├── main.ts          # app entry point: the launch screen, then the workspace
 │   ├── version.ts       # app version (from package.json)
 │   ├── style.css        # the app's own styles, on the kit's tokens
-│   ├── wasm/            # bridge to the `character` WASM module: load, sprite pixels, the TS types
+│   ├── wasm/            # bridge to the `character` WASM module, run in a worker: load, sprite pixels, the TS types
+│   ├── character-text/  # what a character's states say, read without running them: damage, hits that never come, commands, cancels
 │   ├── input/           # the folder picker: finds the .def, resolves the files it names, loads the character
 │   ├── shell/           # the workspace: tabs, toolbar, section headers, links between sections (hash, Back)
 │   ├── viewer/          # characteristics, palette, sprites, animation player and its list

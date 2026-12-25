@@ -14,7 +14,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@openkakutou/web-ui-kit";
 import { initAppI18n } from "../i18n/i18n.ts";
 import { resetPreferencesForTests } from "../preferences/preferences.ts";
-import { loadCharacter, resetWasmBridgeForTests } from "../wasm/bridge.ts";
+import {
+  loadCharacter,
+  resetWasmBridgeForTests,
+  resolveSpritePixels,
+} from "../wasm/bridge.ts";
 import type { WasmBridgeOptions } from "../wasm/bridge.ts";
 import type { CharacterData } from "../wasm/types.ts";
 import { renderWorkspaceShell } from "./workspace-shell.ts";
@@ -38,6 +42,9 @@ function userFlipsBeginnerMode(root: HTMLElement, checked: boolean): void {
 function clickRow(row: HTMLElement | null | undefined): void {
   row?.shadowRoot?.querySelector("button")?.click();
 }
+
+/** How long to wait for the real module to load and read a character: more than `vi.waitFor`'s second, for a busy machine. */
+const LOADING = { timeout: 15_000 };
 
 // A shell opens what the address names: no test leaves one behind for the next.
 beforeEach(() => {
@@ -138,7 +145,7 @@ function character(): CharacterData {
   };
 }
 
-const sffBytes = new Uint8Array([1, 2, 3]);
+const sheet = -1;
 
 /**
  * Finds the Nth (0-indexed) real `role="tab"` button rendered by
@@ -174,7 +181,7 @@ describe("renderWorkspaceShell", () => {
 
   it("mounts a wuik-app-shell toolbar with the app title/version and the character's name", () => {
     const root = document.createElement("div");
-    renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+    renderWorkspaceShell(root, "0.1.0", character(), sheet);
 
     const shell = root.querySelector("wuik-app-shell");
     expect(shell).not.toBeNull();
@@ -192,7 +199,7 @@ describe("renderWorkspaceShell", () => {
       root,
       "0.1.0",
       { ...character(), name: longName },
-      sffBytes,
+      sheet,
     );
 
     const name = root.querySelector<HTMLElement>(
@@ -204,7 +211,7 @@ describe("renderWorkspaceShell", () => {
 
   it("keeps the app title and its version in separate elements, so the version can drop out of a narrow toolbar", () => {
     const root = document.createElement("div");
-    renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+    renderWorkspaceShell(root, "0.1.0", character(), sheet);
 
     expect(root.querySelector(".app-title")?.textContent).toBe(
       "Character Viewer",
@@ -214,7 +221,7 @@ describe("renderWorkspaceShell", () => {
 
   it("names the icon-only Preferences button through a wuik-tooltip, not only a visually hidden label", () => {
     const root = document.createElement("div");
-    renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+    renderWorkspaceShell(root, "0.1.0", character(), sheet);
 
     const button = root.querySelector('[data-action="preferences"]');
     const tooltip = button?.closest("wuik-tooltip");
@@ -223,7 +230,7 @@ describe("renderWorkspaceShell", () => {
 
   it("makes the Preferences button the kit's icon button, named by aria-label", () => {
     const root = document.createElement("div");
-    renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+    renderWorkspaceShell(root, "0.1.0", character(), sheet);
 
     const button = root.querySelector('[data-action="preferences"]');
     expect(button?.hasAttribute("icon")).toBe(true);
@@ -233,14 +240,14 @@ describe("renderWorkspaceShell", () => {
 
   it("leaves the app-shell's named sidebar slot empty (the section list is composed inside the vertical wuik-tabs unit in main — see decision 011)", () => {
     const root = document.createElement("div");
-    renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+    renderWorkspaceShell(root, "0.1.0", character(), sheet);
 
     expect(root.querySelector('[slot="sidebar"]')).toBeNull();
   });
 
   it("builds a vertical wuik-tabs sidebar with exactly the 8 in-scope sections, in order", () => {
     const root = document.createElement("div");
-    renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+    renderWorkspaceShell(root, "0.1.0", character(), sheet);
 
     const tabs = root.querySelector("wuik-tabs");
     expect(tabs?.getAttribute("orientation")).toBe("vertical");
@@ -259,7 +266,7 @@ describe("renderWorkspaceShell", () => {
 
   it("mounts the Sounds section, which says a character with no sound file has none", () => {
     const root = document.createElement("div");
-    renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+    renderWorkspaceShell(root, "0.1.0", character(), sheet);
 
     expect(root.querySelector(".sound-browser")).not.toBeNull();
     expect(root.querySelector(".sound-browser__notice")?.textContent).toBe(
@@ -277,7 +284,7 @@ describe("renderWorkspaceShell", () => {
     first.controllers = [
       { type: "ChangeAnim", triggers: [], parameters: { value: "0" } },
     ];
-    renderWorkspaceShell(root, "0.1.0", withState, sffBytes);
+    renderWorkspaceShell(root, "0.1.0", withState, sheet);
     await vi.advanceTimersByTimeAsync(0);
     const tabs = root.querySelector("wuik-tabs") as HTMLElement & {
       selectedIndex: number;
@@ -309,7 +316,7 @@ describe("renderWorkspaceShell", () => {
     const root = document.createElement("div");
     document.body.appendChild(root);
     try {
-      renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+      renderWorkspaceShell(root, "0.1.0", character(), sheet);
 
       expect(root.querySelector(".characteristics-panel")).not.toBeNull();
       for (const unbuilt of [
@@ -350,7 +357,7 @@ describe("renderWorkspaceShell", () => {
     const root = document.createElement("div");
     document.body.appendChild(root);
     try {
-      renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+      renderWorkspaceShell(root, "0.1.0", character(), sheet);
       (await tabButton(root, 3)).click();
       await vi.advanceTimersByTimeAsync(0);
       const built = root.querySelector(".animation-player");
@@ -368,7 +375,7 @@ describe("renderWorkspaceShell", () => {
     document.body.appendChild(root);
     try {
       window.location.hash = "#animation/0";
-      renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+      renderWorkspaceShell(root, "0.1.0", character(), sheet);
       await vi.advanceTimersByTimeAsync(10);
       expect(root.querySelector(".animation-player")).not.toBeNull();
       expect(
@@ -385,7 +392,7 @@ describe("renderWorkspaceShell", () => {
     const root = document.createElement("div");
     document.body.appendChild(root);
     try {
-      renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+      renderWorkspaceShell(root, "0.1.0", character(), sheet);
 
       (await tabButton(root, 2)).click(); // Sprites
       await vi.waitFor(() =>
@@ -419,7 +426,7 @@ describe("renderWorkspaceShell", () => {
     const root = document.createElement("div");
     document.body.appendChild(root);
     try {
-      renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+      renderWorkspaceShell(root, "0.1.0", character(), sheet);
 
       const characteristicsPanel = root.querySelector(".characteristics-panel");
       (await tabButton(root, 1)).click(); // Palette
@@ -437,7 +444,7 @@ describe("renderWorkspaceShell", () => {
     const root = document.createElement("div");
     document.body.appendChild(root);
     try {
-      renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+      renderWorkspaceShell(root, "0.1.0", character(), sheet);
 
       (await tabButton(root, 3)).click(); // Animation
       await vi.waitFor(() =>
@@ -468,7 +475,7 @@ describe("renderWorkspaceShell", () => {
     const root = document.createElement("div");
     document.body.appendChild(root);
     try {
-      renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+      renderWorkspaceShell(root, "0.1.0", character(), sheet);
 
       (await tabButton(root, 4)).click(); // In-game preview
       await vi.waitFor(() =>
@@ -498,7 +505,7 @@ describe("renderWorkspaceShell", () => {
     const root = document.createElement("div");
     document.body.appendChild(root);
     try {
-      renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+      renderWorkspaceShell(root, "0.1.0", character(), sheet);
 
       (await tabButton(root, 5)).click(); // Commands
       await vi.waitFor(() =>
@@ -530,7 +537,7 @@ describe("renderWorkspaceShell", () => {
     const root = document.createElement("div");
     document.body.appendChild(root);
     try {
-      renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+      renderWorkspaceShell(root, "0.1.0", character(), sheet);
       const header = document.activeElement;
       expect(header?.tagName.toLowerCase()).toBe("wuik-section-header");
       expect(header?.getAttribute("heading")).toBe("Ryu");
@@ -546,7 +553,7 @@ describe("renderWorkspaceShell", () => {
     const root = document.createElement("div");
     document.body.appendChild(root);
     try {
-      renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+      renderWorkspaceShell(root, "0.1.0", character(), sheet);
 
       (await tabButton(root, 2)).click(); // Sprites
       await vi.waitFor(() =>
@@ -570,7 +577,7 @@ describe("renderWorkspaceShell", () => {
       root,
       "0.1.0",
       { ...character(), palettes: ["colors/ryu1.act"] },
-      sffBytes,
+      sheet,
       { folderFiles: [{ file, relativePath: "ryu/colors/ryu1.act" }] },
     );
     (await tabButton(root, 1)).click();
@@ -586,7 +593,7 @@ describe("renderWorkspaceShell", () => {
     const root = document.createElement("div");
     document.body.appendChild(root);
     try {
-      renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+      renderWorkspaceShell(root, "0.1.0", character(), sheet);
       const first = await tabButton(root, 0);
       first.focus();
 
@@ -614,7 +621,7 @@ describe("renderWorkspaceShell", () => {
     const root = document.createElement("div");
     document.body.appendChild(root);
     try {
-      renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+      renderWorkspaceShell(root, "0.1.0", character(), sheet);
       const first = await tabButton(root, 0);
       first.focus();
       first.dispatchEvent(
@@ -641,7 +648,7 @@ describe("renderWorkspaceShell", () => {
     const root = document.createElement("div");
     document.body.appendChild(root);
     try {
-      renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+      renderWorkspaceShell(root, "0.1.0", character(), sheet);
       const content = root.querySelector<HTMLElement>(
         ".characteristics-panel__states",
       );
@@ -659,8 +666,8 @@ describe("renderWorkspaceShell", () => {
 
   it("replaces all previous content on repeated renders instead of appending", () => {
     const root = document.createElement("div");
-    renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
-    renderWorkspaceShell(root, "0.2.0", character(), sffBytes);
+    renderWorkspaceShell(root, "0.1.0", character(), sheet);
+    renderWorkspaceShell(root, "0.2.0", character(), sheet);
 
     expect(root.querySelectorAll("wuik-app-shell")).toHaveLength(1);
     expect(root.querySelectorAll("wuik-tabs")).toHaveLength(1);
@@ -668,7 +675,7 @@ describe("renderWorkspaceShell", () => {
 
   it("opens the Preferences popup showing the Beginner mode toggle, off by default", () => {
     const root = document.createElement("div");
-    renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+    renderWorkspaceShell(root, "0.1.0", character(), sheet);
 
     const dialog = root.querySelector<HTMLElement>(
       ".workspace-shell__preferences-dialog",
@@ -694,7 +701,7 @@ describe("renderWorkspaceShell", () => {
       const root = document.createElement("div");
       document.body.appendChild(root);
       try {
-        renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+        renderWorkspaceShell(root, "0.1.0", character(), sheet);
 
         expect(
           root.querySelector<HTMLElement>(
@@ -721,7 +728,7 @@ describe("renderWorkspaceShell", () => {
       const root = document.createElement("div");
       document.body.appendChild(root);
       try {
-        renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+        renderWorkspaceShell(root, "0.1.0", character(), sheet);
 
         root
           .querySelector<HTMLElement>('[data-action="preferences"]')
@@ -743,14 +750,14 @@ describe("renderWorkspaceShell", () => {
       const root = document.createElement("div");
       document.body.appendChild(root);
       try {
-        renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+        renderWorkspaceShell(root, "0.1.0", character(), sheet);
 
         root
           .querySelector<HTMLElement>('[data-action="preferences"]')
           ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
         userFlipsBeginnerMode(root, true);
 
-        renderWorkspaceShell(root, "0.1.0", character(), sffBytes); // re-render, as a character switch would
+        renderWorkspaceShell(root, "0.1.0", character(), sheet); // re-render, as a character switch would
 
         const tooltip = root.querySelector<HTMLElement>(
           ".characteristics-panel__states .info-tooltip",
@@ -764,7 +771,7 @@ describe("renderWorkspaceShell", () => {
 
   it("renders a locale switcher in the toolbar, labelled for accessibility", () => {
     const root = document.createElement("div");
-    renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+    renderWorkspaceShell(root, "0.1.0", character(), sheet);
 
     const switcher = root.querySelector("wuik-locale-switcher");
     expect(switcher).not.toBeNull();
@@ -776,7 +783,7 @@ describe("renderWorkspaceShell", () => {
   it("renders the kit's theme switch in the toolbar, which changes the page's theme and remembers it", () => {
     const root = document.createElement("div");
     document.body.append(root);
-    renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+    renderWorkspaceShell(root, "0.1.0", character(), sheet);
 
     const themeSwitch = root.querySelector<HTMLElement>(
       '[slot="toolbar"] wuik-theme-switch',
@@ -809,7 +816,7 @@ describe("renderWorkspaceShell", () => {
       const root = document.createElement("div");
       document.body.appendChild(root);
       try {
-        renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+        renderWorkspaceShell(root, "0.1.0", character(), sheet);
 
         (await tabButton(root, 2)).click(); // Sprites
         await vi.waitFor(() =>
@@ -1022,7 +1029,7 @@ describe("Load character… popup (backlog item 021)", () => {
     };
   }
 
-  const sffBytes = new Uint8Array([1, 2, 3]);
+  const sheet = -1;
 
   function loadCharacterButton(root: HTMLElement): HTMLElement {
     const button = root.querySelector<HTMLElement>(
@@ -1065,7 +1072,7 @@ describe("Load character… popup (backlog item 021)", () => {
         ?.textContent?.toLowerCase()
         .includes("reading");
       if (stillReading) throw new Error("still loading");
-    });
+    }, LOADING);
   }
 
   async function realTabButton(
@@ -1101,7 +1108,7 @@ describe("Load character… popup (backlog item 021)", () => {
   it("opens a dialog with an empty folder-input widget, without hiding or resetting the currently loaded character underneath", () => {
     const root = document.createElement("div");
     document.body.appendChild(root);
-    renderWorkspaceShell(root, "0.1.0", character(), sffBytes, {
+    renderWorkspaceShell(root, "0.1.0", character(), sheet, {
       bridgeOptions: testOptions,
     });
 
@@ -1121,7 +1128,7 @@ describe("Load character… popup (backlog item 021)", () => {
   it("replaces the character, resets every section's own state, but keeps the currently active sidebar section selected", async () => {
     const root = document.createElement("div");
     document.body.appendChild(root);
-    renderWorkspaceShell(root, "0.1.0", character("Ryu"), sffBytes, {
+    renderWorkspaceShell(root, "0.1.0", character("Ryu"), sheet, {
       bridgeOptions: testOptions,
     });
 
@@ -1171,7 +1178,7 @@ describe("Load character… popup (backlog item 021)", () => {
   it("closing the dialog without completing a load discards the in-progress widget, leaving the original character untouched, and shows a fresh widget next time it opens", async () => {
     const root = document.createElement("div");
     document.body.appendChild(root);
-    renderWorkspaceShell(root, "0.1.0", character("Ryu"), sffBytes, {
+    renderWorkspaceShell(root, "0.1.0", character("Ryu"), sheet, {
       bridgeOptions: testOptions,
     });
 
@@ -1201,7 +1208,7 @@ describe("Load character… popup (backlog item 021)", () => {
   it("ignores a load that only succeeds after the dialog was already closed, never swapping the character out from under the user", async () => {
     const root = document.createElement("div");
     document.body.appendChild(root);
-    renderWorkspaceShell(root, "0.1.0", character("Ryu"), sffBytes, {
+    renderWorkspaceShell(root, "0.1.0", character("Ryu"), sheet, {
       bridgeOptions: testOptions,
     });
 
@@ -1229,10 +1236,87 @@ describe("Load character… popup (backlog item 021)", () => {
     ).toBe("Ryu");
   });
 
+  describe("the sprite sheets kept in the module", () => {
+    const encoded = (text: string): Uint8Array =>
+      new Uint8Array(new TextEncoder().encode(text));
+    const read = (name: string): Uint8Array =>
+      new Uint8Array(
+        readFileSync(
+          path.resolve(import.meta.dirname, "../wasm/testdata", name),
+        ),
+      );
+
+    async function shellOnRealCharacter() {
+      const loaded = await loadCharacter(
+        encoded("[Info]\nname = First\n"),
+        read("sample.air"),
+        read("v1-basic.sff"),
+        read("sample.cns"),
+        null,
+        null,
+        testOptions,
+      );
+      if (!loaded.ok) throw new Error(loaded.error);
+      const root = document.createElement("div");
+      document.body.appendChild(root);
+      renderWorkspaceShell(root, "0.1.0", loaded.character, loaded.sheet, {
+        bridgeOptions: testOptions,
+      });
+      return { root, sheet: loaded.sheet };
+    }
+
+    async function isOpen(sheetAsked: number): Promise<boolean> {
+      const [sprite] = await resolveSpritePixels(sheetAsked, [[0, 0]], null);
+      return sprite?.ok ?? false;
+    }
+
+    it("frees the sheet of the character replaced, and keeps the new one's", async () => {
+      const { root, sheet: first } = await shellOnRealCharacter();
+      expect(await isOpen(first)).toBe(true);
+
+      loadCharacterButton(root).click();
+      await pickFolder(root, completeFolderFiles("Second"));
+      await vi.waitFor(
+        () => expect(dialog(root).hasAttribute("open")).toBe(false),
+        LOADING,
+      );
+
+      expect(await isOpen(first)).toBe(false);
+      expect(await isOpen(first + 1)).toBe(true);
+    });
+
+    it("frees the sheet of a character that came after its dialog was closed, and keeps the one shown", async () => {
+      const { root, sheet: first } = await shellOnRealCharacter();
+
+      loadCharacterButton(root).click();
+      reportFolder(dialogDropZone(root), completeFolderFiles("Late"));
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+      await vi.waitFor(
+        () => expect(dialog(root).textContent).toContain("Late"),
+        LOADING,
+      );
+
+      expect(await isOpen(first + 1)).toBe(false);
+      expect(await isOpen(first)).toBe(true);
+    });
+
+    it("frees the sheet shown when another shell takes the page", async () => {
+      const { root, sheet: first } = await shellOnRealCharacter();
+
+      renderWorkspaceShell(root, "0.1.0", character(), sheet, {
+        bridgeOptions: testOptions,
+      });
+
+      expect(await isOpen(first)).toBe(false);
+    });
+  });
+
   it("does nothing if the toolbar button is clicked again while the dialog is already open, rather than restarting the widget", () => {
     const root = document.createElement("div");
     document.body.appendChild(root);
-    renderWorkspaceShell(root, "0.1.0", character("Ryu"), sffBytes, {
+    renderWorkspaceShell(root, "0.1.0", character("Ryu"), sheet, {
       bridgeOptions: testOptions,
     });
 
@@ -1246,7 +1330,7 @@ describe("Load character… popup (backlog item 021)", () => {
   it("a failed load in the popup shows the error there and leaves the original character and every section's state completely intact", async () => {
     const root = document.createElement("div");
     document.body.appendChild(root);
-    renderWorkspaceShell(root, "0.1.0", character("Ryu"), sffBytes, {
+    renderWorkspaceShell(root, "0.1.0", character("Ryu"), sheet, {
       bridgeOptions: testOptions,
     });
 
@@ -1325,14 +1409,14 @@ describe("renderWorkspaceShell on a narrow viewport", () => {
 
   it("asks about the same 640px threshold the kit's app shell restacks at", () => {
     const root = document.createElement("div");
-    renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+    renderWorkspaceShell(root, "0.1.0", character(), sheet);
 
     expect(window.matchMedia).toHaveBeenCalledWith("(max-width: 640px)");
   });
 
   it("keeps the section list vertical on a wide viewport", () => {
     const root = document.createElement("div");
-    renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+    renderWorkspaceShell(root, "0.1.0", character(), sheet);
 
     expect(root.querySelector("wuik-tabs")?.getAttribute("orientation")).toBe(
       "vertical",
@@ -1342,7 +1426,7 @@ describe("renderWorkspaceShell on a narrow viewport", () => {
   it("starts with a horizontal section list when the viewport is already narrow", () => {
     matches = true;
     const root = document.createElement("div");
-    renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+    renderWorkspaceShell(root, "0.1.0", character(), sheet);
 
     expect(root.querySelector("wuik-tabs")?.getAttribute("orientation")).toBe(
       "horizontal",
@@ -1351,7 +1435,7 @@ describe("renderWorkspaceShell on a narrow viewport", () => {
 
   it("follows the viewport when it crosses the threshold in either direction", () => {
     const root = document.createElement("div");
-    renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+    renderWorkspaceShell(root, "0.1.0", character(), sheet);
     const tabs = root.querySelector("wuik-tabs");
 
     for (const listener of listeners) listener({ matches: true });
@@ -1363,7 +1447,7 @@ describe("renderWorkspaceShell on a narrow viewport", () => {
 
   it("keeps the full Load character label on a wide viewport", () => {
     const root = document.createElement("div");
-    renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+    renderWorkspaceShell(root, "0.1.0", character(), sheet);
     const load = root.querySelector('[data-action="load-character"]');
     expect(load?.textContent).toBe("Load character…");
     expect(load?.hasAttribute("aria-label")).toBe(false);
@@ -1372,7 +1456,7 @@ describe("renderWorkspaceShell on a narrow viewport", () => {
   it("shortens the Load character label to Load on a narrow viewport, keeping its full name for assistive technology, and follows the viewport", () => {
     matches = true;
     const root = document.createElement("div");
-    renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+    renderWorkspaceShell(root, "0.1.0", character(), sheet);
     const load = root.querySelector('[data-action="load-character"]');
     expect(load?.textContent).toBe("Load");
     expect(load?.getAttribute("aria-label")).toBe("Load character…");
@@ -1384,9 +1468,9 @@ describe("renderWorkspaceShell on a narrow viewport", () => {
 
   it("stops following the viewport once the shell is rendered again", () => {
     const root = document.createElement("div");
-    renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+    renderWorkspaceShell(root, "0.1.0", character(), sheet);
     const firstTabs = root.querySelector("wuik-tabs");
-    renderWorkspaceShell(root, "0.1.0", character(), sffBytes);
+    renderWorkspaceShell(root, "0.1.0", character(), sheet);
 
     for (const listener of listeners) listener({ matches: true });
 
@@ -1427,7 +1511,7 @@ describe("renderWorkspaceShell: see the source of a state", () => {
     const root = document.createElement("div");
     document.body.append(root);
     try {
-      renderWorkspaceShell(root, "0.1.0", hero, sffBytes, {
+      renderWorkspaceShell(root, "0.1.0", hero, sheet, {
         bridgeOptions: testOptions,
         folderFiles: [{ file, relativePath: "hero/hero.cns" }],
       });
@@ -1509,12 +1593,53 @@ describe("the controllers of the states", () => {
     return found;
   }
 
-  it("are read when a section that needs them is first opened, not before", async () => {
-    const sff = fixture("v1-basic.sff");
+  it("are asked for again when the section is opened again after the module could not be had", async () => {
     const loaded = await loadCharacter(
       new Uint8Array(new TextEncoder().encode("[Info]\nname = Ryu\n")),
       fixture("sample.air"),
-      sff,
+      fixture("v1-basic.sff"),
+      fixture("sample.cns"),
+      null,
+      null,
+      testOptions,
+    );
+    if (!loaded.ok) throw new Error("expected a character");
+    resetWasmBridgeForTests();
+    let online = false;
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    renderWorkspaceShell(root, "0.1.0", loaded.character, loaded.sheet, {
+      bridgeOptions: {
+        ...testOptions,
+        fetchWasmBytes: async () => {
+          if (!online || testOptions.fetchWasmBytes === undefined) {
+            throw new Error("no network");
+          }
+          return testOptions.fetchWasmBytes();
+        },
+      },
+    });
+
+    (await tab(root, 5)).click();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".workspace-shell__reading")?.textContent).toBe(
+        "The states could not be read: no network",
+      );
+    });
+    online = true;
+    (await tab(root, 0)).click();
+    (await tab(root, 5)).click();
+
+    await vi.waitFor(() => {
+      expect(root.querySelector(".command-list")).not.toBeNull();
+    }, LOADING);
+  });
+
+  it("are read when a section that needs them is first opened, not before", async () => {
+    const loaded = await loadCharacter(
+      new Uint8Array(new TextEncoder().encode("[Info]\nname = Ryu\n")),
+      fixture("sample.air"),
+      fixture("v1-basic.sff"),
       fixture("sample.cns"),
       null,
       null,
@@ -1523,7 +1648,7 @@ describe("the controllers of the states", () => {
     if (!loaded.ok) throw new Error("expected a character");
     const root = document.createElement("div");
     document.body.appendChild(root);
-    renderWorkspaceShell(root, "0.1.0", loaded.character, sff, {
+    renderWorkspaceShell(root, "0.1.0", loaded.character, loaded.sheet, {
       bridgeOptions: testOptions,
     });
 

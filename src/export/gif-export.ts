@@ -24,7 +24,7 @@ import {
 } from "../viewer/animation-timing.ts";
 import {
   type SpritePixelResult,
-  type WasmBridgeOptions,
+  type SpriteSheet,
   resolveSpritePixels as defaultResolveSpritePixels,
 } from "../wasm/bridge.ts";
 import type { Animation, CharacterData, Sprite } from "../wasm/types.ts";
@@ -112,13 +112,10 @@ export type GifExportResult =
 export interface EncodeAnimationGifOptions {
   /** Decodes sprite pixels. Defaults to the real WASM bridge; injectable for testing. */
   resolveSpritePixels?: (
-    sffBytes: Uint8Array,
+    sheet: SpriteSheet,
     requests: readonly (readonly [number, number])[],
     overridePaletteBytes: Uint8Array | null,
-    options?: WasmBridgeOptions,
   ) => Promise<SpritePixelResult[]>;
-  /** Forwarded to the default resolveSpritePixels; ignored if resolveSpritePixels is overridden. */
-  bridgeOptions?: WasmBridgeOptions;
 }
 
 /**
@@ -133,7 +130,7 @@ export interface EncodeAnimationGifOptions {
  * producing a broken/partial download.
  */
 export async function encodeAnimationGif(
-  sffBytes: Uint8Array,
+  sheet: SpriteSheet,
   character: CharacterData,
   animation: Animation,
   overridePaletteBytes: Uint8Array | null,
@@ -170,12 +167,7 @@ export async function encodeAnimationGif(
 
   const resultByKey = new Map<string, SpritePixelResult>();
   if (requests.length > 0) {
-    const results = await resolvePixels(
-      sffBytes,
-      requests,
-      overridePaletteBytes,
-      options.bridgeOptions,
-    );
+    const results = await resolvePixels(sheet, requests, overridePaletteBytes);
     const failed = results.find((result) => !result.ok);
     if (failed && !failed.ok) {
       return { ok: false, error: failed.error };
@@ -268,8 +260,6 @@ function defaultTriggerDownload(bytes: Uint8Array, filename: string): void {
 export interface GifExportControlsOptions {
   /** Decodes sprite pixels. Defaults to the real WASM bridge; injectable for testing. */
   resolveSpritePixels?: EncodeAnimationGifOptions["resolveSpritePixels"];
-  /** Forwarded to the default resolveSpritePixels; ignored if resolveSpritePixels is overridden. */
-  bridgeOptions?: WasmBridgeOptions;
   /** Encodes an Animation to GIF bytes. Defaults to the real gifenc-based encoder; injectable for testing. */
   encodeAnimationGif?: typeof encodeAnimationGif;
   /** Saves the encoded bytes as a downloaded file. Defaults to the real Blob + anchor-click download; injectable for testing. */
@@ -298,7 +288,7 @@ let currentUnsubscribeLocaleChange: (() => void) | undefined;
 export function renderGifExportControls(
   container: HTMLElement,
   character: CharacterData,
-  sffBytes: Uint8Array,
+  sheet: SpriteSheet,
   getCurrentAnimation: () => Animation,
   getPaletteOverride: () => Uint8Array | null,
   options: GifExportControlsOptions = {},
@@ -397,13 +387,12 @@ export function renderGifExportControls(
 
     try {
       const result = await encode(
-        sffBytes,
+        sheet,
         character,
         animation,
         getPaletteOverride(),
         {
           resolveSpritePixels: options.resolveSpritePixels,
-          bridgeOptions: options.bridgeOptions,
         },
       );
       if (!result.ok) {

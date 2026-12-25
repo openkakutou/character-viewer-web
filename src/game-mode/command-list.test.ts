@@ -11,7 +11,11 @@ import type {
   Frame,
   StateDef,
 } from "../wasm/types.ts";
-import { renderCommandList, resolveStateAnimation } from "./command-list.ts";
+import {
+  type CommandListOptions,
+  renderCommandList,
+  resolveStateAnimation,
+} from "./command-list.ts";
 
 function frame(overrides: Partial<Frame> = {}): Frame {
   return {
@@ -77,7 +81,7 @@ function characterWith(
   };
 }
 
-const sffBytes = new Uint8Array([1, 2, 3]);
+const sheet = 1;
 
 function okResult(width: number, height: number): SpritePixelResult {
   return {
@@ -145,7 +149,7 @@ describe("renderCommandList", () => {
     expect(root.children).toHaveLength(0);
   });
 
-  it("renders nothing when sffBytes is missing", () => {
+  it("renders nothing when sheet is missing", () => {
     const root = document.createElement("div");
     renderCommandList(root, characterWith([]), null);
     expect(root.children).toHaveLength(0);
@@ -153,7 +157,7 @@ describe("renderCommandList", () => {
 
   it("shows an explicit empty state for a character with no commands and no states", () => {
     const root = document.createElement("div");
-    renderCommandList(root, characterWith([]), sffBytes);
+    renderCommandList(root, characterWith([]), sheet);
     expect(root.textContent).toContain("No commands or states found.");
   });
 
@@ -164,7 +168,7 @@ describe("renderCommandList", () => {
       stateDef({ number: 5 }),
       stateDef({ number: 100 }),
     ]);
-    renderCommandList(root, character, sffBytes);
+    renderCommandList(root, character, sheet);
 
     const buttons = Array.from(
       root.querySelectorAll<HTMLElement>(".command-list__trigger"),
@@ -178,7 +182,7 @@ describe("renderCommandList", () => {
 
   it("opens with a section header and offers each state as a wuik-list-row", () => {
     const root = document.createElement("div");
-    renderCommandList(root, characterWith([stateDef({ number: 5 })]), sffBytes);
+    renderCommandList(root, characterWith([stateDef({ number: 5 })]), sheet);
 
     const header = root.querySelector("wuik-section-header");
     expect(header?.getAttribute("heading")).toBe("Commands");
@@ -195,7 +199,7 @@ describe("renderCommandList", () => {
 
   it("shows the playing frame in a wuik-viewport stage", () => {
     const root = document.createElement("div");
-    renderCommandList(root, characterWith([stateDef({ number: 5 })]), sffBytes);
+    renderCommandList(root, characterWith([stateDef({ number: 5 })]), sheet);
     expect(
       root.querySelector(".command-list__stage")?.tagName.toLowerCase(),
     ).toBe("wuik-viewport");
@@ -210,7 +214,7 @@ describe("renderCommandList", () => {
       ],
       [{ number: 200, frames: [frame()], loopStart: 0 }],
     );
-    renderCommandList(root, character, sffBytes);
+    renderCommandList(root, character, sheet);
 
     const hints = root.querySelectorAll(".command-list__hint");
     expect(hints).toHaveLength(1);
@@ -228,7 +232,7 @@ describe("renderCommandList", () => {
       [stateDef({ number: 0, anim: 0 })],
       [{ number: 0, frames: [frame()], loopStart: 0 }],
     );
-    renderCommandList(root, character, sffBytes, { resolveSpritePixels });
+    renderCommandList(root, character, sheet, { resolveSpritePixels });
 
     expect(resolveSpritePixels).not.toHaveBeenCalled();
     expect(root.textContent).toContain(
@@ -255,7 +259,7 @@ describe("renderCommandList", () => {
         },
       ],
     );
-    renderCommandList(root, character, sffBytes, {
+    renderCommandList(root, character, sheet, {
       resolveSpritePixels,
       drawPixels,
     });
@@ -264,12 +268,7 @@ describe("renderCommandList", () => {
 
     await vi.advanceTimersByTimeAsync(0);
     expect(drawPixels).toHaveBeenCalledTimes(1);
-    expect(resolveSpritePixels).toHaveBeenCalledWith(
-      sffBytes,
-      [[1, 2]],
-      null,
-      undefined,
-    );
+    expect(resolveSpritePixels).toHaveBeenCalledWith(sheet, [[1, 2]], null);
     expect(root.textContent).toContain("Now playing: State 3 — Animation 7");
     const button = root.querySelector<HTMLElement>(".command-list__trigger");
     expect(button?.hasAttribute("selected")).toBe(true);
@@ -313,7 +312,7 @@ describe("renderCommandList", () => {
         },
       ],
     };
-    renderCommandList(root, character, sffBytes, {
+    renderCommandList(root, character, sheet, {
       resolveSpritePixels: vi.fn(
         async (): Promise<SpritePixelResult[]> => [okResult(20, 20)],
       ),
@@ -365,7 +364,7 @@ describe("renderCommandList", () => {
           },
         ],
       ),
-      sffBytes,
+      sheet,
       { resolveSpritePixels, drawPixels: vi.fn() },
     );
 
@@ -387,7 +386,7 @@ describe("renderCommandList", () => {
       async (): Promise<SpritePixelResult[]> => [okResult(20, 20)],
     );
     const character = characterWith([stateDef({ number: 9, anim: 500 })], []);
-    renderCommandList(root, character, sffBytes, {
+    renderCommandList(root, character, sheet, {
       resolveSpritePixels,
       drawPixels,
     });
@@ -428,7 +427,7 @@ describe("renderCommandList", () => {
     const resolveSpritePixels = vi.fn(
       async (): Promise<SpritePixelResult[]> => [okResult(20, 20)],
     );
-    renderCommandList(root, character, sffBytes, { resolveSpritePixels });
+    renderCommandList(root, character, sheet, { resolveSpritePixels });
 
     root.querySelector<HTMLElement>(".command-list__trigger")?.click();
     await vi.advanceTimersByTimeAsync(0);
@@ -459,7 +458,7 @@ describe("renderCommandList", () => {
         { number: 1, frames: [frame({ time: 1000 })], loopStart: 0 },
       ],
     );
-    renderCommandList(root, character, sffBytes, {
+    renderCommandList(root, character, sheet, {
       resolveSpritePixels,
       drawPixels,
     });
@@ -499,7 +498,7 @@ describe("renderCommandList", () => {
         },
       ],
     );
-    renderCommandList(root, character, sffBytes, {
+    renderCommandList(root, character, sheet, {
       resolveSpritePixels,
       drawPixels,
     });
@@ -542,7 +541,7 @@ describe("renderCommandList", () => {
         },
       ],
     );
-    renderCommandList(root, character, sffBytes, {
+    renderCommandList(root, character, sheet, {
       resolveSpritePixels,
       drawPixels,
     });
@@ -563,7 +562,7 @@ describe("renderCommandList", () => {
   it("clicking the currently selected unresolvable state's own button again clears the selection back to idle", async () => {
     const root = document.createElement("div");
     const character = characterWith([stateDef({ number: 9, anim: 500 })], []);
-    renderCommandList(root, character, sffBytes);
+    renderCommandList(root, character, sheet);
 
     const button = root.querySelector<HTMLElement>(".command-list__trigger");
     button?.click();
@@ -590,7 +589,7 @@ describe("renderCommandList", () => {
       [stateDef({ number: 0, anim: 0 })],
       [{ number: 0, frames: [frame({ group: -1, image: -1 })], loopStart: 0 }],
     );
-    renderCommandList(root, character, sffBytes, {
+    renderCommandList(root, character, sheet, {
       resolveSpritePixels,
       drawPixels,
     });
@@ -614,7 +613,7 @@ describe("renderCommandList", () => {
       [stateDef({ number: 0, anim: 0 })],
       [{ number: 0, frames: [frame()], loopStart: 0 }],
     );
-    renderCommandList(root, character, sffBytes, {
+    renderCommandList(root, character, sheet, {
       resolveSpritePixels,
       drawPixels: vi.fn(),
     });
@@ -637,7 +636,7 @@ describe("renderCommandList", () => {
       [stateDef({ number: 0, anim: 0 })],
       [{ number: 0, frames: [frame()], loopStart: 0 }],
     );
-    renderCommandList(root, character, sffBytes, {
+    renderCommandList(root, character, sheet, {
       resolveSpritePixels,
       drawPixels: vi.fn(),
     });
@@ -666,7 +665,7 @@ describe("renderCommandList", () => {
           },
         ],
       );
-      const handle = renderCommandList(root, character, sffBytes, {
+      const handle = renderCommandList(root, character, sheet, {
         resolveSpritePixels,
         drawPixels,
       });
@@ -687,7 +686,7 @@ describe("renderCommandList", () => {
     it("is a no-op when nothing is selected", () => {
       const root = document.createElement("div");
       const character = characterWith([stateDef({ number: 0, anim: 0 })], []);
-      const handle = renderCommandList(root, character, sffBytes);
+      const handle = renderCommandList(root, character, sheet);
       expect(() => handle.pause()).not.toThrow();
       expect(root.textContent).toContain(
         "Select a command or a state to see it play.",
@@ -709,7 +708,7 @@ describe("renderCommandList", () => {
         [stateDef({ number: 0, anim: 0 })],
         [{ number: 0, frames: [frame()], loopStart: 0 }],
       ),
-      sffBytes,
+      sheet,
     );
     renderCommandList(root, null, null);
     expect(root.children).toHaveLength(0);
@@ -827,7 +826,7 @@ describe("renderCommandList: the commands", () => {
 
   it("lists the commands that share a name as one move, with its first input drawn and how many it has", () => {
     const root = document.createElement("div");
-    renderCommandList(root, fighter(), sffBytes);
+    renderCommandList(root, fighter(), sheet);
     const palm = moveRows(root).find((row) =>
       row.textContent?.includes("TripleKFPalm"),
     );
@@ -840,7 +839,7 @@ describe("renderCommandList: the commands", () => {
 
   it("says on a row the states it leads to, when the data says", () => {
     const root = document.createElement("div");
-    renderCommandList(root, fighter(), sffBytes);
+    renderCommandList(root, fighter(), sheet);
     const fireball = moveRows(root).find((row) =>
       row.textContent?.includes("QCF_x"),
     );
@@ -853,7 +852,7 @@ describe("renderCommandList: the commands", () => {
 
   it("puts the moves in an open group, the engine's commands and the computer's apart in folded ones", () => {
     const root = document.createElement("div");
-    renderCommandList(root, fighter(), sffBytes);
+    renderCommandList(root, fighter(), sheet);
     const names = (group: string): string[] =>
       moveRows(root)
         .filter((row) => row.dataset.group === group)
@@ -872,14 +871,14 @@ describe("renderCommandList: the commands", () => {
 
   it("shows nothing selected until a move is clicked", () => {
     const root = document.createElement("div");
-    renderCommandList(root, fighter(), sffBytes);
+    renderCommandList(root, fighter(), sheet);
     const detail = root.querySelector<HTMLElement>(".command-list__detail");
     expect(detail?.hidden).toBe(true);
   });
 
   it("shows each input of a clicked move drawn and as written, with its time and buffer", () => {
     const root = document.createElement("div");
-    renderCommandList(root, fighter(), sffBytes);
+    renderCommandList(root, fighter(), sheet);
     moveRows(root)[0]?.click();
 
     const detail = root.querySelector<HTMLElement>(".command-list__detail");
@@ -910,19 +909,14 @@ describe("renderCommandList: the commands", () => {
       async (): Promise<SpritePixelResult[]> => [okResult(20, 20)],
     );
     const drawPixels = vi.fn();
-    renderCommandList(root, fighter(), sffBytes, {
+    renderCommandList(root, fighter(), sheet, {
       resolveSpritePixels,
       drawPixels,
     });
     moveRows(root)[0]?.click();
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(resolveSpritePixels).toHaveBeenCalledWith(
-      sffBytes,
-      [[7, 8]],
-      null,
-      undefined,
-    );
+    expect(resolveSpritePixels).toHaveBeenCalledWith(sheet, [[7, 8]], null);
     expect(root.textContent).toContain(
       "Now playing: State 3000 — Animation 3000",
     );
@@ -934,7 +928,7 @@ describe("renderCommandList: the commands", () => {
     const resolveSpritePixels = vi.fn(
       async (): Promise<SpritePixelResult[]> => [okResult(20, 20)],
     );
-    renderCommandList(root, fighter(), sffBytes, {
+    renderCommandList(root, fighter(), sheet, {
       resolveSpritePixels,
       drawPixels: vi.fn(),
     });
@@ -963,7 +957,7 @@ describe("renderCommandList: the commands", () => {
     const resolveSpritePixels = vi.fn(
       async (): Promise<SpritePixelResult[]> => [okResult(20, 20)],
     );
-    renderCommandList(root, fighter(), sffBytes, { resolveSpritePixels });
+    renderCommandList(root, fighter(), sheet, { resolveSpritePixels });
     const row = moveRows(root).find((r) => r.dataset.name === "Jab");
     row?.click();
     await vi.advanceTimersByTimeAsync(0);
@@ -982,7 +976,7 @@ describe("renderCommandList: the commands", () => {
 
   it("stops a playing move on a second click, as a state does", async () => {
     const root = document.createElement("div");
-    renderCommandList(root, fighter(), sffBytes, {
+    renderCommandList(root, fighter(), sheet, {
       resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
       drawPixels: vi.fn(),
     });
@@ -993,24 +987,24 @@ describe("renderCommandList: the commands", () => {
     expect(root.textContent).toContain("State 3000 (stopped)");
   });
 
-  it("clicking a state row after a move clears the move's detail", async () => {
+  it("clicking a state row after a move puts the state's own detail in place of the move's", async () => {
     const root = document.createElement("div");
-    renderCommandList(root, fighter(), sffBytes, {
+    renderCommandList(root, fighter(), sheet, {
       resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
       drawPixels: vi.fn(),
     });
     moveRows(root)[0]?.click();
     groupToggle(root, "All states").click();
     root.querySelector<HTMLElement>(".command-list__trigger")?.click();
-    expect(
-      root.querySelector<HTMLElement>(".command-list__detail")?.hidden,
-    ).toBe(true);
+    const detail = root.querySelector<HTMLElement>(".command-list__detail");
+    expect(detail?.querySelector("h3")?.textContent).toMatch(/^State \d+$/);
+    expect(detail?.querySelector(".command-list__variants")).toBeNull();
     expect(moveRows(root)[0]?.hasAttribute("selected")).toBe(false);
   });
 
   it("makes the rows of All states when the group is first opened, not before, and says how many it holds", () => {
     const root = document.createElement("div");
-    renderCommandList(root, fighter(), sffBytes);
+    renderCommandList(root, fighter(), sheet);
     const toggle = groupToggle(root, "All states");
     const count = toggle.querySelector(".command-list__group-count");
     expect(root.querySelectorAll(".command-list__trigger")).toHaveLength(0);
@@ -1029,14 +1023,14 @@ describe("renderCommandList: the commands", () => {
 
   it("makes them too when a search looks at the states, or a link asks for one", () => {
     const root = document.createElement("div");
-    const handle = renderCommandList(root, fighter(), sffBytes);
+    const handle = renderCommandList(root, fighter(), sheet);
     expect(handle.showState(fighter().stateDefs[0]?.number ?? 0)).toBe(true);
     expect(
       root.querySelectorAll(".command-list__trigger").length,
     ).toBeGreaterThan(0);
 
     const other = document.createElement("div");
-    renderCommandList(other, fighter(), sffBytes);
+    renderCommandList(other, fighter(), sheet);
     searchFor(other, "state");
     expect(
       other.querySelectorAll(".command-list__trigger").length,
@@ -1045,7 +1039,7 @@ describe("renderCommandList: the commands", () => {
 
   it("finds moves by name, by the motion's usual name or digits, and by state", () => {
     const root = document.createElement("div");
-    renderCommandList(root, fighter(), sffBytes);
+    renderCommandList(root, fighter(), sheet);
     const shown = (): string[] =>
       moveRows(root)
         .filter(isShown)
@@ -1070,7 +1064,7 @@ describe("renderCommandList: the commands", () => {
 
   it("opens the folded groups that have a match while searching", () => {
     const root = document.createElement("div");
-    renderCommandList(root, fighter(), sffBytes);
+    renderCommandList(root, fighter(), sheet);
     searchFor(root, "recov");
     const recovery = moveRows(root).find(
       (row) => row.dataset.name === "recovery",
@@ -1082,7 +1076,7 @@ describe("renderCommandList: the commands", () => {
 
   it("finds a state row by its number too", () => {
     const root = document.createElement("div");
-    renderCommandList(root, fighter(), sffBytes);
+    renderCommandList(root, fighter(), sheet);
     searchFor(root, "3010");
     const states = Array.from(
       root.querySelectorAll<HTMLElement>(".command-list__trigger"),
@@ -1094,7 +1088,7 @@ describe("renderCommandList: the commands", () => {
 
   it("explains the signs of an input in a legend", () => {
     const root = document.createElement("div");
-    renderCommandList(root, fighter(), sffBytes);
+    renderCommandList(root, fighter(), sheet);
     const legend = root.querySelector(".command-list__legend");
     expect(legend?.textContent).toContain("Facing right");
     for (const sign of ["~", "/", "$", ">", "+", ","]) {
@@ -1104,7 +1098,7 @@ describe("renderCommandList: the commands", () => {
 
   it("says when a character has no command file, and still lists its states", () => {
     const root = document.createElement("div");
-    renderCommandList(root, characterWith([stateDef({ number: 5 })]), sffBytes);
+    renderCommandList(root, characterWith([stateDef({ number: 5 })]), sheet);
     expect(root.querySelector(".command-list__notice")?.textContent).toBe(
       "This character has no command file.",
     );
@@ -1123,7 +1117,7 @@ describe("renderCommandList: the commands", () => {
     renderCommandList(
       root,
       characterWith([stateDef({ number: 5 })], [], { commandFile: "ryu.cmd" }),
-      sffBytes,
+      sheet,
     );
     expect(root.querySelector(".command-list__notice")?.textContent).toBe(
       "No command found in ryu.cmd: the file is not in the folder, or has none.",
@@ -1138,7 +1132,7 @@ describe("renderCommandList: the commands", () => {
         commandFile: "ryu.cmd",
         commandError: "line 4: bad",
       }),
-      sffBytes,
+      sheet,
     );
     expect(root.querySelector(".command-list__notice")?.textContent).toBe(
       "The command file ryu.cmd could not be read: line 4: bad",
@@ -1149,7 +1143,7 @@ describe("renderCommandList: the commands", () => {
     const root = document.createElement("div");
     const character = fighter();
     character.commands.remap = { a: "a", x: "y" };
-    renderCommandList(root, character, sffBytes);
+    renderCommandList(root, character, sheet);
     expect(root.querySelector(".command-list__remap")?.textContent).toBe(
       "The file remaps buttons: x is read as y.",
     );
@@ -1159,7 +1153,7 @@ describe("renderCommandList: the commands", () => {
     const root = document.createElement("div");
     const character = fighter();
     character.commands.remap = { a: "a", b: "b" };
-    renderCommandList(root, character, sffBytes);
+    renderCommandList(root, character, sheet);
     expect(
       root.querySelector<HTMLElement>(".command-list__remap")?.hidden,
     ).toBe(true);
@@ -1176,7 +1170,7 @@ describe("renderCommandList: the commands", () => {
         [changeState("4000", "Far")],
       ),
     });
-    renderCommandList(root, character, sffBytes, { resolveSpritePixels });
+    renderCommandList(root, character, sheet, { resolveSpritePixels });
     moveRows(root)[0]?.click();
     await vi.advanceTimersByTimeAsync(0);
     const chip = root.querySelector(".command-list__leads-state");
@@ -1212,7 +1206,7 @@ describe("renderCommandList: the commands", () => {
 
     it("shows on a state's row the sounds it plays, the engine's common ones told apart", () => {
       const root = document.createElement("div");
-      renderCommandList(root, withSounds(), sffBytes);
+      renderCommandList(root, withSounds(), sheet);
       groupToggle(root, "All states").click();
       const rows = Array.from(
         root.querySelectorAll<HTMLElement>(".command-list__trigger"),
@@ -1223,7 +1217,7 @@ describe("renderCommandList: the commands", () => {
 
     it("names, for a move, the sounds of the states it leads to", () => {
       const root = document.createElement("div");
-      renderCommandList(root, withSounds(), sffBytes);
+      renderCommandList(root, withSounds(), sheet);
       const line = root.querySelector<HTMLElement>(".command-list__sounds");
       expect(line?.hidden).toBe(true);
       moveRows(root)[0]?.click();
@@ -1233,7 +1227,7 @@ describe("renderCommandList: the commands", () => {
 
     it("names, for a state chosen from the list, its sounds, and hides the line for one that plays none", () => {
       const root = document.createElement("div");
-      renderCommandList(root, withSounds(), sffBytes);
+      renderCommandList(root, withSounds(), sheet);
       groupToggle(root, "All states").click();
       const rows = Array.from(
         root.querySelectorAll<HTMLElement>(".command-list__trigger"),
@@ -1277,7 +1271,7 @@ describe("renderCommandList: the commands", () => {
     it("makes a sound of the character a link to the Sounds section, and leaves a common sound as text", () => {
       const root = document.createElement("div");
       const { nav, opened } = navigation();
-      renderCommandList(root, withSounds(), sffBytes, { navigation: nav });
+      renderCommandList(root, withSounds(), sheet, { navigation: nav });
       root.querySelector<HTMLElement>(".command-list__trigger")?.click();
       const line = root.querySelector(".command-list__sounds");
       expect(line?.textContent).toBe("Sounds: 5, 0; common 1, 2");
@@ -1295,7 +1289,7 @@ describe("renderCommandList: the commands", () => {
       const { nav } = navigation(
         (target) => (target as { section: string }).section !== "sounds",
       );
-      renderCommandList(root, withSounds(), sffBytes, { navigation: nav });
+      renderCommandList(root, withSounds(), sheet, { navigation: nav });
       root.querySelector<HTMLElement>(".command-list__trigger")?.click();
       expect(root.querySelector(".command-list__sounds a")).toBeNull();
       expect(root.querySelector(".command-list__sounds")?.textContent).toBe(
@@ -1315,7 +1309,7 @@ describe("renderCommandList: the commands", () => {
           return () => undefined;
         },
       };
-      renderCommandList(root, withSounds(), sffBytes, { navigation: nav });
+      renderCommandList(root, withSounds(), sheet, { navigation: nav });
       root.querySelector<HTMLElement>(".command-list__trigger")?.click();
       expect(root.querySelector(".command-list__sounds a")).toBeNull();
       listed = true;
@@ -1326,7 +1320,7 @@ describe("renderCommandList: the commands", () => {
     it("makes the animation being played a link to the Animation section", () => {
       const root = document.createElement("div");
       const { nav, opened } = navigation();
-      renderCommandList(root, withSounds(), sffBytes, {
+      renderCommandList(root, withSounds(), sheet, {
         navigation: nav,
         resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
         drawPixels: vi.fn(),
@@ -1344,7 +1338,7 @@ describe("renderCommandList: the commands", () => {
 
     it("is told a state to show: its group opens, it is chosen and plays", () => {
       const root = document.createElement("div");
-      const handle = renderCommandList(root, withSounds(), sffBytes, {
+      const handle = renderCommandList(root, withSounds(), sheet, {
         navigation: navigation().nav,
         resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
         drawPixels: vi.fn(),
@@ -1363,7 +1357,7 @@ describe("renderCommandList: the commands", () => {
 
     it("keeps a state playing when it is shown again, instead of stopping it as a second click would", () => {
       const root = document.createElement("div");
-      const handle = renderCommandList(root, withSounds(), sffBytes, {
+      const handle = renderCommandList(root, withSounds(), sheet, {
         navigation: navigation().nav,
         resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
         drawPixels: vi.fn(),
@@ -1377,7 +1371,7 @@ describe("renderCommandList: the commands", () => {
 
     it("clears a search that hides the state shown", () => {
       const root = document.createElement("div");
-      const handle = renderCommandList(root, withSounds(), sffBytes, {
+      const handle = renderCommandList(root, withSounds(), sheet, {
         navigation: navigation().nav,
         resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
         drawPixels: vi.fn(),
@@ -1392,7 +1386,7 @@ describe("renderCommandList: the commands", () => {
   it("draws the frames it decodes next with the palette it was given", async () => {
     const resolveSpritePixels = vi.fn(
       async (
-        _sff: Uint8Array,
+        _sheet: number,
         _requests: readonly (readonly [number, number])[],
         _override: Uint8Array | null,
       ): Promise<SpritePixelResult[]> => [okResult(20, 20)],
@@ -1404,7 +1398,7 @@ describe("renderCommandList: the commands", () => {
         [stateDef({ number: 200, anim: 200 })],
         [{ number: 200, frames: [frame()], loopStart: 0 }],
       ),
-      sffBytes,
+      sheet,
       { resolveSpritePixels },
     );
     const palette = new Uint8Array(768).fill(3);
@@ -1440,7 +1434,7 @@ describe("renderCommandList: the commands", () => {
       },
     };
     const root = document.createElement("div");
-    const handle = renderCommandList(root, character, sffBytes, {
+    const handle = renderCommandList(root, character, sheet, {
       renderModelFrame,
       measureModelExtent: vi
         .fn()
@@ -1473,8 +1467,7 @@ describe("renderCommandList: the commands", () => {
       return {
         type: "PlaySnd",
         triggers: [trigger],
-        triggerAll: [],
-        triggerGroups: [[trigger]],
+        triggerNumbers: [1],
         parameters: { value },
       };
     }
@@ -1506,7 +1499,7 @@ describe("renderCommandList: the commands", () => {
       effects: { play: (g: number, s: number) => void } | undefined,
     ) {
       const root = document.createElement("div");
-      renderCommandList(root, withCues(), sffBytes, {
+      renderCommandList(root, withCues(), sheet, {
         soundEffects: effects,
         resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
         drawPixels: vi.fn(),
@@ -1663,7 +1656,7 @@ describe("renderCommandList: the commands", () => {
     function open(character = striker()) {
       const root = document.createElement("div");
       const drawClsnOverlay = vi.fn();
-      renderCommandList(root, character, sffBytes, {
+      renderCommandList(root, character, sheet, {
         resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
         drawPixels: vi.fn(),
         drawClsnOverlay,
@@ -1686,12 +1679,12 @@ describe("renderCommandList: the commands", () => {
       );
     });
 
-    it("says a move with no attack box has none, and a state with no HitDef has none", async () => {
+    it("says a move with no attack box has none, and a state with no attack has none", async () => {
       const { root } = open();
       select(root, "Stand");
       await vi.advanceTimersByTimeAsync(0);
       expect(root.querySelector(".command-list__move-data")?.textContent).toBe(
-        "No attack box in its animation — no HitDef in this state",
+        "No attack box in its animation — no attack in this state (HitDef, Projectile, TargetLifeAdd)",
       );
     });
 
@@ -1735,7 +1728,7 @@ describe("renderCommandList: the commands", () => {
         showStateSource?: (states: number[], mark?: StateMark) => void,
       ) {
         const root = document.createElement("div");
-        renderCommandList(root, striker(), sffBytes, {
+        renderCommandList(root, striker(), sheet, {
           resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
           drawPixels: vi.fn(),
           showStateSource,
@@ -1753,14 +1746,22 @@ describe("renderCommandList: the commands", () => {
             ".command-list__detail .command-list__source",
           )
           ?.click();
-        expect(show).toHaveBeenLastCalledWith([1000], { kind: "hitDef" });
+        expect(show).toHaveBeenLastCalledWith([1000], {
+          kind: "attack",
+          type: "HitDef",
+          index: 0,
+        });
 
         const now = root.querySelector<HTMLElement>(
           ".command-list__source--now",
         );
         expect(now?.hidden).toBe(false);
         now?.click();
-        expect(show).toHaveBeenLastCalledWith([1000], { kind: "hitDef" });
+        expect(show).toHaveBeenLastCalledWith([1000], {
+          kind: "attack",
+          type: "HitDef",
+          index: 0,
+        });
       });
 
       it("has no such button when the shell offers no way to show it, and none before a state is shown", () => {
@@ -1775,6 +1776,201 @@ describe("renderCommandList: the commands", () => {
           root.querySelector(".command-list__detail .command-list__source"),
         ).toBeNull();
       });
+    });
+  });
+
+  describe("why a move does no damage, and what it can be cancelled into", () => {
+    function cns(
+      type: string,
+      triggers: [number, string][],
+      parameters: Record<string, string>,
+    ): Controller {
+      return {
+        type,
+        triggers: triggers.map(([, line]) => line),
+        triggerNumbers: triggers.map(([number]) => number),
+        parameters,
+      };
+    }
+
+    const FROM_200: [number, string][] = [
+      [0, 'command = "QCF_x"'],
+      [1, "stateno = 200"],
+      [1, "movecontact"],
+    ];
+
+    /** A jab that can be cancelled into a super with no attack of its own, whose next state hits. */
+    function hero(): CharacterData {
+      const attack = { moveType: "A" as const };
+      const hits = [
+        cns("HitDef", [[1, "AnimElem = 1"]], { damage: "10" }),
+        cns("HitDef", [[1, "AnimElem = 9"]], { damage: "20+var(3)" }),
+      ];
+      const goesOn = [
+        cns("ChangeState", [[1, "AnimTime = 0"]], { value: "3001" }),
+        cns("Helper", [[1, "Time = 0"]], { stateno: "3500" }),
+      ];
+      const box = [{ left: 0, top: -9, right: 9, bottom: 0 }];
+      return characterWith(
+        [
+          stateDef({ number: 200, anim: 200, controllers: hits, ...attack }),
+          stateDef({
+            number: 3000,
+            anim: 3000,
+            controllers: goesOn,
+            ...attack,
+          }),
+          stateDef({
+            number: 3001,
+            anim: 3000,
+            controllers: [
+              cns("HitDef", [[1, "Time = 0"]], { damage: "150, 9" }),
+            ],
+            ...attack,
+          }),
+          stateDef({ number: 3500, anim: 3000 }),
+        ],
+        [
+          { number: 200, frames: [frame({ clsn1: box })], loopStart: 0 },
+          { number: 3000, frames: [frame({ clsn1: box })], loopStart: 0 },
+        ],
+        {
+          commandFile: "hero.cmd",
+          commands: {
+            ...commandFile([
+              { name: "QCF_x", input: "~D, DF, F, x", time: 0, bufferTime: 0 },
+              { name: "x", input: "x", time: 0, bufferTime: 0 },
+              { name: "taunt", input: "s", time: 0, bufferTime: 0 },
+              { name: "odd", input: "a", time: 0, bufferTime: 0 },
+            ]),
+            states: [
+              stateDef({
+                number: -1,
+                controllers: [
+                  cns("ChangeState", FROM_200, { value: "3000" }),
+                  cns("VarSet", [[1, 'command = "x"']], { "var(4)": "1" }),
+                  cns("ChangeState", [[1, "var(4)"]], { value: "200" }),
+                  cns("PlaySnd", [[1, 'command = "odd"']], { value: "1,0" }),
+                ],
+              }),
+            ],
+          },
+          states: [{ number: -1, parts: [{ file: "hero.cmd" }] }],
+        },
+      );
+    }
+
+    function detailOf(name: string, options: CommandListOptions = {}) {
+      const root = document.createElement("div");
+      renderCommandList(root, hero(), sheet, {
+        resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
+        drawPixels: vi.fn(),
+        ...options,
+      });
+      root
+        .querySelector<HTMLElement>(`.command-list__move[data-name="${name}"]`)
+        ?.click();
+      return root;
+    }
+
+    function texts(root: HTMLElement, selector: string): (string | null)[] {
+      return [...root.querySelectorAll(selector)].map((el) => el.textContent);
+    }
+
+    it("says where a state with no attack goes, with what is there", () => {
+      const root = detailOf("QCF_x");
+
+      expect(texts(root, ".command-list__path")).toEqual([
+        "Changes to State 3001 (Damage 150 (9 on guard))",
+        "Makes a helper in State 3500 (no attack)",
+        "The files name no attack it can be cancelled into.",
+      ]);
+    });
+
+    it("gives the attacks of a state apart, says the one that never comes and opens each in the source", () => {
+      const show = vi.fn();
+      const root = detailOf("x", { showStateSource: show });
+
+      expect(texts(root, ".command-list__attack-text")).toEqual([
+        "Damage 10 · Hits MAF (default) · Guard none (default)",
+        "Damage 20+var(3) · Depends on var(3) · Hits MAF (default) · Guard none (default)",
+      ]);
+      expect(texts(root, ".command-list__attack-when")).toEqual([
+        "AnimElem = 1",
+        "AnimElem = 9",
+      ]);
+      expect(texts(root, ".command-list__never")).toEqual([
+        "This hit never comes: it waits for “AnimElem = 9”, and animation 200 has 1 element.",
+      ]);
+      root
+        .querySelectorAll<HTMLElement>(".command-list__source--attack")[1]
+        ?.click();
+      expect(show).toHaveBeenCalledWith([200], {
+        kind: "attack",
+        type: "HitDef",
+        index: 1,
+      });
+    });
+
+    it("says by which variable a command reaches its state, and which attacks it can be cancelled into, with their commands", () => {
+      const root = detailOf("x");
+
+      expect(texts(root, ".command-list__path")).toEqual([
+        "By way of var(4), which state -1 sets when the command is done",
+      ]);
+      expect(texts(root, ".command-list__cancels")).toEqual([
+        "Can be cancelled into: 1Once it touches, hit or guarded: State 3000 (QCF_x)",
+      ]);
+      const from = detailOf("QCF_x");
+      expect(texts(from, ".command-list__cancels")).toEqual([
+        "Attacks that can be cancelled into it: 1Once it touches, hit or guarded: State 200 (x)",
+      ]);
+    });
+
+    it("says a command no state asks for, and one that is read for something else", () => {
+      expect(texts(detailOf("taunt"), ".command-list__leads")).toEqual([
+        "No state of the files read asks for this command.",
+      ]);
+      expect(texts(detailOf("odd"), ".command-list__leads")).toEqual([
+        "Read in State -1, which the viewer cannot follow to a state.",
+      ]);
+    });
+
+    it("says a state its text computes beside those it names", () => {
+      const character = hero();
+      character.commands.states[0]?.controllers.push(
+        cns("ChangeState", [[1, 'command = "QCF_x"']], {
+          value: "3000 + var(7)",
+        }),
+      );
+      const root = document.createElement("div");
+      renderCommandList(root, character, sheet, {
+        resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
+        drawPixels: vi.fn(),
+      });
+      root
+        .querySelector<HTMLElement>('.command-list__move[data-name="QCF_x"]')
+        ?.click();
+
+      expect(texts(root, ".command-list__leads-label")).toEqual([
+        "Leads to",
+        "Leads to a state its text computes: 3000 + var(7)",
+      ]);
+    });
+
+    it("says the same of a state chosen in the list of states", () => {
+      const root = document.createElement("div");
+      const handle = renderCommandList(root, hero(), sheet, {
+        resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
+        drawPixels: vi.fn(),
+      });
+
+      handle.showState(3000);
+
+      expect(
+        root.querySelector(".command-list__detail-name")?.textContent,
+      ).toBe("State 3000");
+      expect(texts(root, ".command-list__path")[0]).toContain("State 3001");
     });
   });
 
@@ -1800,7 +1996,7 @@ describe("renderCommandList: the commands", () => {
       },
     );
     const root = document.createElement("div");
-    renderCommandList(root, character, sffBytes);
+    renderCommandList(root, character, sheet);
     root
       .querySelector<HTMLElement>('.command-list__move[data-name="Special"]')
       ?.click();
@@ -1821,7 +2017,7 @@ describe("renderCommandList: the commands", () => {
       states: [],
     });
     const root = document.createElement("div");
-    renderCommandList(root, character, sffBytes);
+    renderCommandList(root, character, sheet);
     root
       .querySelector<HTMLElement>('.command-list__move[data-name="Special"]')
       ?.click();

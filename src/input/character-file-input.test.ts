@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { loadControllers, resetWasmBridgeForTests } from "../wasm/bridge.ts";
+import {
+  loadControllers,
+  resetWasmBridgeForTests,
+  resolveSpritePixels,
+} from "../wasm/bridge.ts";
 import type { WasmBridgeOptions } from "../wasm/bridge.ts";
 import {
   type CharacterFileInputOptions,
@@ -397,7 +401,7 @@ describe("loadCharacterFromChosenDef / loadCharacterFromFolderFiles", () => {
     expect(result.character.stateFileReports).toEqual([]);
   });
 
-  it("also returns the raw .sff bytes on success, for on-demand sprite pixel decoding", async () => {
+  it("also returns the sheet on success, open for its sprites to be decoded on demand", async () => {
     const result = await loadCharacterFromFolderFiles(
       completeFolder(),
       testOptions,
@@ -405,7 +409,8 @@ describe("loadCharacterFromChosenDef / loadCharacterFromFolderFiles", () => {
 
     expect(result.status).toBe("success");
     if (result.status !== "success") throw new Error("expected success");
-    expect(result.sffBytes).toEqual(fixtureBytes("v1-basic.sff"));
+    const [sprite] = await resolveSpritePixels(result.sheet, [[0, 0]], null);
+    expect(sprite?.ok).toBe(true);
   });
 
   it("resolves a referenced file that sits in a different subfolder than the .def itself", async () => {

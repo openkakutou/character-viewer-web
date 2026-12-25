@@ -142,6 +142,27 @@ test.describe("the palette the character starts with", () => {
   });
 });
 
+test.describe("the module that reads a character", () => {
+  // jsdom has no worker: the unit tests run the module in their own thread.
+  test("runs in one worker, through a load, its states and its sprites, and not in the page", async ({
+    page,
+  }) => {
+    await loadPack(page);
+    await goTo(page, "Commands");
+    await page.locator(".command-list__move[data-name='QCF_x']").click();
+    // The size of a sprite decoded: the stage is hidden on the frames whose sprite the pack lacks.
+    await expect(page.locator(".command-list__canvas")).toHaveAttribute(
+      "width",
+      "73",
+    );
+
+    expect(page.workers()).toHaveLength(1);
+    expect(
+      await page.evaluate(() => "OpenKakutouCharacter" in globalThis),
+    ).toBe(false);
+  });
+});
+
 test.describe("what a creator checks beside a move", () => {
   test("Commands says its timing from the boxes of its animation and steps frame by frame", async ({
     page,
@@ -150,9 +171,9 @@ test.describe("what a creator checks beside a move", () => {
     await goTo(page, "Commands");
     await page.locator(".command-list__move[data-name='QCF_x']").click();
     // Action 200 of the pack: 5 + 4 ticks before its first attack box (frame
-    // 3, 3 ticks), 6 ticks after. State 710 has no HitDef.
+    // 3, 3 ticks), 6 ticks after. State 710 has no attack.
     await expect(page.locator(".command-list__move-data")).toHaveText(
-      "Startup 9 · Active 3 · Recovery 6 ticks (18 in all) — no HitDef in this state",
+      "Startup 9 · Active 3 · Recovery 6 ticks (18 in all) — no attack in this state (HitDef, Projectile, TargetLifeAdd)",
     );
     const step = page.locator(".command-list__preview .stage-controls__step");
     await expect(step).toHaveAttribute("disabled", "");

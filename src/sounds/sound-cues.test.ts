@@ -31,8 +31,10 @@ function cns(
   return {
     type: "PlaySnd",
     triggers: [...all, ...groups.flat()],
-    triggerAll: all,
-    triggerGroups: groups,
+    triggerNumbers: [
+      ...all.map(() => 0),
+      ...groups.flatMap((group, index) => group.map(() => index + 1)),
+    ],
     parameters: { value },
   };
 }

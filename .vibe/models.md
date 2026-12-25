@@ -105,7 +105,7 @@ Defined in: `src/wasm/types.ts`
 The typed outcome of reading a resolved set of folder files and calling the WASM bridge: success, a specific file's read failure, or the WASM bridge's own reported error — never a thrown exception. On success, `sffBytes` is the same raw `.sff` bytes already read (not re-read), threaded through for on-demand sprite pixel decoding (see `SpritePixelResult`).
 
 ```ts
-{ status: "success"; character: CharacterData; sffBytes: Uint8Array }
+{ status: "success"; character: CharacterData; sheet: SpriteSheet }
 | { status: "read-error"; error: FileReadError }
 | { status: "bridge-error"; message: string }
 ```

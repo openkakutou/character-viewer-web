@@ -11,6 +11,7 @@ import type { WuikFileDropZoneElement } from "@openkakutou/web-ui-kit";
 // `*-viewer-web` apps' own already-shipped folder input — see
 // .vibe/decisions/017-folder-only-input-def-files-parse-and-ported-resolution.md.
 import { onLocaleChange, t } from "../i18n/i18n.ts";
+import type { SpriteSheet } from "../wasm/bridge.ts";
 import type { CharacterData } from "../wasm/types.ts";
 import {
   type CharacterFileInputOptions,
@@ -24,16 +25,15 @@ import type { GatheredFile } from "./folder-entries.ts";
 export interface CharacterFileInputViewOptions {
   /**
    * Called once the 4 required files have been resolved, read, and the
-   * character successfully loaded. `sffBytes` is the same raw `.sff` bytes
-   * just read, threaded through for a caller that needs to decode a
-   * specific sprite's pixels later (`resolveSpritePixels`) — `character`'s
-   * own metadata never carries pixel data. `folderFiles` is every file of
+   * character successfully loaded. `sheet` is its sprite sheet,
+   * open in the module, for a caller that needs to decode a specific
+   * sprite's pixels later (`resolveSpritePixels`); the caller closes it. `folderFiles` is every file of
    * the folder the character came from, so a palette file the `.def` names
    * can be found in it later.
    */
   onLoaded: (
     character: CharacterData,
-    sffBytes: Uint8Array,
+    sheet: SpriteSheet,
     folderFiles: GatheredFile[],
   ) => void;
   /** Forwarded to the file-reading/WASM bridge layer; injectable for testing. */
@@ -357,7 +357,7 @@ export function renderCharacterFileInput(
         name: result.character.name,
       };
       render();
-      options.onLoaded(result.character, result.sffBytes, lastGatheredFiles);
+      options.onLoaded(result.character, result.sheet, lastGatheredFiles);
       return;
     }
 

@@ -3,8 +3,8 @@
 // `st`, `stN` and `stcommon` files, `.cns` and `.zss` alike, merged the way
 // Ikemen GO compiles them as `states` (one part per defining file). The
 // viewer's screens read one list of `StateDef`: this makes it, turning a `.zss`
-// Statedef into a `StateDef` (its header, and the ChangeState and ChangeAnim
-// its script holds, with the conditions around them).
+// Statedef into a `StateDef` (its header, and the controllers of its script the
+// screens read, with the conditions around them).
 import type {
   CharacterData,
   Controller,
@@ -21,6 +21,10 @@ const CONTROLLER_TYPES: Readonly<Record<string, string>> = {
   changestate: "ChangeState",
   changeanim: "ChangeAnim",
   playsnd: "PlaySnd",
+  hitdef: "HitDef",
+  projectile: "Projectile",
+  helper: "Helper",
+  targetlifeadd: "TargetLifeAdd",
 };
 const STATE_TYPES = ["S", "C", "A", "L", "U"];
 const MOVE_TYPES = ["A", "I", "H", "U"];
@@ -77,13 +81,20 @@ function blockOpening(text: string, from: number): number {
   return -1;
 }
 
-function valueParameter(parameters: string): string {
-  const match = parameters.match(/(?:^|;)\s*value\s*:\s*([^;]*)/i);
-  return (match?.[1] ?? "").trim();
+/** The `name: value` fields of a controller's block, cut at the `;` outside quotes, the names in lower case. */
+function parametersOf(block: string): Record<string, string> {
+  const parameters: Record<string, string> = {};
+  for (const field of block.match(/(?:"[^"]*"|[^;"])+/g) ?? []) {
+    const match = field.match(/^\s*([\w.]+)\s*:(?!=)([\s\S]*)$/);
+    if (match === null) continue;
+    const [, name = "", value = ""] = match;
+    parameters[name.toLowerCase()] = value.trim();
+  }
+  return parameters;
 }
 
 /**
- * The `ChangeState`, `ChangeAnim` and `PlaySnd` of a `.zss` block's script, in order,
+ * The controllers of a `.zss` block's script that the screens read (`CONTROLLER_TYPES`), in order,
  * each with the conditions of the `if` and `else if` blocks around it (outer
  * first) as its triggers, so that the screens read them as they read a
  * `.cns` controller. The script is not evaluated: a `value` is the text as
@@ -143,7 +154,7 @@ export function zssControllers(body: string): Controller[] {
         controllers.push({
           type,
           triggers: scopes.flat(),
-          parameters: { value: valueParameter(text.slice(open + 1, close)) },
+          parameters: parametersOf(text.slice(open + 1, close)),
         });
       }
       index = close + 1;
@@ -196,7 +207,9 @@ function stateDefOfBlock(block: ZssBlock): StateDef | null {
  * the first part's. A `.zss` block with a symbolic number, and a `.zss`
  * function, define no state of their own here.
  */
-export function mergeStateDefs(character: CharacterData): StateDef[] {
+export function mergeStateDefs(
+  character: Pick<CharacterData, "stateDefs" | "states">,
+): StateDef[] {
   const byNumber = new Map<number, StateDef>();
   for (const stateDef of character.stateDefs) {
     byNumber.set(stateDef.number, stateDef);

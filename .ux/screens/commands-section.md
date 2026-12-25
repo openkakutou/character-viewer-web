@@ -47,6 +47,16 @@ A "Play its sounds" switch (off at the start) in the preview panel, shown when t
 
 ## What a creator checks (item after 034)
 
-Under a move's name, one line per state it leads to: "Startup 3 · Active 4 · Recovery 5 ticks (12 in all) — Damage 23 (3 on guard) · Hits MAF · Guard MA". The timing is computed from the attack boxes of the animation, the rest is read from the HitDef (see decision 032). Beside the stage: a "Show collision boxes" switch, Step (when stopped) and the frame counted.
+Under a move's name: its inputs, "Leads to" with a button per state, then what is said of the state being played (a click on another of the buttons plays it and says that one's; a state chosen in "All states" says the same). First its line, "Startup 3 · Active 4 · Recovery 5 ticks (12 in all) — Damage 23 (3 on guard) · Hits MAF · Guard MA": the timing is computed from the attack boxes of the animation, the rest is read from the state's text (decisions 032 and 038). A damage that needs the match is given as written with what it depends on; one that does not, with its value. Then, each only when there is something to say:
+
+- the variable that carries the command to the state, and the state that sets it;
+- the attacks one by one when there are several (a list that scrolls), each with its triggers and "See the source" on its line;
+- in the error colour, "This hit never comes: ..." with the line and the fact it meets, only when it is certain;
+- where the state goes when it does no damage itself, or where its hit puts the player, each state a link with its damage;
+- for an attack, "Can be cancelled into" and "Attacks that can be cancelled into it": closed lists with their count (open up to 6), by what the attack must have done, each state a link with its commands.
+
+A command that leads to no state says what is known: no state asks for it, the state it is read in and where that goes on to, or the states that read it for something else.
+
+Beside the stage: a "Show collision boxes" switch, Step (when stopped) and the frame counted.
 
 "See the source" beside the state playing and after "Leads to" opens the lines of those states in a popup (decision 033).

@@ -4,7 +4,8 @@
 // `Time >= 3`) or names its sound by an expression cannot be told from the data
 // and is only counted, to be said once. Sounds of the engine's common set (`F`
 // prefix) are not in the character's `.snd`: neither played nor counted.
-import type { Controller, StateDef } from "../wasm/types.ts";
+import { conditionsOf } from "../wasm/trigger-conditions.ts";
+import type { StateDef } from "../wasm/types.ts";
 import { parsePlaySndValue } from "./sound-references.ts";
 
 export interface SoundCue {
@@ -35,20 +36,6 @@ function plainCondition(
   return null;
 }
 
-/**
- * The groups of conditions a controller runs under: each group is lines that
- * must all hold, any group is enough. A `.cns` controller has its `triggerall`
- * and its numbered groups; one made from a `.zss` script has the conditions of
- * the blocks around it, all at once.
- */
-function conditionGroups(controller: Controller): string[][] | null {
-  if (controller.triggerGroups === undefined) {
-    return [controller.triggers];
-  }
-  if ((controller.triggerAll ?? []).length > 0) return null;
-  return controller.triggerGroups;
-}
-
 export function planSoundCues(states: readonly StateDef[]): SoundPlan {
   const cues: SoundCue[] = [];
   let undecided = 0;
@@ -59,9 +46,9 @@ export function planSoundCues(states: readonly StateDef[]): SoundPlan {
       const ref = parsePlaySndValue(controller.parameters.value ?? "");
       if (ref !== null && ref.source === "common") continue;
 
-      const groups = conditionGroups(controller);
+      const { all, groups } = conditionsOf(controller);
       const plain =
-        groups === null || groups.length === 0
+        all.length > 0 || groups.length === 0
           ? null
           : groups.map((group) =>
               group.length === 1 ? plainCondition(group[0] ?? "") : null,

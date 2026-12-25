@@ -1,4 +1,5 @@
 import { attachListNavigation } from "@openkakutou/web-ui-kit";
+import type { CommandUse } from "../character-text/command-routes.ts";
 import { onLocaleChange, t } from "../i18n/i18n.ts";
 import type {
   MeasureModelExtent,
@@ -59,7 +60,7 @@ import type { StateMark } from "../viewer/state-source.ts";
 import { createViewportFit } from "../viewer/viewport-fit.ts";
 import {
   type SpritePixelResult,
-  type WasmBridgeOptions,
+  type SpriteSheet,
   resolveSpritePixels as defaultResolveSpritePixels,
 } from "../wasm/bridge.ts";
 import type {
@@ -70,8 +71,9 @@ import type {
   Sprite,
   StateDef,
 } from "../wasm/types.ts";
-import { hitDefOf, moveDataText, moveTiming } from "./move-data.ts";
+import { moveDataText, moveTiming } from "./move-data.ts";
 import { createStageControls } from "./stage-controls.ts";
+import { createStateFacts } from "./state-facts.ts";
 
 export interface CommandListOptions {
   /** Draws a 3D frame's pose into the stage canvas. Defaults to the real three.js renderer (loaded on first use); injectable for testing: jsdom has no WebGL. */
@@ -95,13 +97,10 @@ export interface CommandListOptions {
   navigation?: SectionNavigation;
   /** Decodes sprite pixels. Defaults to the real WASM bridge; injectable for testing. */
   resolveSpritePixels?: (
-    sffBytes: Uint8Array,
+    sheet: SpriteSheet,
     requests: readonly (readonly [number, number])[],
     overridePaletteBytes: Uint8Array | null,
-    options?: WasmBridgeOptions,
   ) => Promise<SpritePixelResult[]>;
-  /** Forwarded to the default resolveSpritePixels; ignored if resolveSpritePixels is overridden. */
-  bridgeOptions?: WasmBridgeOptions;
   /** Draws decoded pixels onto the preview canvas. Defaults to the real canvas 2D draw; injectable for testing. */
   drawPixels?: (
     canvas: HTMLCanvasElement,
@@ -260,13 +259,13 @@ function filesChoosingStates(data: CharacterData): string[] {
 /**
  * Renders the Commands section into `root`, replacing its previous
  * content (and any in-flight playback/decode state) entirely.
- * `character === null` or `sffBytes === null` (nothing loaded yet) renders
+ * `character === null` or `sheet === null` (nothing loaded yet) renders
  * nothing, mirroring the sibling game-mode/viewer sections' own convention.
  */
 export function renderCommandList(
   root: HTMLElement,
   character: CharacterData | null,
-  sffBytes: Uint8Array | null,
+  sheet: SpriteSheet | null,
   options: CommandListOptions = {},
 ): CommandListHandle {
   currentUnsubscribeLocaleChange?.();
@@ -274,11 +273,11 @@ export function renderCommandList(
   currentDestroyViewportFit?.();
   currentDestroyViewportFit = undefined;
   root.replaceChildren();
-  if (character === null || sffBytes === null) return noopHandle;
+  if (character === null || sheet === null) return noopHandle;
   // Narrowed into a fresh binding: TS does not carry a parameter's narrowed
   // type into a nested closure since it can't prove the parameter isn't
   // reassigned before the closure runs.
-  const sffBytesNonNull: Uint8Array = sffBytes;
+  const sheetNonNull: SpriteSheet = sheet;
   const data: CharacterData = character;
 
   let activeOverride: Uint8Array | null = null;
@@ -300,16 +299,36 @@ export function renderCommandList(
   panel.appendChild(header);
 
   const moves = buildMoves(data.commands, data.stateDefs);
-  // A move that leads to no state is not without one: the files that hold the
-  // character's negative states (-1, -2, -3: what runs every tick and picks the
-  // state a command leads to) pick it, in code the viewer does not follow.
+  // The files that hold the character's negative states (-1, -2, -3: what runs
+  // every tick and picks the state a command leads to), to name them when they
+  // pick one in a script the viewer does not follow.
   const statesChosenIn = filesChoosingStates(data);
+  const hasScripts = (data.states ?? []).some((state) =>
+    state.parts.some((part) => /\.zss$/i.test(part.file)),
+  );
   const sortedStateDefs = [...data.stateDefs].sort(
     (a, b) => a.number - b.number,
   );
   const stateByNumber = new Map<number, StateDef>();
   for (const stateDef of sortedStateDefs) {
     stateByNumber.set(stateDef.number, stateDef);
+  }
+
+  const facts = createStateFacts({
+    character: data,
+    navigation: options.navigation,
+    showStateSource: options.showStateSource,
+    commandsTo: (state) =>
+      moves
+        .filter((move) => move.kind === "move" && move.states.includes(state))
+        .map((move) => move.name),
+  });
+
+  /** The line the source of a state opens on: its first attack's. */
+  function attackMark(state: number | undefined): StateMark {
+    const attacks = state === undefined ? null : facts.attacksOf(state);
+    const type = attacks?.[0]?.type ?? "HitDef";
+    return { kind: "attack", type, index: 0 };
   }
 
   const soundRefs = soundReferences(data.stateDefs);
@@ -455,7 +474,7 @@ export function renderCommandList(
   sourceNow.addEventListener("click", () => {
     const state = Number(sourceNow.dataset.state);
     if (!Number.isNaN(state) && sourceNow.dataset.state !== "") {
-      options.showStateSource?.([state], { kind: "hitDef" });
+      options.showStateSource?.([state], attackMark(state));
     }
   });
   const playingRow = document.createElement("div");
@@ -599,12 +618,7 @@ export function renderCommandList(
       status.className = "command-list__status";
     }
 
-    resolvePixels(
-      sffBytesNonNull,
-      [[frame.group, frame.image]],
-      activeOverride,
-      options.bridgeOptions,
-    )
+    resolvePixels(sheetNonNull, [[frame.group, frame.image]], activeOverride)
       .then(([result]) => {
         if (token !== selectionToken) return; // superseded by a later trigger
 
@@ -844,7 +858,7 @@ export function renderCommandList(
     status.className = "command-list__status";
     nowPlayingState = { kind: "none" };
     updateNowPlaying();
-    showMoveDetail(null);
+    hideDetail();
   }
 
   /**
@@ -1008,7 +1022,15 @@ export function renderCommandList(
 
   const moveViews: Array<{ move: Move; row: HTMLElement; extra: HTMLElement }> =
     [];
-  let detailMove: { move: Move; row: HTMLElement } | null = null;
+  let detailShown:
+    | {
+        kind: "move";
+        move: Move;
+        row: HTMLElement;
+        played: number | undefined;
+      }
+    | { kind: "state"; state: number }
+    | null = null;
 
   function statesText(states: readonly number[]): string {
     if (states.length === 0) return "";
@@ -1154,45 +1176,94 @@ export function renderCommandList(
     }
   }
 
-  function showMoveDetail(move: Move | null, row?: HTMLElement): void {
-    detail.replaceChildren();
-    if (move === null || row === undefined) {
-      detailMove = null;
-      detail.hidden = true;
-      showSounds([]);
-      return;
-    }
-    detailMove = { move, row };
-    detail.hidden = false;
-    showSounds(move.states);
+  /** What is said of the state being played, painted again when another of the move's states plays. */
+  const factsRoot = document.createElement("div");
+  factsRoot.className = "command-list__facts";
 
+  /** A state's timing, computed from the boxes of the animation it plays, and its attack, read from its text. */
+  function stateLine(number: number, named: boolean): HTMLElement[] {
+    const animation = playableState(number).animation;
+    const text = moveDataText(
+      animation === null ? null : moveTiming(animation),
+      facts.attacksOf(number),
+    );
+    if (text === null) return [];
+    const line = document.createElement("p");
+    line.className = "command-list__move-data";
+    line.textContent = named
+      ? t("commandList.moveDataState", "State {{number}}: {{text}}", {
+          number: String(number),
+          text,
+        })
+      : text;
+    return [line];
+  }
+
+  /** How a command reaches a state that a variable carries it to. */
+  function throughLine(move: Move, state: number): HTMLElement[] {
+    const route = move.use?.routes.find(
+      (candidate) => candidate.state === state && candidate.from === null,
+    );
+    if (route === undefined || route.through === null) return [];
+    const line = document.createElement("p");
+    line.className = "command-list__path";
+    line.textContent = t(
+      "commandList.through",
+      "By way of {{variable}}, which state {{state}} sets when the command is done",
+      {
+        variable: route.through.variable,
+        state: String(route.through.setIn),
+      },
+    );
+    return [line];
+  }
+
+  function paintMoveFacts(move: Move, played: number): void {
+    factsRoot.replaceChildren(
+      ...stateLine(played, move.states.length > 1),
+      ...throughLine(move, played),
+      ...facts.render(played),
+    );
+  }
+
+  function detailName(text: string): HTMLElement {
     const name = document.createElement("h3");
     name.className = "command-list__detail-name";
-    name.textContent = move.name;
-    detail.appendChild(name);
+    name.textContent = text;
+    return name;
+  }
 
-    // Per state the move leads to: its timing, computed from the boxes of the
-    // animation it plays, and its damage and flags, read from its HitDef.
-    for (const number of move.states) {
-      const stateDef = stateByNumber.get(number);
-      const animation = playableState(number).animation;
-      const text = moveDataText(
-        animation === null ? null : moveTiming(animation),
-        hitDefOf(stateDef),
-        stateDef !== undefined,
-      );
-      if (text === null) continue;
-      const line = document.createElement("p");
-      line.className = "command-list__move-data";
-      line.textContent =
-        move.states.length > 1
-          ? t("commandList.moveDataState", "State {{number}}: {{text}}", {
-              number: String(number),
-              text,
-            })
-          : text;
-      detail.appendChild(line);
-    }
+  function hideDetail(): void {
+    detailShown = null;
+    detail.replaceChildren();
+    detail.hidden = true;
+    showSounds([]);
+  }
+
+  function showStateDetail(number: number): void {
+    detailShown = { kind: "state", state: number };
+    detail.hidden = false;
+    showSounds([number]);
+    const name = t("commandList.triggerButton", "State {{number}}", {
+      number: String(number),
+    });
+    detail.replaceChildren(detailName(name), factsRoot);
+    factsRoot.replaceChildren(
+      ...stateLine(number, false),
+      ...facts.render(number),
+    );
+  }
+
+  function showMoveDetail(
+    move: Move,
+    row: HTMLElement,
+    played: number | undefined,
+  ): void {
+    detailShown = { kind: "move", move, row, played };
+    detail.hidden = false;
+    showSounds(move.states);
+    if (played === undefined) factsRoot.replaceChildren();
+    else paintMoveFacts(move, played);
 
     const variants = document.createElement("ul");
     variants.className = "command-list__variants";
@@ -1215,47 +1286,145 @@ export function renderCommandList(
       item.append(renderInput(input.parsed, input.raw), written, timing);
       variants.appendChild(item);
     }
-    detail.appendChild(variants);
 
     const leads = document.createElement("div");
     leads.className = "command-list__leads";
-    const leadsLabel = document.createElement("span");
-    leadsLabel.className = "command-list__leads-label";
-    if (move.states.length === 0) {
-      leadsLabel.textContent =
-        statesChosenIn.length === 0
-          ? t("commandList.leadsNone", "Leads to no state in the data.")
-          : t(
+    if (move.states.length === 0) leads.append(...leadsNowhere(move));
+    else leads.append(...leadsToStates(move, row));
+    detail.replaceChildren(detailName(move.name), variants, leads, factsRoot);
+  }
+
+  /** What is shown, again: the language or what can be opened changed. */
+  function paintDetail(): void {
+    if (detailShown === null) return;
+    if (detailShown.kind === "state") {
+      showStateDetail(detailShown.state);
+      return;
+    }
+    const { move, row, played } = detailShown;
+    showMoveDetail(move, row, played);
+  }
+
+  function leadsLabel(...content: (Node | string)[]): HTMLElement {
+    const label = document.createElement("span");
+    label.className = "command-list__leads-label";
+    label.append(...content);
+    return label;
+  }
+
+  function leadsToStates(move: Move, row: HTMLElement): HTMLElement[] {
+    const parts = [leadsLabel(t("commandList.leadsTo", "Leads to"))];
+    for (const number of move.states) {
+      const chip = document.createElement("wuik-button");
+      chip.className = "command-list__leads-state";
+      chip.setAttribute("variant", "secondary");
+      chip.textContent = stateChipText(number);
+      chip.addEventListener("click", () => {
+        playLinked(number, row);
+        paintMoveFacts(move, number);
+        detailShown = { kind: "move", move, row, played: number };
+      });
+      parts.push(chip);
+    }
+    const show = options.showStateSource;
+    if (show !== undefined) {
+      const states = [...move.states];
+      const source = document.createElement("wuik-button");
+      source.className = "command-list__source";
+      source.setAttribute("variant", "ghost");
+      source.textContent = t("stateSource.button", "See the source");
+      source.addEventListener("click", () =>
+        show(states, attackMark(states[0])),
+      );
+      parts.push(source);
+    }
+    return [...parts, ...untoldStates(move.use)];
+  }
+
+  function linkedStates(
+    sentence: string,
+    states: readonly number[],
+  ): HTMLElement {
+    const links = [...new Set(states)].map((state) =>
+      createLink(
+        options.navigation,
+        { section: "commands", state },
+        t("commandList.leadsState", "State {{number}}", {
+          number: String(state),
+        }),
+        `commands:leads:${state}`,
+      ),
+    );
+    return leadsLabel(sentenceWithLinks(sentence, links, ", "));
+  }
+
+  /** The states a command leads to that only a match can tell. */
+  function untoldStates(use: CommandUse | null): HTMLElement[] {
+    if (use === null || use.untold.length === 0) return [];
+    return [
+      leadsLabel(
+        t(
+          "commandList.leadsUntold",
+          "Leads to a state its text computes: {{expressions}}",
+          { expressions: use.untold.join("; ") },
+        ),
+      ),
+    ];
+  }
+
+  /** What is told of a command that no state of every tick takes to a state. */
+  function leadsNowhere(move: Move): HTMLElement[] {
+    const { use } = move;
+    if (use === null) {
+      if (statesChosenIn.length === 0) {
+        return [
+          leadsLabel(
+            t("commandList.leadsNone", "Leads to no state in the data."),
+          ),
+        ];
+      }
+      // A script is read for its controllers only, not for its functions.
+      if (hasScripts) {
+        return [
+          leadsLabel(
+            t(
               "commandList.leadsChosenIn",
               "Its state is chosen in {{files}}, which the viewer does not follow.",
               { files: statesChosenIn.join(", ") },
-            );
-      leads.appendChild(leadsLabel);
-    } else {
-      leadsLabel.textContent = t("commandList.leadsTo", "Leads to");
-      leads.appendChild(leadsLabel);
-      for (const number of move.states) {
-        const chip = document.createElement("wuik-button");
-        chip.className = "command-list__leads-state";
-        chip.setAttribute("variant", "secondary");
-        chip.textContent = stateChipText(number);
-        chip.addEventListener("click", () => playLinked(number, row));
-        leads.appendChild(chip);
+            ),
+          ),
+        ];
       }
-      const show = options.showStateSource;
-      if (show !== undefined) {
-        const states = [...move.states];
-        const source = document.createElement("wuik-button");
-        source.className = "command-list__source";
-        source.setAttribute("variant", "ghost");
-        source.textContent = t("stateSource.button", "See the source");
-        source.addEventListener("click", () =>
-          show(states, { kind: "hitDef" }),
-        );
-        leads.appendChild(source);
-      }
+      return [
+        leadsLabel(
+          t(
+            "commandList.leadsUnread",
+            "No state of the files read asks for this command.",
+          ),
+        ),
+      ];
     }
-    detail.appendChild(leads);
+
+    const parts: HTMLElement[] = [];
+    for (const route of use.routes) {
+      if (route.from === null) continue;
+      const sentence = t(
+        "commandList.leadsFrom",
+        "In state {{from}}, goes on to {{states}}",
+        { from: String(route.from), states: LINK_SLOT },
+      );
+      parts.push(linkedStates(sentence, [route.state]));
+    }
+    parts.push(...untoldStates(use));
+    if (use.readIn.length > 0) {
+      const sentence = t(
+        "commandList.leadsReadIn",
+        "Read in {{states}}, which the viewer cannot follow to a state.",
+        { states: LINK_SLOT },
+      );
+      parts.push(linkedStates(sentence, use.readIn));
+    }
+    return parts;
   }
 
   function playLinked(number: number, row: HTMLElement): void {
@@ -1272,11 +1441,11 @@ export function renderCommandList(
       }
       return;
     }
-    showMoveDetail(move, row);
     const firstWithAnimation = move.states.find(
       (number) => playableState(number).animation !== null,
     );
     const target = firstWithAnimation ?? move.states[0];
+    showMoveDetail(move, row, target);
     if (target === undefined) {
       triggerNoState(row);
       return;
@@ -1368,10 +1537,7 @@ export function renderCommandList(
       });
 
       button.addEventListener("click", () => {
-        if (activeButton !== button) {
-          showMoveDetail(null);
-          showSounds([stateDefEntry.number]);
-        }
+        if (activeButton !== button) showStateDetail(stateDefEntry.number);
         triggerState(stateDefEntry.number, resolvedAnimation, button);
       });
       item.appendChild(button);
@@ -1631,7 +1797,7 @@ export function renderCommandList(
     for (const view of moveViews) {
       paintExtra(view.extra, view.move);
     }
-    if (detailMove !== null) showMoveDetail(detailMove.move, detailMove.row);
+    paintDetail();
     showSounds(soundsSubject);
     for (const entry of rowSounds) {
       entry.element.textContent = t(
@@ -1674,6 +1840,7 @@ export function renderCommandList(
 
   const stopFollowingNavigation = options.navigation?.onChange(() => {
     soundsSwitch.setAvailable(soundsAvailable());
+    paintDetail();
     showSounds(soundsSubject);
     updateNowPlaying();
   });

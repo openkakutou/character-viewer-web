@@ -64,6 +64,8 @@ function character(extra: Partial<CharacterData> = {}): CharacterData {
   } as CharacterData;
 }
 
+const FIRST_HIT = { kind: "attack", type: "HitDef", index: 0 } as const;
+
 describe("createStateSourceReader", () => {
   it("gives the lines of a .cns state as written, with the file and the line numbers of the file", async () => {
     const spansOf = vi.fn(async () => ({ ok: true as const, spans: SPANS }));
@@ -448,7 +450,34 @@ describe("the line a HitDef mark points at", () => {
   ];
 
   it("is the damage line of the first HitDef, not of another controller", () => {
-    expect(markedLineOf(block, 1, "cns", { kind: "hitDef" })).toBe(11);
+    expect(markedLineOf(block, 1, "cns", FIRST_HIT)).toBe(11);
+  });
+
+  it("is the line of the attack of the type and place asked for", () => {
+    const second = { ...FIRST_HIT, index: 1 };
+    expect(markedLineOf(block, 1, "cns", second)).toBe(15);
+    expect(
+      markedLineOf(block, 1, "cns", { ...FIRST_HIT, index: 2 }),
+    ).toBeNull();
+    const life = {
+      kind: "attack",
+      type: "TargetLifeAdd",
+      index: 0,
+    } as const;
+    expect(
+      markedLineOf(
+        [
+          "[State 810, a]",
+          "value = 3",
+          "[State 810, b]",
+          "value = -80",
+          "type = TargetLifeAdd",
+        ],
+        1,
+        "cns",
+        life,
+      ),
+    ).toBe(4);
   });
 
   it("is the type line of a HitDef that sets no damage", () => {
@@ -457,16 +486,14 @@ describe("the line a HitDef mark points at", () => {
         ["[State 1, Hit]", "type = HitDef", "attr = S, NA"],
         20,
         "cns",
-        {
-          kind: "hitDef",
-        },
+        FIRST_HIT,
       ),
     ).toBe(21);
   });
 
   it("is nothing when the block has no HitDef, and is found in a .zss block", () => {
     expect(
-      markedLineOf(["[Statedef 1]", "type = S"], 1, "cns", { kind: "hitDef" }),
+      markedLineOf(["[Statedef 1]", "type = S"], 1, "cns", FIRST_HIT),
     ).toBeNull();
     const zss = [
       "StateDef 3100 {",
@@ -476,6 +503,6 @@ describe("the line a HitDef mark points at", () => {
       "  }",
       "}",
     ];
-    expect(markedLineOf(zss, 40, "zss", { kind: "hitDef" })).toBe(43);
+    expect(markedLineOf(zss, 40, "zss", FIRST_HIT)).toBe(43);
   });
 });

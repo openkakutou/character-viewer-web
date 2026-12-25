@@ -1225,6 +1225,63 @@ canvas[data-model="3d"] {
   color: var(--wuik-color-text-muted);
 }
 
+/* What the Commands section says of the state shown (game-mode/state-facts.ts). */
+.command-list__facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-2);
+  overflow-wrap: anywhere;
+}
+
+.command-list__facts:empty {
+  display: none;
+}
+
+.command-list__path,
+.command-list__cancel-states,
+.command-list__attack-text,
+.command-list__never {
+  margin: 0;
+  font-size: var(--wuik-font-size-sm);
+}
+
+.command-list__path,
+.command-list__cancels {
+  color: var(--wuik-color-text-muted);
+  font-size: var(--wuik-font-size-sm);
+}
+
+.command-list__never {
+  color: var(--wuik-color-error);
+}
+
+/* A state can have twenty attacks: the stage under them stays in reach. */
+.command-list__attacks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-2);
+  max-height: 11rem;
+  margin: 0;
+  padding-inline-start: var(--wuik-space-5);
+  overflow: auto;
+}
+
+.command-list__attack-when {
+  color: var(--wuik-color-text-muted);
+  font-family: var(--wuik-font-family-mono);
+  font-size: var(--wuik-font-size-sm);
+}
+
+.command-list__cancels > summary {
+  cursor: pointer;
+}
+
+.command-list__cancel-states {
+  max-height: 10rem;
+  margin-block-start: var(--wuik-space-1);
+  overflow: auto;
+}
+
 /* The source of a state: wide enough for the lines of a .cns, and never wider than the window. */
 .state-source__body {
   width: min(48rem, calc(100vw - 6rem));

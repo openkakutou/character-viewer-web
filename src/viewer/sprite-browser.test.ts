@@ -77,7 +77,7 @@ function characterWithSprites(): CharacterData {
   };
 }
 
-const sffBytes = new Uint8Array([1, 2, 3]);
+const sheet = 1;
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -112,7 +112,7 @@ describe("renderSpriteBrowser", () => {
       renderSpriteBrowser(
         root,
         { ...characterWithSprites(), sprites: [], model: "hero.glb", model3d },
-        sffBytes,
+        sheet,
       );
       const note = root.querySelector(".sprite-browser__model-note");
       expect(note?.tagName).toBe("WUIK-EMPTY-STATE");
@@ -128,7 +128,7 @@ describe("renderSpriteBrowser", () => {
       renderSpriteBrowser(
         root,
         { ...characterWithSprites(), model: "hero.glb", model3d },
-        sffBytes,
+        sheet,
       );
       expect(
         root.querySelector(".sprite-browser__model-note")?.textContent,
@@ -148,7 +148,7 @@ describe("renderSpriteBrowser", () => {
           model: "hero.glb",
           model3dError: "The model hero.glb is not in the folder.",
         },
-        sffBytes,
+        sheet,
       );
       expect(
         root.querySelector(".sprite-browser__model-note")?.textContent,
@@ -178,13 +178,13 @@ describe("renderSpriteBrowser", () => {
         states: [],
       },
     };
-    renderSpriteBrowser(root, character, sffBytes);
+    renderSpriteBrowser(root, character, sheet);
     expect(root.textContent).toContain("No sprites");
   });
 
   it("lists sprite groups collapsed by default, with no per-sprite rows mounted yet", () => {
     const root = document.createElement("div");
-    renderSpriteBrowser(root, characterWithSprites(), sffBytes);
+    renderSpriteBrowser(root, characterWithSprites(), sheet);
 
     const groupButtons = root.querySelectorAll(".sprite-browser__group-toggle");
     expect(groupButtons).toHaveLength(2);
@@ -194,7 +194,7 @@ describe("renderSpriteBrowser", () => {
 
   it("builds each group row as an expandable wuik-list-row that reports its expanded state", () => {
     const root = document.createElement("div");
-    renderSpriteBrowser(root, characterWithSprites(), sffBytes);
+    renderSpriteBrowser(root, characterWithSprites(), sheet);
 
     const row = root.querySelectorAll(".sprite-browser__group-toggle")[0];
     expect(row.tagName.toLowerCase()).toBe("wuik-list-row");
@@ -212,7 +212,7 @@ describe("renderSpriteBrowser", () => {
 
   it("puts the sprite count in a section header and invites the user to pick a sprite before anything is selected", () => {
     const root = document.createElement("div");
-    renderSpriteBrowser(root, characterWithSprites(), sffBytes);
+    renderSpriteBrowser(root, characterWithSprites(), sheet);
 
     const header = root.querySelector("wuik-section-header");
     expect(header?.getAttribute("heading")).toBe("Sprites (3)");
@@ -227,7 +227,7 @@ describe("renderSpriteBrowser", () => {
 
   it("expands a group's sprites only once its toggle is clicked", () => {
     const root = document.createElement("div");
-    renderSpriteBrowser(root, characterWithSprites(), sffBytes);
+    renderSpriteBrowser(root, characterWithSprites(), sheet);
 
     clickGroupRow(root, 0);
 
@@ -239,7 +239,7 @@ describe("renderSpriteBrowser", () => {
 
   it("wraps the preview canvas in a <wuik-viewport> element", () => {
     const root = document.createElement("div");
-    renderSpriteBrowser(root, characterWithSprites(), sffBytes);
+    renderSpriteBrowser(root, characterWithSprites(), sheet);
 
     const viewport = root.querySelector(".sprite-browser__viewport");
     expect(viewport?.tagName.toLowerCase()).toBe("wuik-viewport");
@@ -250,7 +250,7 @@ describe("renderSpriteBrowser", () => {
 
   it("hides the preview canvas until a sprite is selected", () => {
     const root = document.createElement("div");
-    renderSpriteBrowser(root, characterWithSprites(), sffBytes);
+    renderSpriteBrowser(root, characterWithSprites(), sheet);
 
     const canvas = root.querySelector<HTMLCanvasElement>(
       ".sprite-browser__canvas",
@@ -270,7 +270,7 @@ describe("renderSpriteBrowser", () => {
         },
       ],
     );
-    renderSpriteBrowser(root, characterWithSprites(), sffBytes, {
+    renderSpriteBrowser(root, characterWithSprites(), sheet, {
       resolveSpritePixels,
       drawPixels: vi.fn(),
     });
@@ -315,7 +315,7 @@ describe("renderSpriteBrowser", () => {
           },
         ],
       );
-      renderSpriteBrowser(root, characterWithSprites(), sffBytes, {
+      renderSpriteBrowser(root, characterWithSprites(), sheet, {
         resolveSpritePixels,
         drawPixels: vi.fn(),
       });
@@ -348,7 +348,7 @@ describe("renderSpriteBrowser", () => {
         { ok: false, error: "unsupported pixel format" },
       ],
     );
-    renderSpriteBrowser(root, characterWithSprites(), sffBytes, {
+    renderSpriteBrowser(root, characterWithSprites(), sheet, {
       resolveSpritePixels,
       drawPixels: vi.fn(),
     });
@@ -383,7 +383,7 @@ describe("renderSpriteBrowser", () => {
         },
       ],
     );
-    renderSpriteBrowser(root, characterWithSprites(), sffBytes, {
+    renderSpriteBrowser(root, characterWithSprites(), sheet, {
       resolveSpritePixels,
       drawPixels,
     });
@@ -398,12 +398,7 @@ describe("renderSpriteBrowser", () => {
       expect(drawPixels).toHaveBeenCalledTimes(1);
     });
 
-    expect(resolveSpritePixels).toHaveBeenCalledWith(
-      sffBytes,
-      [[0, 0]],
-      null,
-      undefined,
-    );
+    expect(resolveSpritePixels).toHaveBeenCalledWith(sheet, [[0, 0]], null);
     const [canvasArg, pixelsArg, widthArg, heightArg] =
       drawPixels.mock.calls[0];
     expect(canvasArg).toBeInstanceOf(HTMLCanvasElement);
@@ -422,7 +417,7 @@ describe("renderSpriteBrowser", () => {
         { ok: false, error: "unsupported pixel format" },
       ],
     );
-    renderSpriteBrowser(root, characterWithSprites(), sffBytes, {
+    renderSpriteBrowser(root, characterWithSprites(), sheet, {
       resolveSpritePixels,
       drawPixels,
     });
@@ -449,7 +444,7 @@ describe("renderSpriteBrowser", () => {
       return calls.length === 1 ? first.promise : second.promise;
     });
 
-    renderSpriteBrowser(root, characterWithSprites(), sffBytes, {
+    renderSpriteBrowser(root, characterWithSprites(), sheet, {
       resolveSpritePixels,
       drawPixels,
     });
@@ -497,7 +492,7 @@ describe("renderSpriteBrowser", () => {
     const pending = deferred<SpritePixelResult[]>();
     const resolveSpritePixels = vi.fn(async () => pending.promise);
 
-    renderSpriteBrowser(root, characterWithSprites(), sffBytes, {
+    renderSpriteBrowser(root, characterWithSprites(), sheet, {
       resolveSpritePixels,
       drawPixels: vi.fn(),
     });
@@ -521,7 +516,7 @@ describe("renderSpriteBrowser", () => {
 
   it("replaces all previous content and state when called again with a different character", () => {
     const root = document.createElement("div");
-    renderSpriteBrowser(root, characterWithSprites(), sffBytes);
+    renderSpriteBrowser(root, characterWithSprites(), sheet);
     renderSpriteBrowser(root, null, null);
     expect(root.children).toHaveLength(0);
   });
@@ -533,7 +528,7 @@ describe("renderSpriteBrowser", () => {
 
     it("keeps the info icon hidden when beginner mode is off", () => {
       const root = document.createElement("div");
-      renderSpriteBrowser(root, characterWithSprites(), sffBytes);
+      renderSpriteBrowser(root, characterWithSprites(), sheet);
 
       expect(root.querySelector<HTMLElement>(".info-tooltip")?.hidden).toBe(
         true,
@@ -543,7 +538,7 @@ describe("renderSpriteBrowser", () => {
     it("shows exactly one info icon near the heading, explaining a sprite group, when beginner mode is on", () => {
       setBeginnerMode(true);
       const root = document.createElement("div");
-      renderSpriteBrowser(root, characterWithSprites(), sffBytes);
+      renderSpriteBrowser(root, characterWithSprites(), sheet);
 
       const tooltips = root.querySelectorAll(".info-tooltip");
       expect(tooltips).toHaveLength(1);
@@ -552,8 +547,8 @@ describe("renderSpriteBrowser", () => {
 
     it("does not leak a stale subscription across repeated renders", () => {
       const root = document.createElement("div");
-      renderSpriteBrowser(root, characterWithSprites(), sffBytes);
-      renderSpriteBrowser(root, characterWithSprites(), sffBytes);
+      renderSpriteBrowser(root, characterWithSprites(), sheet);
+      renderSpriteBrowser(root, characterWithSprites(), sheet);
 
       setBeginnerMode(true);
 
@@ -562,7 +557,7 @@ describe("renderSpriteBrowser", () => {
   });
   it("is told a sprite to show: it opens its group, chooses the sprite and says which it is", () => {
     const root = document.createElement("div");
-    const handle = renderSpriteBrowser(root, characterWithSprites(), sffBytes, {
+    const handle = renderSpriteBrowser(root, characterWithSprites(), sheet, {
       resolveSpritePixels: vi.fn(async () => [
         { ok: true as const, pixels: new Uint8Array(4), width: 1, height: 1 },
       ]),
@@ -589,7 +584,7 @@ describe("renderSpriteBrowser", () => {
 
   it("keeps working with a group already open: the sprite is chosen, no row made twice", () => {
     const root = document.createElement("div");
-    const handle = renderSpriteBrowser(root, characterWithSprites(), sffBytes, {
+    const handle = renderSpriteBrowser(root, characterWithSprites(), sheet, {
       resolveSpritePixels: vi.fn(async () => [
         { ok: true as const, pixels: new Uint8Array(4), width: 1, height: 1 },
       ]),

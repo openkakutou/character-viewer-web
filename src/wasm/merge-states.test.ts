@@ -65,7 +65,56 @@ describe("zssControllers", () => {
     );
     expect(controllers).toEqual([
       { type: "ChangeState", triggers: [], parameters: { value: "1000" } },
-      { type: "ChangeAnim", triggers: [], parameters: { value: "200" } },
+      {
+        type: "ChangeAnim",
+        triggers: [],
+        parameters: { value: "200", elem: "3" },
+      },
+    ]);
+  });
+
+  it("reads what a hit, a projectile, a helper and a TargetLifeAdd write, names in lower case", () => {
+    const controllers = zssControllers(
+      `if AnimElem = 3 {
+  hitDef{
+    attr: S, NA;
+    damage: ifelse(var(1) := 2, 30, 20), 5;
+    # damage: 99
+    hitSound: s5,0;
+    p2stateNo: "a;b";
+  }
+}
+projectile{projDamage: 1; damage: 40}
+helper{stateNo: 1001; pos: 0,0}
+targetLifeAdd{value: -80}
+`,
+    );
+    expect(controllers).toEqual([
+      {
+        type: "HitDef",
+        triggers: ["AnimElem = 3"],
+        parameters: {
+          attr: "S, NA",
+          damage: "ifelse(var(1) := 2, 30, 20), 5",
+          hitsound: "s5,0",
+          p2stateno: '"a;b"',
+        },
+      },
+      {
+        type: "Projectile",
+        triggers: [],
+        parameters: { projdamage: "1", damage: "40" },
+      },
+      {
+        type: "Helper",
+        triggers: [],
+        parameters: { stateno: "1001", pos: "0,0" },
+      },
+      {
+        type: "TargetLifeAdd",
+        triggers: [],
+        parameters: { value: "-80" },
+      },
     ]);
   });
 
@@ -77,7 +126,7 @@ describe("zssControllers", () => {
       {
         type: "PlaySnd",
         triggers: ["AnimElem = 5"],
-        parameters: { value: "s7000,46" },
+        parameters: { value: "s7000,46", volume: "cond(a, 1, 2)" },
       },
       { type: "PlaySnd", triggers: [], parameters: { value: "F5,0" } },
     ]);
@@ -132,7 +181,7 @@ changeState{value: 4}
       `# changeState{value: 5}
 mapSet{map:"a";value:1}
 if map(x) = 1 {
-  helper{stateno: 1001; pos: 0,0}
+  explod{anim: 1001; pos: 0,0}
 }
 changeState{value: 7}
 `,

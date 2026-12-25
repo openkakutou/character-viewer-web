@@ -3,6 +3,7 @@
 // A `.cns` or `.cmd` block is cut out by the lines the library counts
 // (`stateSpans`); a `.zss` block is the text the library gives, found in its
 // file for the line it starts on. Read only: nothing is evaluated.
+import type { AttackType } from "../character-text/state-attacks.ts";
 import {
   readFileAsBytes,
   resolveReferencedFile,
@@ -40,8 +41,8 @@ export type StateMark =
   | { kind: "changeState"; target: number }
   /** The line that names a sound of the character's own `.snd` (a PlaySnd `value`, a HitDef's `hitsound` or `guardsound`). */
   | { kind: "sound"; group: number; sample: number }
-  /** The `damage` line of the state's first HitDef (its `type = HitDef` line when it sets none). */
-  | { kind: "hitDef" };
+  /** The line of an attack that says what it takes (`damage`, or the `value` of a TargetLifeAdd; its `type` line when it sets none): the one of this type at this place (from 0) among them. */
+  | { kind: "attack"; type: AttackType; index: number };
 
 export interface StateSourceReader {
   read(state: number, mark?: StateMark): Promise<StateSource[]>;
@@ -83,7 +84,7 @@ export function markedLineOf(
     const at = lines.findIndex((line) => pattern.test(line));
     return at < 0 ? null : firstLine + at;
   }
-  if (mark.kind === "hitDef") return hitDefLine(lines, firstLine, kind);
+  if (mark.kind === "attack") return attackLine(lines, firstLine, kind, mark);
   if (mark.kind === "sound") {
     const named = `\\b(?:value|hitsound|guardsound)\\s*[=:]\\s*[sS]?\\s*${mark.group}\\s*,\\s*${mark.sample}\\b`;
     const at = lines.findIndex((line) => new RegExp(named, "i").test(line));
@@ -114,35 +115,34 @@ export function markedLineOf(
   return null;
 }
 
-/** The line of the first HitDef that says what it does: its `damage`, else its `type = HitDef`. */
-function hitDefLine(
+/** The line of an attack that says what it takes, else the one that says its type. */
+function attackLine(
   lines: readonly string[],
   firstLine: number,
   kind: SourceKind,
+  { type, index }: Extract<StateMark, { kind: "attack" }>,
 ): number | null {
-  if (kind === "zss") {
-    const opening = lines.findIndex((line) => /\bhitdef\b/i.test(line));
-    if (opening < 0) return null;
-    const damage = lines.findIndex(
-      (line, at) => at >= opening && /\bdamage\s*:/i.test(line),
-    );
-    return firstLine + (damage < 0 ? opening : damage);
-  }
-  let blockStart = 0;
-  for (let at = 0; at <= lines.length; at += 1) {
-    const endOfBlock = at === lines.length || /^\s*\[/.test(lines[at] ?? "");
-    if (!endOfBlock) continue;
-    const block = lines.slice(blockStart, at);
-    const typeAt = block.findIndex((line) =>
-      /^\s*type\s*=\s*hitdef\b/i.test(line),
-    );
-    if (typeAt >= 0) {
-      const damageAt = block.findIndex((line) => /^\s*damage\s*=/i.test(line));
-      return firstLine + blockStart + (damageAt < 0 ? typeAt : damageAt);
-    }
-    blockStart = at;
-  }
-  return null;
+  const separator = kind === "zss" ? ":" : "=";
+  const amount = type === "TargetLifeAdd" ? "value" : "damage";
+  const takes = new RegExp(`(?:^|[\\s;{])${amount}\\s*${separator}`, "i");
+  const opens =
+    kind === "zss"
+      ? new RegExp(`\\b${type}\\s*\\{`, "i")
+      : new RegExp(`^\\s*type\\s*=\\s*${type}\\b`, "i");
+  const openings = lines.flatMap((line, at) => (opens.test(line) ? [at] : []));
+  const opening = openings[index];
+  if (opening === undefined) return null;
+  // The parameters of a `.cns` controller stand on both sides of its `type`, up to the next `[`; a `.zss` one is a block of braces.
+  const isEdge = (line: string): boolean =>
+    kind === "zss" ? line.includes("}") : /^\s*\[/.test(line);
+  let start = opening;
+  while (kind !== "zss" && start > 0 && !isEdge(lines[start] ?? "")) start -= 1;
+  let end = opening + 1;
+  while (end < lines.length && !isEdge(lines[end] ?? "")) end += 1;
+  const taking = lines
+    .slice(start, end + 1)
+    .findIndex((line) => takes.test(line));
+  return firstLine + (taking < 0 ? opening : start + taking);
 }
 
 function lineAt(text: string, index: number): number {

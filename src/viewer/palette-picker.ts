@@ -19,7 +19,7 @@ import { createInfoTooltip } from "../preferences/info-tooltip.ts";
 import { setSectionHeader } from "../shell/section-header.ts";
 import {
   type SpritePixelResult,
-  type WasmBridgeOptions,
+  type SpriteSheet,
   resolveSpritePixels as defaultResolveSpritePixels,
 } from "../wasm/bridge.ts";
 import type { CharacterData, Sprite } from "../wasm/types.ts";
@@ -44,13 +44,10 @@ export interface PalettePickerOptions {
   readFileBytes?: (file: File) => Promise<Uint8Array>;
   /** Probe-resolves the uploaded bytes against a real sprite to validate them. Defaults to the real WASM bridge; injectable for testing. */
   resolveSpritePixels?: (
-    sffBytes: Uint8Array,
+    sheet: SpriteSheet,
     requests: readonly (readonly [number, number])[],
     overridePaletteBytes: Uint8Array | null,
-    options?: WasmBridgeOptions,
   ) => Promise<SpritePixelResult[]>;
-  /** Forwarded to the default resolveSpritePixels; ignored if resolveSpritePixels is overridden. */
-  bridgeOptions?: WasmBridgeOptions;
 }
 
 /**
@@ -129,13 +126,13 @@ function hex(value: number): string {
 /**
  * Renders the palette picker into `root`, replacing its previous content
  * (and any in-flight upload state) entirely. `character === null` or
- * `sffBytes === null` (nothing loaded yet) renders nothing, mirroring the
+ * `sheet === null` (nothing loaded yet) renders nothing, mirroring the
  * sprite browser's own convention.
  */
 export function renderPalettePicker(
   root: HTMLElement,
   character: CharacterData | null,
-  sffBytes: Uint8Array | null,
+  sheet: SpriteSheet | null,
   options: PalettePickerOptions,
 ): void {
   currentUnsubscribeLocaleChange?.();
@@ -145,8 +142,8 @@ export function renderPalettePicker(
   currentDestroyPreviewFit?.();
   currentDestroyPreviewFit = undefined;
   root.replaceChildren();
-  if (character === null || sffBytes === null) return;
-  const sffBytesNonNull: Uint8Array = sffBytes;
+  if (character === null || sheet === null) return;
+  const sheetNonNull: SpriteSheet = sheet;
   const characterNonNull: CharacterData = character;
 
   const readFileBytes = options.readFileBytes ?? readFileAsBytes;
@@ -440,10 +437,9 @@ export function renderPalettePicker(
     const token = ++previewToken;
     try {
       const [result] = await resolvePixels(
-        sffBytesNonNull,
+        sheetNonNull,
         [[previewSprite.group, previewSprite.image]],
         activeBytes,
-        options.bridgeOptions,
       );
       if (token !== previewToken) return;
       if (!result.ok) {
@@ -500,10 +496,9 @@ export function renderPalettePicker(
     }
 
     const [result] = await resolvePixels(
-      sffBytesNonNull,
+      sheetNonNull,
       [[probeSprite.group, probeSprite.image]],
       bytes,
-      options.bridgeOptions,
     );
     if (token !== requestToken) return; // superseded by a later upload
 

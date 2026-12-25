@@ -10,6 +10,7 @@
 // missing from no more than a sixth of the twenty characters of the collection
 // the viewer was checked on (`.vibe/decisions/033`), so that a good character
 // is rarely told it lacks one.
+import { isCommonState } from "../character-text/common-states.ts";
 import type { SoundListing } from "../sounds/snd-file.ts";
 import {
   type PlayedSound,
@@ -32,11 +33,6 @@ export const REQUIRED_SPRITES: readonly [number, number][] = [
   [9000, 0],
   [9000, 1],
 ];
-
-/** A state number the engine's own common states define when the `.def` does not give them (`stcommon`). */
-function isCommonState(number: number): boolean {
-  return number < 200 || number >= 5000;
-}
 
 export type Finding =
   | { kind: "missing-animation"; number: number; playedBy: number[] }

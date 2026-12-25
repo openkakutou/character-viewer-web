@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-25
+
+### Added
+
+- Commands tells the damage of a move, or why there is none, from the character's own text. A damage written as an expression is shown, with its value when it needs nothing of the match, else with the variables it depends on. The attacks of a state are listed apart when there are several (HitDef, Projectile, TargetLifeAdd), each with its triggers and "See the source" on its own line. A state that does no damage itself says where it goes (the states it changes to, the helpers it makes, the state its hit or its counter puts the player in), each a link with the damage found there, one step.
+- "This hit never comes: ..." under an attack whose triggers cannot be met: an element the animation does not have, a time after the state is gone, no attack box (Clsn1) left, a line that is never true. Said only when the text proves it (decision 038 lists the conditions): 15 of the 4,293 attacks of 51 characters.
+- A command whose state is picked through a variable (an input buffer) is followed: Morrigan's `QCFx2` and every button of Blair lead to their states, "By way of helper(10371), var(40), which state 10371 sets". A command that leads nowhere says whether no state asks for it, in which state it is read and where that goes on, or which states read it for something else.
+- For an attack, "Can be cancelled into" and "Attacks that can be cancelled into it", by what the attack must have done (touched, hit, nothing), each state a link with its commands.
+- A state chosen in "All states" has the same detail as a move.
+- Checks reads the `hitsound` and `guardsound` of a HitDef in a `.zss` too.
+
+### Changed
+
+- The module that reads a character runs in a worker, and the page answers meanwhile (decision 037). Longest task of the page from the folder dropped to the first section, CPU slowed 4 times, against v0.33.0: Kung Fu Man 2.2 to 0.6 s, Link 2.6 to 0.8 s, Dizzy 4.0 to 1.0 s (medians of 6 runs on a shared machine). The character does not come sooner.
+- `character` v0.43.0. The controllers of the states are read alone (`loadStates`, light), without loading the character a second time, and the sprite sheet stays in the module by a handle that is freed when another character is opened. Main thread CPU of the first opening of Commands, against v0.33.0: Kung Fu Man 342 to 168 ms, Link 447 to 173, Dizzy 687 to 284; of Checks: 296 to 76, 445 to 137, 627 to 123.
+- Commands shows the line of the state being played; the buttons after "Leads to" switch it.
+
+### Fixed
+
+- The damage on guard of a HitDef whose damage has commas inside parentheses (`ceil(ifelse(var(12)<7,7,var(12)))`) was read from inside the expression ("7 on guard").
+- A HitDef that writes no damage was said to have one "by an expression"; it says "Damage 0 (none written)".
+
 ## [0.33.0] - 2026-12-25
 
 ### Added
@@ -316,7 +338,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Added the internal bridge that loads a character's data (name, animations, sprites, combat states) from `.def`/`.air`/`.sff`/`.cns` files via the `character` WebAssembly module, laying the groundwork for the viewer's upcoming screens.
 - Adopted the org's shared `web-ui-kit` design system: the app now uses its standard layout frame (toolbar + main content area) and design tokens, so upcoming screens will look and behave consistently with the rest of the OpenKakutou tools.
 
-[Unreleased]: https://github.com/openkakutou/character-viewer-web/compare/v0.33.0...HEAD
+[Unreleased]: https://github.com/openkakutou/character-viewer-web/compare/v0.34.0...HEAD
+[0.34.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.33.0...v0.34.0
 [0.33.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.30.0...v0.31.0

@@ -185,13 +185,13 @@ describe("buildMoves", () => {
     expect(byName).toEqual({ a: [100], b: [100], c: [] });
   });
 
-  it("leaves out a state an expression sets, and a controller that is not ChangeState", () => {
+  it("leaves out a state that cannot be told from its expression, and a controller that is not ChangeState", () => {
     const moves = buildMoves(
       file({
         commands: [command("x", "x")],
         states: [
           stateMinus1([
-            changeState("ifelse(Life > 10, 200, 210)", ['command = "x"']),
+            changeState("200 + var(1)", ['command = "x"']),
             {
               type: "VarSet",
               triggers: ['command = "x"'],
@@ -235,6 +235,47 @@ describe("buildMoves", () => {
       [],
     );
     expect(moves[0]?.states).toEqual([200]);
+  });
+
+  it("puts the states reached by way of a variable after those reached straight, and keeps how", () => {
+    const sets: Controller = {
+      type: "VarSet",
+      triggers: ['command = "qcf"'],
+      parameters: { "var(40)": "9" },
+    };
+    const [move] = buildMoves(
+      file({
+        commands: [command("QCF", "~D, DF, F")],
+        states: [
+          stateMinus1([
+            sets,
+            changeState("900", ["var(40)", "ctrl"]),
+            changeState("1000", ['command = "QCF"']),
+          ]),
+        ],
+      }),
+      [],
+    );
+    expect(move?.states).toEqual([1000, 900]);
+    expect(move?.use?.routes.map((route) => route.through?.variable)).toEqual([
+      undefined,
+      "var(40)",
+    ]);
+  });
+
+  it("keeps apart a way read inside a state, and has no use for a command no state reads", () => {
+    const moves = buildMoves(
+      file({ commands: [command("x", "x"), command("y", "y")] }),
+      [
+        {
+          ...stateMinus1([changeState("210", ['command = "x"'])]),
+          number: 200,
+        },
+      ],
+    );
+    expect(moves[0]?.states).toEqual([]);
+    expect(moves[0]?.use?.routes).toMatchObject([{ state: 210, from: 200 }]);
+    expect(moves[1]?.use).toBeNull();
   });
 
   it("is empty for a character with no commands", () => {

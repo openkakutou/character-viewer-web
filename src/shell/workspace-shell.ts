@@ -50,6 +50,8 @@ import { createStateSourceReader } from "../viewer/state-source.ts";
 import type { StateMark } from "../viewer/state-source.ts";
 import {
   type ControllersResult,
+  type SpriteSheet,
+  closeSheet,
   controllersPending,
   loadControllers,
 } from "../wasm/bridge.ts";
@@ -194,18 +196,20 @@ let currentStopFollowingViewport: (() => void) | undefined;
 let currentDestroyChromeControls: (() => void) | undefined;
 /** Same shape, for the history listener of the links between sections. */
 let currentStopRouter: (() => void) | undefined;
+/** Same shape, for the sheet of the character shown: the module keeps it until it is closed. */
+let currentCloseSheet: (() => void) | undefined;
 
 /**
  * Renders the workspace shell into `root`, replacing its previous content.
- * `character`/`sffBytes` must already be a successfully loaded character —
- * the shell only ever exists once the launch screen (or, in a future
- * backlog item, the "Load character…" popup) has produced one.
+ * `character`/`sheet` must already be a successfully loaded character —
+ * the shell only ever exists once the launch screen has produced one. The
+ * shell takes the sheet: it closes it when it shows another character.
  */
 export function renderWorkspaceShell(
   root: HTMLElement,
   version: string,
   character: CharacterData,
-  sffBytes: Uint8Array,
+  sheet: SpriteSheet,
   options: WorkspaceShellOptions = {},
 ): void {
   currentUnsubscribeLocaleChange?.();
@@ -216,6 +220,8 @@ export function renderWorkspaceShell(
   currentDestroyChromeControls = undefined;
   currentStopRouter?.();
   currentStopRouter = undefined;
+  currentCloseSheet?.();
+  currentCloseSheet = undefined;
   root.replaceChildren();
 
   const shell = document.createElement("wuik-app-shell");
@@ -546,7 +552,7 @@ export function renderWorkspaceShell(
   };
 
   /** The folder and the file the sections of the character shown read from. */
-  let currentSffBytes = sffBytes;
+  let currentSheet = sheet;
   let currentFolderFiles: GatheredFile[] = options.folderFiles ?? [];
   /** What the palette page chose, for a section built after the choice. */
   let paletteChosen: { override: Uint8Array | null; slot: number | null } = {
@@ -602,6 +608,8 @@ export function renderWorkspaceShell(
             "The states could not be read: {{error}}",
             { error: result.error },
           );
+          // Nothing was read: opening the section again asks again.
+          if (controllersPending(character)) built.delete(id);
           return;
         }
         container.replaceChildren();
@@ -612,7 +620,7 @@ export function renderWorkspaceShell(
 
   function buildSectionNow(id: SectionId): void {
     const character = currentCharacter;
-    const sff = currentSffBytes;
+    const sheet = currentSheet;
     switch (id) {
       case "characteristics":
         renderCharacteristicsPanel(characteristics.container, character, {
@@ -620,9 +628,7 @@ export function renderWorkspaceShell(
         });
         return;
       case "sprites": {
-        const handle = renderSpriteBrowser(sprites.container, character, sff, {
-          bridgeOptions: options.bridgeOptions,
-        });
+        const handle = renderSpriteBrowser(sprites.container, character, sheet);
         handles.spriteBrowser = handle;
         applyPalette(handle);
         return;
@@ -631,9 +637,8 @@ export function renderWorkspaceShell(
         const handle = renderAnimationPlayer(
           animation.container,
           character,
-          sff,
+          sheet,
           {
-            bridgeOptions: options.bridgeOptions,
             navigation,
             soundEffects,
             showStateSource,
@@ -648,16 +653,14 @@ export function renderWorkspaceShell(
         const handle = renderAnimationTriggers(
           inGamePreview.container,
           character,
-          sff,
-          { bridgeOptions: options.bridgeOptions },
+          sheet,
         );
         handles.animationTriggers = handle;
         applyPalette(handle);
         return;
       }
       case "commands": {
-        const handle = renderCommandList(commands.container, character, sff, {
-          bridgeOptions: options.bridgeOptions,
+        const handle = renderCommandList(commands.container, character, sheet, {
           navigation,
           soundEffects,
           showStateSource,
@@ -689,8 +692,7 @@ export function renderWorkspaceShell(
         });
         return;
       case "palette":
-        renderPalettePicker(palette.container, character, sff, {
-          bridgeOptions: options.bridgeOptions,
+        renderPalettePicker(palette.container, character, sheet, {
           folderFiles: currentFolderFiles,
           onPaletteChange: (overridePaletteBytes) => {
             paletteChosen = {
@@ -726,7 +728,7 @@ export function renderWorkspaceShell(
    */
   function loadCharacterIntoSections(
     nextCharacter: CharacterData,
-    nextSffBytes: Uint8Array,
+    nextSheet: SpriteSheet,
     nextFolderFiles: GatheredFile[],
   ): void {
     stateSourceReader = createStateSourceReader({
@@ -741,7 +743,9 @@ export function renderWorkspaceShell(
     handles.soundBrowser?.pause();
 
     currentCharacter = nextCharacter;
-    currentSffBytes = nextSffBytes;
+    currentCloseSheet?.();
+    currentCloseSheet = () => closeSheet(nextSheet);
+    currentSheet = nextSheet;
     currentFolderFiles = nextFolderFiles;
     paletteChosen = { override: null, slot: null };
     characterName.textContent = nextCharacter.name;
@@ -767,7 +771,7 @@ export function renderWorkspaceShell(
     router.changed();
   }
 
-  loadCharacterIntoSections(character, sffBytes, options.folderFiles ?? []);
+  loadCharacterIntoSections(character, sheet, options.folderFiles ?? []);
 
   // "Load character…" (backlog item 021): the folder-input widget is
   // rendered fresh every time the dialog opens, so a cancelled or failed
@@ -787,10 +791,13 @@ export function renderWorkspaceShell(
   loadCharacterButton.addEventListener("click", () => {
     if (loadCharacterDialog.hasAttribute("open")) return;
     renderCharacterFileInput(loadCharacterInputContainer, {
-      onLoaded: (nextCharacter, nextSffBytes, nextFolderFiles) => {
-        if (!loadCharacterDialog.hasAttribute("open")) return;
+      onLoaded: (nextCharacter, nextSheet, nextFolderFiles) => {
+        if (!loadCharacterDialog.hasAttribute("open")) {
+          closeSheet(nextSheet);
+          return;
+        }
         loadCharacterDialog.toggleAttribute("open", false);
-        loadCharacterIntoSections(nextCharacter, nextSffBytes, nextFolderFiles);
+        loadCharacterIntoSections(nextCharacter, nextSheet, nextFolderFiles);
       },
       bridgeOptions: options.bridgeOptions,
     });

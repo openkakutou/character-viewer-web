@@ -54,7 +54,7 @@ function fixtureCharacter(
   };
 }
 
-const sffBytes = new Uint8Array([1, 2, 3]);
+const sheet = 1;
 
 /** What `<wuik-file-button>` reports once the chooser returns an accepted file. */
 function pickFile(button: HTMLElement, file: File): void {
@@ -112,7 +112,7 @@ describe("renderPalettePicker", () => {
     renderPalettePicker(
       root,
       fixtureCharacter({ palettes: ["kfm1.act", "kfm2.act"] }),
-      sffBytes,
+      sheet,
       { onPaletteChange: vi.fn() },
     );
     expect(root.textContent).toContain("2 palette files");
@@ -124,7 +124,7 @@ describe("renderPalettePicker", () => {
 
   it("offers the upload as a wuik-file-button taking only .act files, with no native file input of its own", () => {
     const root = document.createElement("div");
-    renderPalettePicker(root, fixtureCharacter(), sffBytes, {
+    renderPalettePicker(root, fixtureCharacter(), sheet, {
       onPaletteChange: vi.fn(),
     });
 
@@ -137,7 +137,7 @@ describe("renderPalettePicker", () => {
 
   it("opens with a section header describing what a palette override does", () => {
     const root = document.createElement("div");
-    renderPalettePicker(root, fixtureCharacter(), sffBytes, {
+    renderPalettePicker(root, fixtureCharacter(), sheet, {
       onPaletteChange: vi.fn(),
     });
     const header = root.querySelector("wuik-section-header");
@@ -152,7 +152,7 @@ describe("renderPalettePicker", () => {
 
   it("shows an explicit empty state when the character references no palette files", () => {
     const root = document.createElement("div");
-    renderPalettePicker(root, fixtureCharacter({ palettes: [] }), sffBytes, {
+    renderPalettePicker(root, fixtureCharacter({ palettes: [] }), sheet, {
       onPaletteChange: vi.fn(),
     });
     expect(root.textContent).toContain("references no external palette files");
@@ -160,7 +160,7 @@ describe("renderPalettePicker", () => {
 
   it("starts with the reset button disabled and the default-palette status", () => {
     const root = document.createElement("div");
-    renderPalettePicker(root, fixtureCharacter(), sffBytes, {
+    renderPalettePicker(root, fixtureCharacter(), sheet, {
       onPaletteChange: vi.fn(),
     });
     expect(resetButton(root).hasAttribute("disabled")).toBe(true);
@@ -172,7 +172,7 @@ describe("renderPalettePicker", () => {
     const resolveSpritePixels = vi.fn().mockResolvedValue([okPixels()]);
     const readFileBytes = vi.fn().mockResolvedValue(new Uint8Array(768));
     const root = document.createElement("div");
-    renderPalettePicker(root, fixtureCharacter(), sffBytes, {
+    renderPalettePicker(root, fixtureCharacter(), sheet, {
       onPaletteChange,
       readFileBytes,
       resolveSpritePixels,
@@ -184,10 +184,9 @@ describe("renderPalettePicker", () => {
     });
 
     expect(resolveSpritePixels).toHaveBeenCalledWith(
-      sffBytes,
+      sheet,
       [[0, 0]],
       expect.any(Uint8Array),
-      undefined,
     );
     expect(onPaletteChange).toHaveBeenCalledWith(expect.any(Uint8Array));
     expect(status(root).textContent).toContain("kfm1.act");
@@ -203,7 +202,7 @@ describe("renderPalettePicker", () => {
       },
     ]);
     const root = document.createElement("div");
-    renderPalettePicker(root, fixtureCharacter(), sffBytes, {
+    renderPalettePicker(root, fixtureCharacter(), sheet, {
       onPaletteChange,
       readFileBytes: vi.fn().mockResolvedValue(new Uint8Array(3)),
       resolveSpritePixels,
@@ -224,7 +223,7 @@ describe("renderPalettePicker", () => {
     // palette bytes (the bad file starts with 2), not on the call order.
     const resolveSpritePixels = vi.fn(
       async (
-        _sff: Uint8Array,
+        _sheet: number,
         _requests: unknown,
         override: Uint8Array | null,
       ): Promise<SpritePixelResult[]> =>
@@ -233,7 +232,7 @@ describe("renderPalettePicker", () => {
           : [okPixels()],
     );
     const root = document.createElement("div");
-    renderPalettePicker(root, fixtureCharacter(), sffBytes, {
+    renderPalettePicker(root, fixtureCharacter(), sheet, {
       onPaletteChange,
       readFileBytes: vi.fn(async (file: File) =>
         new Uint8Array(768).fill(file.name === "bad.act" ? 2 : 1),
@@ -260,7 +259,7 @@ describe("renderPalettePicker", () => {
   it("resets to the character's own palette on demand", async () => {
     const onPaletteChange = vi.fn();
     const root = document.createElement("div");
-    renderPalettePicker(root, fixtureCharacter(), sffBytes, {
+    renderPalettePicker(root, fixtureCharacter(), sheet, {
       onPaletteChange,
       readFileBytes: vi.fn().mockResolvedValue(new Uint8Array(768)),
       resolveSpritePixels: vi.fn().mockResolvedValue([okPixels()]),
@@ -281,7 +280,7 @@ describe("renderPalettePicker", () => {
     const onPaletteChange = vi.fn();
     const resolveSpritePixels = vi.fn();
     const root = document.createElement("div");
-    renderPalettePicker(root, fixtureCharacter({ sprites: [] }), sffBytes, {
+    renderPalettePicker(root, fixtureCharacter({ sprites: [] }), sheet, {
       onPaletteChange,
       readFileBytes: vi.fn().mockResolvedValue(new Uint8Array(768)),
       resolveSpritePixels,
@@ -297,7 +296,7 @@ describe("renderPalettePicker", () => {
     const onPaletteChange = vi.fn();
     const resolveSpritePixels = vi.fn().mockResolvedValue([okPixels()]);
     const root = document.createElement("div");
-    renderPalettePicker(root, fixtureCharacter(), sffBytes, {
+    renderPalettePicker(root, fixtureCharacter(), sheet, {
       onPaletteChange,
       readFileBytes: vi.fn().mockResolvedValue(new Uint8Array(768)),
       resolveSpritePixels,
@@ -318,7 +317,7 @@ describe("renderPalettePicker", () => {
 
     it("keeps the info icon hidden when beginner mode is off", () => {
       const root = document.createElement("div");
-      renderPalettePicker(root, fixtureCharacter(), sffBytes, {
+      renderPalettePicker(root, fixtureCharacter(), sheet, {
         onPaletteChange: vi.fn(),
       });
 
@@ -330,7 +329,7 @@ describe("renderPalettePicker", () => {
     it("shows an info icon explaining a palette override when beginner mode is on", () => {
       setBeginnerMode(true);
       const root = document.createElement("div");
-      renderPalettePicker(root, fixtureCharacter(), sffBytes, {
+      renderPalettePicker(root, fixtureCharacter(), sheet, {
         onPaletteChange: vi.fn(),
       });
 
@@ -341,10 +340,10 @@ describe("renderPalettePicker", () => {
 
     it("does not leak a stale subscription across repeated renders", () => {
       const root = document.createElement("div");
-      renderPalettePicker(root, fixtureCharacter(), sffBytes, {
+      renderPalettePicker(root, fixtureCharacter(), sheet, {
         onPaletteChange: vi.fn(),
       });
-      renderPalettePicker(root, fixtureCharacter(), sffBytes, {
+      renderPalettePicker(root, fixtureCharacter(), sheet, {
         onPaletteChange: vi.fn(),
       });
 
@@ -376,7 +375,7 @@ describe("renderPalettePicker", () => {
       renderPalettePicker(
         root,
         fixtureCharacter({ palettes: ["colors/kfm1.act"] }),
-        sffBytes,
+        sheet,
         {
           onPaletteChange,
           readFileBytes,
@@ -402,7 +401,7 @@ describe("renderPalettePicker", () => {
       renderPalettePicker(
         root,
         fixtureCharacter({ palettes: ["kfm1.act"] }),
-        sffBytes,
+        sheet,
         {
           onPaletteChange,
           resolveSpritePixels: vi.fn().mockResolvedValue([okPixels()]),
@@ -423,7 +422,7 @@ describe("renderPalettePicker", () => {
       renderPalettePicker(
         root,
         fixtureCharacter({ palettes: ["kfm1.act"] }),
-        sffBytes,
+        sheet,
         {
           onPaletteChange: vi.fn(),
           resolveSpritePixels: vi.fn().mockResolvedValue([okPixels()]),
@@ -472,7 +471,7 @@ describe("renderPalettePicker", () => {
           },
         ],
       });
-      renderPalettePicker(root, character, sffBytes, {
+      renderPalettePicker(root, character, sheet, {
         onPaletteChange: vi.fn(),
         readFileBytes: vi.fn().mockResolvedValue(new Uint8Array(768)),
         resolveSpritePixels,
@@ -481,7 +480,7 @@ describe("renderPalettePicker", () => {
 
       await vi.waitFor(() => expect(drawPixels).toHaveBeenCalledTimes(1));
       expect(resolveSpritePixels.mock.calls[0].slice(0, 3)).toEqual([
-        sffBytes,
+        sheet,
         [[0, 0]],
         null,
       ]);
@@ -516,7 +515,7 @@ describe("renderPalettePicker", () => {
             },
           ],
         }),
-        sffBytes,
+        sheet,
         { onPaletteChange: vi.fn(), resolveSpritePixels, drawPixels: vi.fn() },
       );
 
@@ -529,7 +528,7 @@ describe("renderPalettePicker", () => {
       bytes.set([10, 20, 30], 0); // first triplet = palette index 255
       bytes.set([40, 50, 60], 765); // last triplet = palette index 0
       const root = document.createElement("div");
-      renderPalettePicker(root, fixtureCharacter(), sffBytes, {
+      renderPalettePicker(root, fixtureCharacter(), sheet, {
         onPaletteChange: vi.fn(),
         readFileBytes: vi.fn().mockResolvedValue(bytes),
         resolveSpritePixels: vi.fn().mockResolvedValue([okPixels()]),
@@ -559,7 +558,7 @@ describe("renderPalettePicker", () => {
     it("goes back to no swatches and the sprite's own colours on reset", async () => {
       const drawPixels = vi.fn();
       const root = document.createElement("div");
-      renderPalettePicker(root, fixtureCharacter(), sffBytes, {
+      renderPalettePicker(root, fixtureCharacter(), sheet, {
         onPaletteChange: vi.fn(),
         readFileBytes: vi.fn().mockResolvedValue(new Uint8Array(768)),
         resolveSpritePixels: vi.fn().mockResolvedValue([okPixels()]),
@@ -592,7 +591,7 @@ describe("renderPalettePicker", () => {
           defaultPalette: "colors/kfm1.act",
           ...extra,
         }),
-        sffBytes,
+        sheet,
         {
           onPaletteChange,
           readFileBytes,
@@ -628,7 +627,7 @@ describe("renderPalettePicker", () => {
       renderPalettePicker(
         document.createElement("div"),
         fixtureCharacter({ palettes: ["x.act"], defaultPalette: "x.act" }),
-        sffBytes,
+        sheet,
         { onPaletteChange, drawPixels: vi.fn(), folderFiles: [] },
       );
       await new Promise((resolve) => setTimeout(resolve, 20));
@@ -653,7 +652,7 @@ describe("renderPalettePicker", () => {
       renderPalettePicker(
         root,
         fixtureCharacter({ model3d: model(["pal1", "pal2"]) }),
-        sffBytes,
+        sheet,
         { onPaletteChange: vi.fn(), onPaletteSlotChange },
       );
       const buttons = [
@@ -677,7 +676,7 @@ describe("renderPalettePicker", () => {
       renderPalettePicker(
         root,
         fixtureCharacter({ model3d: model([]) }),
-        sffBytes,
+        sheet,
         {
           onPaletteChange: vi.fn(),
         },
@@ -699,7 +698,7 @@ describe("renderPalettePicker", () => {
           model: "hero.glb",
           model3d: model(["pal1", "pal2"]),
         }),
-        new Uint8Array(0),
+        sheet,
         { onPaletteChange: vi.fn() },
       );
       expect(root.querySelector(".palette-picker__variants")).not.toBeNull();
@@ -714,7 +713,7 @@ describe("renderPalettePicker", () => {
       renderPalettePicker(
         root,
         fixtureCharacter({ model: "hero.glb", model3d: model(["pal1"]) }),
-        sffBytes,
+        sheet,
         { onPaletteChange: vi.fn() },
       );
       expect(
@@ -724,7 +723,7 @@ describe("renderPalettePicker", () => {
 
     it("has no such part for a sprite character", () => {
       const root = document.createElement("div");
-      renderPalettePicker(root, fixtureCharacter(), sffBytes, {
+      renderPalettePicker(root, fixtureCharacter(), sheet, {
         onPaletteChange: vi.fn(),
       });
       expect(root.querySelector(".palette-picker__variants")).toBeNull();
