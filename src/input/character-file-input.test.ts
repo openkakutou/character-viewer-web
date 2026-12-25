@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { resetWasmBridgeForTests } from "../wasm/bridge.ts";
+import { loadControllers, resetWasmBridgeForTests } from "../wasm/bridge.ts";
 import type { WasmBridgeOptions } from "../wasm/bridge.ts";
 import {
   type CharacterFileInputOptions,
@@ -251,6 +251,7 @@ describe("loadCharacterFromChosenDef / loadCharacterFromFolderFiles", () => {
 
     expect(result.status).toBe("success");
     if (result.status !== "success") throw new Error("expected success");
+    await loadControllers(result.character, testOptions);
     const byNumber = Object.fromEntries(
       result.character.stateDefs.map((s) => [s.number, s]),
     );

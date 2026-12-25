@@ -19,6 +19,8 @@
     }
   },
   "shell": {
+    "readingStates": "Lecture des états…",
+    "readingStatesError": "Les états n'ont pas pu être lus : {{error}}",
     "loadCharacter": "Charger un personnage…",
     "loadCharacterShort": "Charger",
     "loadCharacterDialog": {
@@ -429,8 +431,15 @@
     "buttonAnimation": "Voir la source de l'animation"
   },
   "checks": {
+    "soundPlayedByOne": " Joué par l'état {{states}}.",
+    "soundPlayedByMany": " Joué par les états {{states}}.",
+    "missingSound": "Le son {{group}}, {{sample}} n'est pas dans le .snd.",
+    "missingSounds": "Groupe {{group}} : {{count}} sons ne sont pas dans le .snd (sons {{samples}}).",
+    "undecodableSound": "Le son {{sounds}} du .snd ne peut pas être décodé ({{reason}}).",
+    "undecodableSounds": "{{count}} sons du .snd ne peuvent pas être décodés ({{reason}}) : {{sounds}}.",
+    "readingSounds": "Lecture des sons…",
     "heading": "Vérifications",
-    "description": "Ce qui manque à un personnage : les animations que jouent les états communs du moteur, les portraits que lit l'écran de sélection, les sprites et les états que ses propres fichiers nomment sans les définir. Chaque ligne nomme son objet : cliquez-le pour l'ouvrir. Rien n'est exécuté : un état ou une animation choisis par une expression ne sont pas suivis.",
+    "description": "Ce qui manque à un personnage : les animations que jouent les états communs du moteur, les portraits que lit l'écran de sélection, les sprites et les états que ses propres fichiers nomment sans les définir. Chaque ligne nomme son objet : cliquez-le pour l'ouvrir. Rien n'est exécuté : un état ou une animation choisis par une expression ne sont pas suivis. Les sons qu'un état joue et que le .snd n'a pas ou ne sait pas décoder sont dits aussi.",
     "summaryNone": "Rien ne manque : {{animations}}, {{sprites}} et {{states}} examinés.",
     "summaryOne": "1 problème trouvé.",
     "summaryMany": "{{count}} problèmes trouvés.",

@@ -19,6 +19,8 @@
     }
   },
   "shell": {
+    "readingStates": "Reading the states…",
+    "readingStatesError": "The states could not be read: {{error}}",
     "loadCharacter": "Load character…",
     "loadCharacterShort": "Load",
     "loadCharacterDialog": {
@@ -429,8 +431,15 @@
     "buttonAnimation": "See the source of the animation"
   },
   "checks": {
+    "soundPlayedByOne": " Played by state {{states}}.",
+    "soundPlayedByMany": " Played by states {{states}}.",
+    "missingSound": "Sound {{group}}, {{sample}} is not in the .snd.",
+    "missingSounds": "Group {{group}}: {{count}} sounds are not in the .snd (samples {{samples}}).",
+    "undecodableSound": "Sound {{sounds}} in the .snd cannot be decoded ({{reason}}).",
+    "undecodableSounds": "{{count}} sounds in the .snd cannot be decoded ({{reason}}): {{sounds}}.",
+    "readingSounds": "Reading the sounds…",
     "heading": "Checks",
-    "description": "What a character lacks: the animations the engine's common states play, the portraits the select screen reads, the sprites and states its own files name and do not define. Each line names what it is about: click it to open it. Nothing is run: a state or an animation chosen by an expression is not followed.",
+    "description": "What a character lacks: the animations the engine's common states play, the portraits the select screen reads, the sprites and states its own files name and do not define. Each line names what it is about: click it to open it. Nothing is run: a state or an animation chosen by an expression is not followed. The sounds a state plays that the .snd lacks or cannot decode are told too.",
     "summaryNone": "Nothing missing: {{animations}}, {{sprites}} and {{states}} looked at.",
     "summaryOne": "1 problem found.",
     "summaryMany": "{{count}} problems found.",

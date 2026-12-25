@@ -196,6 +196,44 @@ describe("createStateSourceReader", () => {
     ]);
   });
 
+  it("waits for the states to be read before it cuts a .zss block, whose text the library gives only then", async () => {
+    const zssFile = "Statedef 3000 {\n  changeState{value: 0}\n}\n";
+    const body = "Statedef 3000 {\n  changeState{value: 0}\n}";
+    const data = character({
+      stateFiles: ["hero.zss"],
+      states: [
+        {
+          number: 3000,
+          parts: [
+            {
+              file: "hero.zss",
+              zss: {
+                kind: "Statedef",
+                number: 3000,
+                headerParams: {},
+                body: "",
+              },
+            },
+          ],
+        },
+      ],
+    });
+    const readStates = vi.fn(async () => {
+      const part = data.states?.[0]?.parts[0];
+      if (part?.zss !== undefined) part.zss.body = body;
+    });
+    const reader = createStateSourceReader({
+      character: data,
+      files: [gathered("hero/hero.zss", zssFile)],
+      spansOf: async () => ({ ok: true as const, spans: [] }),
+      readStates,
+    });
+    const [source] = await reader.read(3000);
+    expect(readStates).toHaveBeenCalledTimes(1);
+    expect(source?.text).toBe(body);
+    expect(source?.firstLine).toBe(1);
+  });
+
   it("says nothing of a state no file the viewer can read defines, and of a file the folder lacks", async () => {
     const reader = createStateSourceReader({
       character: character({ constantsFile: "missing.cns" }),
@@ -335,5 +373,109 @@ describe("createStateSourceReader: an animation", () => {
     expect(await make().readAnimation(99)).toEqual([]);
     expect(await make("").readAnimation(0)).toEqual([]);
     expect(await make("missing.air").readAnimation(0)).toEqual([]);
+  });
+});
+
+describe("the line a sound mark points at", () => {
+  const block = [
+    "[Statedef 700]", // 1
+    "type = S",
+    "",
+    "[State 700, 1]", // 4
+    "type = PlaySnd",
+    "value = 5, 0", // 6: another sound
+    "",
+    "[State 700, 2]", // 8
+    "type = PlaySnd",
+    "value = s0,0", // 10
+    "",
+    "[State 700, 3]", // 12
+    "type = HitDef",
+    "hitsound = S3, 10", // 14
+  ];
+
+  it("is the PlaySnd value line that names the sound, with or without the S prefix", () => {
+    expect(
+      markedLineOf(block, 1, "cns", { kind: "sound", group: 0, sample: 0 }),
+    ).toBe(10);
+    expect(
+      markedLineOf(block, 1, "cns", { kind: "sound", group: 5, sample: 0 }),
+    ).toBe(6);
+  });
+
+  it("is the hitsound line of a HitDef, and does not take 10 for 1", () => {
+    expect(
+      markedLineOf(block, 1, "cns", { kind: "sound", group: 3, sample: 10 }),
+    ).toBe(14);
+    expect(
+      markedLineOf(block, 1, "cns", { kind: "sound", group: 3, sample: 1 }),
+    ).toBeNull();
+  });
+
+  it("is found in a .zss block by the parameter that names it", () => {
+    const zss = [
+      "StateDef 700 {",
+      "  playSnd{value: s7000,46}",
+      "  hitDef{ hitsound: s3,10; guardsound: 3,11 }",
+      "}",
+    ];
+    expect(
+      markedLineOf(zss, 20, "zss", { kind: "sound", group: 7000, sample: 46 }),
+    ).toBe(21);
+    expect(
+      markedLineOf(zss, 20, "zss", { kind: "sound", group: 3, sample: 10 }),
+    ).toBe(22);
+  });
+});
+
+describe("the line a HitDef mark points at", () => {
+  const block = [
+    "[Statedef 3100]", // 1
+    "type = S",
+    "",
+    "[State 3100, Spark]", // 4
+    "type = Explod",
+    "damage = 99", // 6: not a HitDef
+    "",
+    "[State 3100, Hit]", // 8
+    "type = HitDef",
+    "attr = S, SA",
+    "damage = ifelse(var(1) > 0, 150, 120), 10", // 11
+    "",
+    "[State 3100, Second hit]", // 13
+    "type = HitDef",
+    "damage = 30", // 15
+  ];
+
+  it("is the damage line of the first HitDef, not of another controller", () => {
+    expect(markedLineOf(block, 1, "cns", { kind: "hitDef" })).toBe(11);
+  });
+
+  it("is the type line of a HitDef that sets no damage", () => {
+    expect(
+      markedLineOf(
+        ["[State 1, Hit]", "type = HitDef", "attr = S, NA"],
+        20,
+        "cns",
+        {
+          kind: "hitDef",
+        },
+      ),
+    ).toBe(21);
+  });
+
+  it("is nothing when the block has no HitDef, and is found in a .zss block", () => {
+    expect(
+      markedLineOf(["[Statedef 1]", "type = S"], 1, "cns", { kind: "hitDef" }),
+    ).toBeNull();
+    const zss = [
+      "StateDef 3100 {",
+      "  hitDef{",
+      "    attr: S, SA;",
+      "    damage: 120, 10;",
+      "  }",
+      "}",
+    ];
+    expect(markedLineOf(zss, 40, "zss", { kind: "hitDef" })).toBe(43);
   });
 });

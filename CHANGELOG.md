@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-25
+
+### Added
+
+- Checks tells the sounds a state plays that the `.snd` lacks (one line per sound group, with the samples) or that cannot be decoded (one line per reason), with the states as links and "See the source" opening each state on the line that names the sound. A `PlaySnd`, a HitDef's `hitsound` and `guardsound` with the `S` prefix are read; left out so that a good character is not accused: the engine's own sounds (`F`, and a HitDef sound with no prefix), a negative group, an expression, and everything when there is no `.snd` to look in. On Etna sound 0,0 (no data chunk) is told with state 700. Run on 21 characters of the collection: 9 with no line, 8 with 1 to 3, 4 with 6 to 27 (decision 036).
+- In Commands, "See the source" of a move or of the state that plays opens on the `damage` line of the state's first HitDef (the `type = HitDef` line when it sets none), marked, instead of the top of a state of hundreds of lines.
+
+### Changed
+
+- The character is loaded without the controllers of its states (`character` v0.42.0, `controllers: false`): Dizzy's answer goes from 3.38 to 0.79 MB and the call from 494 to 302 ms of CPU. A section that reads them (Animation, In-game preview, Commands, Checks) has them read when it is first opened, and says "Reading the states…" meanwhile; Sounds says which states play a sound once they are read. Main thread CPU, folder to first section: Kung Fu Man 718 to 652 ms, Link 882 to 722, Dizzy 1335 to 1019. Opening Commands or Checks for the first time now costs 0.25 to 0.6 s of CPU more (the library reads the whole character again to give the controllers): a person who opens neither is better off, one who opens either is worse off; item 042 asks the library for a read of the controllers alone. No worker (decision 036).
+- The calls to decode sprites made in the same tick for the same sheet and palette are sent to the module as one.
+
 ## [0.32.0] - 2026-12-24
 
 ### Added
@@ -304,7 +316,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Added the internal bridge that loads a character's data (name, animations, sprites, combat states) from `.def`/`.air`/`.sff`/`.cns` files via the `character` WebAssembly module, laying the groundwork for the viewer's upcoming screens.
 - Adopted the org's shared `web-ui-kit` design system: the app now uses its standard layout frame (toolbar + main content area) and design tokens, so upcoming screens will look and behave consistently with the rest of the OpenKakutou tools.
 
-[Unreleased]: https://github.com/openkakutou/character-viewer-web/compare/v0.32.0...HEAD
+[Unreleased]: https://github.com/openkakutou/character-viewer-web/compare/v0.33.0...HEAD
+[0.33.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/openkakutou/character-viewer-web/compare/v0.29.0...v0.30.0

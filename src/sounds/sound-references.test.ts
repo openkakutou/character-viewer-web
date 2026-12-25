@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Controller, StateDef } from "../wasm/types.ts";
 import {
+  ownSoundsPlayed,
   parsePlaySndValue,
   soundKey,
   soundReferences,
@@ -123,5 +124,43 @@ describe("soundReferences", () => {
       state(100, [playSnd("5,0")]),
     ]);
     expect(references.playedBy.get(soundKey(5, 0))).toEqual([-2, 100, 400]);
+  });
+});
+
+describe("ownSoundsPlayed", () => {
+  function hitDef(parameters: Record<string, string>): Controller {
+    return { type: "HitDef", triggers: [], parameters };
+  }
+
+  it("lists the sounds of the character's own .snd that a state plays, by PlaySnd, hitsound and guardsound", () => {
+    const played = ownSoundsPlayed([
+      state(200, [
+        playSnd("5, 0"),
+        hitDef({ hitsound: "S6, 1", guardsound: "s7,2" }),
+      ]),
+    ]);
+    expect(played).toEqual([
+      { state: 200, group: 5, sample: 0, via: "PlaySnd" },
+      { state: 200, group: 6, sample: 1, via: "hitsound" },
+      { state: 200, group: 7, sample: 2, via: "guardsound" },
+    ]);
+  });
+
+  it("leaves out the engine's own sounds (F prefix, and a HitDef sound with no prefix), a negative group, expressions and anything that is not two numbers", () => {
+    const played = ownSoundsPlayed([
+      state(200, [
+        playSnd("F5, 0"),
+        // A negative group plays nothing (char.go playSound, ref 54d4148a).
+        playSnd("-1, 0"),
+        hitDef({ hitsound: "S-1, 0" }),
+        playSnd("ifelse(var(1), 5, 6), 0"),
+        hitDef({ hitsound: "F5, 3", guardsound: "-1" }),
+        // Without a prefix a HitDef sound is the engine's (compiler_functions.go l.1863, ffxDefault).
+        hitDef({ hitsound: "5, 0", guardsound: "6,0" }),
+        hitDef({ hitsound: "ifelse(a, 1, 2), 0" }),
+        hitDef({ damage: "10" }),
+      ]),
+    ]);
+    expect(played).toEqual([]);
   });
 });

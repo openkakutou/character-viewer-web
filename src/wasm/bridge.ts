@@ -39,6 +39,8 @@ interface OpenKakutouCharacterGlobal {
     sndBytes: Uint8Array | null,
     cmdBytes: Uint8Array | null,
     stateFiles: Record<string, Uint8Array> | null,
+    movelistFiles: null,
+    options: { controllers: boolean } | null,
   ): RawLoadResult;
   resolveSprites(
     sffBytes: Uint8Array,
@@ -230,7 +232,8 @@ export function resetWasmBridgeForTests(): void {
 }
 
 /**
- * Loads a character from raw `.def`/`.air`/`.sff`/`.cns` file bytes, and its
+ * Loads a character, without the controllers of its states (see
+ * `loadControllers`), from raw `.def`/`.air`/`.sff`/`.cns` file bytes, and its
  * `.cmd` when it has one (`null` for none), and the state files its `.def`
  * names (by `.def` entry; `null` for none), via the
  * `character` WASM module, returning a typed result instead of throwing on
@@ -247,14 +250,50 @@ export async function loadCharacter(
 ): Promise<CharacterResult> {
   await ensureGoRuntimeReady(options);
 
-  const raw = getOpenKakutouCharacter().load(
+  const inputs: LoadInputs = {
     defBytes,
     airBytes,
     sffBytes,
     cnsBytes,
-    null,
     cmdBytes,
     stateFiles,
+  };
+  const parsed = readCharacter(inputs, { controllers: false });
+  if (!parsed.ok) return parsed;
+  loadInputs.set(parsed.character, inputs);
+  return parsed;
+}
+
+/** What `load` was given, kept to read the controllers later (the arrays are the caller's own, not copied). */
+interface LoadInputs {
+  defBytes: Uint8Array;
+  airBytes: Uint8Array;
+  sffBytes: Uint8Array;
+  cnsBytes: Uint8Array;
+  cmdBytes: Uint8Array | null;
+  stateFiles: Record<string, Uint8Array> | null;
+}
+
+const loadInputs = new WeakMap<CharacterData, LoadInputs>();
+const controllerReads = new WeakMap<
+  CharacterData,
+  Promise<ControllersResult>
+>();
+
+function readCharacter(
+  inputs: LoadInputs,
+  loadOptions: { controllers: boolean },
+): CharacterResult {
+  const raw = getOpenKakutouCharacter().load(
+    inputs.defBytes,
+    inputs.airBytes,
+    inputs.sffBytes,
+    inputs.cnsBytes,
+    null,
+    inputs.cmdBytes,
+    inputs.stateFiles,
+    null,
+    loadOptions,
   );
 
   if (raw.error !== null) {
@@ -272,6 +311,46 @@ export async function loadCharacter(
   // From here `stateDefs` is every state of every state file read.
   character.stateDefs = mergeStateDefs(character);
   return { ok: true, character };
+}
+
+/** Whether the controllers of this character's states are still to be read: it was loaded without them and nobody has asked for them yet. */
+export function controllersPending(character: CharacterData): boolean {
+  return loadInputs.has(character) && !controllerReads.has(character);
+}
+
+export type ControllersResult = { ok: true } | { ok: false; error: string };
+
+/**
+ * Reads the controllers of every state, which `loadCharacter` leaves out (the
+ * JSON of a character is a quarter of its size without them, and most
+ * sections never read them). They are set on the character itself, once: a
+ * second call, or a call while the first is running, gets the same answer.
+ * A character the library has to read again from its files (a full `load`)
+ * is the price of the first call; `loadState` reads one state only, but
+ * parses its whole file for it (200 ms for Dizzy's, per state).
+ */
+export function loadControllers(
+  character: CharacterData,
+  options: WasmBridgeOptions = {},
+): Promise<ControllersResult> {
+  const known = controllerReads.get(character);
+  if (known !== undefined) return known;
+  const inputs = loadInputs.get(character);
+  if (inputs === undefined) {
+    // Not made here: it holds what it holds, there is nothing to read.
+    return Promise.resolve({ ok: true });
+  }
+  const reading = (async (): Promise<ControllersResult> => {
+    await ensureGoRuntimeReady(options);
+    const full = readCharacter(inputs, { controllers: true });
+    if (!full.ok) return full;
+    character.stateDefs = full.character.stateDefs;
+    character.states = full.character.states;
+    character.commands = full.character.commands;
+    return { ok: true };
+  })();
+  controllerReads.set(character, reading);
+  return reading;
 }
 
 /** One decoded sprite's pixels, or a descriptive error instead of throwing. */
@@ -301,13 +380,61 @@ export async function resolveSpritePixels(
 ): Promise<SpritePixelResult[]> {
   await ensureGoRuntimeReady(options);
 
-  const raw = getOpenKakutouCharacter().resolveSprites(
-    sffBytes,
-    requests,
-    overridePaletteBytes,
+  let batch = openBatches.find(
+    (open) =>
+      open.sffBytes === sffBytes && open.override === overridePaletteBytes,
   );
+  if (batch === undefined) {
+    batch = {
+      sffBytes,
+      override: overridePaletteBytes,
+      requests: [],
+      waiting: [],
+    };
+    openBatches.push(batch);
+    const created = batch;
+    queueMicrotask(() => sendBatch(created));
+  }
+  const first = batch.requests.length;
+  batch.requests.push(...requests);
+  return new Promise((resolve, reject) => {
+    batch.waiting.push({ first, count: requests.length, resolve, reject });
+  });
+}
 
-  return raw.map((entry): SpritePixelResult => {
+/**
+ * The calls of one tick that name the same sheet and the same palette: the
+ * module copies the whole `.sff` into its memory on every call (15 ms for
+ * Dizzy's 29 MB, 60 ms at a CPU four times slower), so they are sent as one.
+ */
+interface SpriteBatch {
+  sffBytes: Uint8Array;
+  override: Uint8Array | null;
+  requests: (readonly [number, number])[];
+  waiting: {
+    first: number;
+    count: number;
+    resolve: (results: SpritePixelResult[]) => void;
+    reject: (reason: unknown) => void;
+  }[];
+}
+
+const openBatches: SpriteBatch[] = [];
+
+function sendBatch(batch: SpriteBatch): void {
+  openBatches.splice(openBatches.indexOf(batch), 1);
+  let raw: RawSpriteResult[];
+  try {
+    raw = getOpenKakutouCharacter().resolveSprites(
+      batch.sffBytes,
+      batch.requests,
+      batch.override,
+    );
+  } catch (error) {
+    for (const caller of batch.waiting) caller.reject(error);
+    return;
+  }
+  const results = raw.map((entry): SpritePixelResult => {
     if (entry.error !== null || entry.pixels === null) {
       return {
         ok: false,
@@ -323,4 +450,7 @@ export async function resolveSpritePixels(
       height: entry.height,
     };
   });
+  for (const caller of batch.waiting) {
+    caller.resolve(results.slice(caller.first, caller.first + caller.count));
+  }
 }

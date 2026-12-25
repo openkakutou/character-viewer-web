@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@openkakutou/web-ui-kit";
 import { initAppI18n } from "../i18n/i18n.ts";
 import { resetPreferencesForTests } from "../preferences/preferences.ts";
-import { resetWasmBridgeForTests } from "../wasm/bridge.ts";
+import { loadCharacter, resetWasmBridgeForTests } from "../wasm/bridge.ts";
 import type { WasmBridgeOptions } from "../wasm/bridge.ts";
 import type { CharacterData } from "../wasm/types.ts";
 import { renderWorkspaceShell } from "./workspace-shell.ts";
@@ -1460,5 +1460,83 @@ describe("renderWorkspaceShell: see the source of a state", () => {
     } finally {
       root.remove();
     }
+  });
+});
+
+describe("the controllers of the states", () => {
+  const publicWasmDir = path.resolve(
+    import.meta.dirname,
+    "..",
+    "..",
+    "public",
+    "wasm",
+  );
+  const testOptions: WasmBridgeOptions = {
+    fetchWasmExecSource: async () =>
+      readFileSync(path.join(publicWasmDir, "wasm_exec.js"), "utf-8"),
+    fetchWasmBytes: async () =>
+      new Uint8Array(readFileSync(path.join(publicWasmDir, "character.wasm"))),
+  };
+  const testdataDir = path.resolve(
+    import.meta.dirname,
+    "..",
+    "wasm",
+    "testdata",
+  );
+  const fixture = (name: string): Uint8Array =>
+    new Uint8Array(readFileSync(path.join(testdataDir, name)));
+
+  beforeEach(() => {
+    resetWasmBridgeForTests();
+  });
+
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  async function tab(root: HTMLElement, index: number): Promise<HTMLElement> {
+    await vi.waitFor(() => {
+      const found =
+        root
+          .querySelector("wuik-tabs")
+          ?.shadowRoot?.querySelectorAll('[role="tab"]')[index] ?? null;
+      if (found === null) throw new Error("tab not ready");
+    });
+    const found = root
+      .querySelector("wuik-tabs")
+      ?.shadowRoot?.querySelectorAll<HTMLElement>('[role="tab"]')[index];
+    if (found === undefined) throw new Error("tab not ready");
+    return found;
+  }
+
+  it("are read when a section that needs them is first opened, not before", async () => {
+    const sff = fixture("v1-basic.sff");
+    const loaded = await loadCharacter(
+      new Uint8Array(new TextEncoder().encode("[Info]\nname = Ryu\n")),
+      fixture("sample.air"),
+      sff,
+      fixture("sample.cns"),
+      null,
+      null,
+      testOptions,
+    );
+    if (!loaded.ok) throw new Error("expected a character");
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    renderWorkspaceShell(root, "0.1.0", loaded.character, sff, {
+      bridgeOptions: testOptions,
+    });
+
+    (await tab(root, 2)).click();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".sprite-browser")).not.toBeNull();
+    });
+    expect(loaded.character.stateDefs[0]?.controllers).toEqual([]);
+
+    (await tab(root, 5)).click();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".command-list__legend")).not.toBeNull();
+    });
+    expect(loaded.character.stateDefs[0]?.controllers).toHaveLength(2);
   });
 });

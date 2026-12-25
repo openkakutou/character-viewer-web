@@ -1,9 +1,11 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   actionSpans,
+  controllersPending,
   loadCharacter,
+  loadControllers,
   resetWasmBridgeForTests,
   resolveSpritePixels,
   stateSpans,
@@ -50,6 +52,57 @@ const cnsBytes = fixture("sample.cns");
 
 beforeEach(() => {
   resetWasmBridgeForTests();
+});
+
+describe("loadCharacter without the controllers", () => {
+  it("leaves every state's controllers empty and counts them", async () => {
+    const result = await loadCharacter(
+      defBytes,
+      airBytes,
+      sffBytes,
+      cnsBytes,
+      null,
+      null,
+      testOptions,
+    );
+    if (!result.ok) throw new Error("expected ok result");
+
+    const [standing] = result.character.stateDefs;
+    expect(standing?.controllers).toEqual([]);
+    expect(standing?.controllerCount).toBe(2);
+  });
+
+  it("reads them once, whatever the number of callers, and keeps the answer", async () => {
+    const result = await loadCharacter(
+      defBytes,
+      airBytes,
+      sffBytes,
+      cnsBytes,
+      null,
+      null,
+      testOptions,
+    );
+    if (!result.ok) throw new Error("expected ok result");
+
+    expect(controllersPending(result.character)).toBe(true);
+    const first = loadControllers(result.character, testOptions);
+    const second = loadControllers(result.character, testOptions);
+    expect(second).toBe(first);
+    expect(controllersPending(result.character)).toBe(false);
+    await first;
+    const states = result.character.stateDefs;
+    expect(states[0]?.controllers).toHaveLength(2);
+    expect(loadControllers(result.character, testOptions)).toBe(first);
+    expect(result.character.stateDefs).toBe(states);
+  });
+
+  it("has nothing to read, and leaves as it is, a character that loadCharacter did not make", async () => {
+    const own = { stateDefs: [], commands: { states: [] } };
+    const stranger = own as unknown as Parameters<typeof loadControllers>[0];
+
+    expect(await loadControllers(stranger, testOptions)).toEqual({ ok: true });
+    expect(stranger.stateDefs).toBe(own.stateDefs);
+  });
 });
 
 describe("loadCharacter", () => {
@@ -155,7 +208,7 @@ describe("loadCharacter", () => {
     });
   });
 
-  it("maps sprite groups and state defs (including controllers) to their typed shape", async () => {
+  it("maps sprite groups and state defs (including controllers, once read) to their typed shape", async () => {
     const result = await loadCharacter(
       defBytes,
       airBytes,
@@ -182,6 +235,8 @@ describe("loadCharacter", () => {
       ],
     });
 
+    const loaded = await loadControllers(result.character, testOptions);
+    expect(loaded).toEqual({ ok: true });
     const [standing] = result.character.stateDefs;
     expect(standing.number).toBe(0);
     expect(standing.type).toBe("S");
@@ -519,6 +574,56 @@ describe("resolveSpritePixels", () => {
       testOptions,
     );
     expect(okResult.ok).toBe(true);
+  });
+});
+
+describe("resolveSpritePixels asked together", () => {
+  function sheetCalls() {
+    const library = (
+      globalThis as unknown as {
+        OpenKakutouCharacter: {
+          resolveSprites: (...args: unknown[]) => unknown;
+        };
+      }
+    ).OpenKakutouCharacter;
+    return vi.spyOn(library, "resolveSprites");
+  }
+
+  it("gives the sheet to the module once for the calls of one tick, each its own results", async () => {
+    await resolveSpritePixels(sffBytes, [[0, 0]], null, testOptions);
+    const calls = sheetCalls();
+
+    const [one, two] = await Promise.all([
+      resolveSpritePixels(sffBytes, [[0, 0]], null, testOptions),
+      resolveSpritePixels(
+        sffBytes,
+        [
+          [999, 999],
+          [0, 0],
+        ],
+        null,
+        testOptions,
+      ),
+    ]);
+
+    expect(calls).toHaveBeenCalledTimes(1);
+    expect(one?.map((entry) => entry.ok)).toEqual([true]);
+    expect(two?.map((entry) => entry.ok)).toEqual([false, true]);
+    calls.mockRestore();
+  });
+
+  it("keeps apart the calls that do not share a palette", async () => {
+    await resolveSpritePixels(sffBytes, [[0, 0]], null, testOptions);
+    const calls = sheetCalls();
+    const act = new Uint8Array(768);
+
+    await Promise.all([
+      resolveSpritePixels(sffBytes, [[0, 0]], null, testOptions),
+      resolveSpritePixels(sffBytes, [[0, 0]], act, testOptions),
+    ]);
+
+    expect(calls).toHaveBeenCalledTimes(2);
+    calls.mockRestore();
   });
 });
 

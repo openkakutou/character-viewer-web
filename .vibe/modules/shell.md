@@ -11,3 +11,5 @@
 The shell has an 8th section, Checks (`src/checks/`), and a state-source popup (`state-source-dialog.ts`, fed by `viewer/state-source.ts`): see decision 033.
 
 Sections other than Characteristics and Sounds are built when first opened (decision 034): `hasTarget` answers from the character's data, `buildSection(id)` builds.
+
+Sections that read the controllers of the states (Animation, In-game preview, Commands, Checks) are built once `wasm.loadControllers` is done (decision 036): the panel shows "Reading the states…" after one paint, then the section; Sounds is listed at once and told (`statesRead()`) when the states are read. Checks is given `soundListing` (the Sounds section's own read of the `.snd`) to check the sounds the states play.

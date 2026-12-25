@@ -288,3 +288,13 @@ export function oneSoundFile(bytes: Uint8Array, entry: SndEntry): Uint8Array {
   file.set(blob, HEADER_SIZE + SUBHEADER_SIZE);
   return file;
 }
+
+/**
+ * What the `.snd` holds, as the Sounds section lists it: each sound by its
+ * `soundKey`, with `null` when it decodes and the reason when it does not.
+ * `unavailable` is a character with no `.snd` to read (none named, not in the
+ * folder, unreadable, not a `.snd`): the Sounds section says so, Checks does not.
+ */
+export type SoundListing =
+  | { status: "listed"; reasons: ReadonlyMap<string, string | null> }
+  | { status: "unavailable" };

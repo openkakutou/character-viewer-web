@@ -24,6 +24,7 @@ import { readFileChunked } from "./read-file-chunked.ts";
 import {
   type SndEntry,
   type SoundFormat,
+  type SoundListing,
   inspectSound,
   parseSndTable,
 } from "./snd-file.ts";
@@ -128,6 +129,12 @@ export function createWebAudioPlayer(): SoundPlayer {
 export interface SoundBrowserOptions {
   /** How a name in this section opens what it names in another; absent, the names stay plain text. */
   navigation?: SectionNavigation;
+  /**
+   * Whether the controllers of the states are read, so that "played by" can be
+   * said. A character loaded without them says nothing of it until
+   * `statesRead()`. Defaults to true.
+   */
+  statesRead?: boolean;
   /** Called once the sounds are listed: they can be opened from other sections from then on. */
   onListed?: () => void;
   /** Reads a File's bytes. Defaults to a read in pieces (`readFileChunked`); injectable for testing. */
@@ -162,6 +169,10 @@ export interface SoundBrowserHandle {
   pause(): void;
   /** The section is opened: loads the decoder now, so that the first click does not wait for it. */
   prepare(): void;
+  /** What the `.snd` holds and which of it cannot be decoded, once the file has been read (Checks reads it). */
+  listing(): Promise<SoundListing>;
+  /** The controllers of the character's states have been read: says which states play each sound. */
+  statesRead(): void;
 }
 
 const noopHandle: SoundBrowserHandle = {
@@ -171,6 +182,8 @@ const noopHandle: SoundBrowserHandle = {
   showSound: () => false,
   playEffect() {},
   prepare() {},
+  statesRead() {},
+  listing: () => Promise.resolve({ status: "unavailable" }),
 };
 
 /** Same "torn down at the top of every call" shape as every other screen. */
@@ -333,7 +346,8 @@ export function renderSoundBrowser(
     ((bytes: Uint8Array, entry: SndEntry) =>
       decodeSound(bytes, entry, options.soundDecoderOptions));
   const player = (options.createPlayer ?? createWebAudioPlayer)();
-  const references = soundReferences(data.stateDefs);
+  let statesKnown = options.statesRead ?? true;
+  let references = soundReferences(data.stateDefs);
 
   const panel = document.createElement("div");
   panel.className = "sound-browser";
@@ -408,6 +422,10 @@ export function renderSoundBrowser(
   const groups: GroupView[] = [];
   const items: SoundItem[] = [];
   let sndFileName = "";
+  let settleListing: (listing: SoundListing) => void = () => undefined;
+  const listing = new Promise<SoundListing>((resolve) => {
+    settleListing = resolve;
+  });
   let loadFailure: {
     kind: "missing" | "ambiguous" | "unreadable" | "invalid" | "empty" | "none";
     text: string;
@@ -448,7 +466,9 @@ export function renderSoundBrowser(
     } else if (item.inspection.ok) {
       parts.push(formatText(item.inspection.format));
     }
-    if (item.states.length > ROW_STATES_SHOWN && !full) {
+    if (!statesKnown) {
+      // Not said: the states are not read, which is not that none plays it.
+    } else if (item.states.length > ROW_STATES_SHOWN && !full) {
       parts.push(
         t("soundBrowser.statesCount", "{{count}} states", {
           count: String(item.states.length),
@@ -464,7 +484,9 @@ export function renderSoundBrowser(
 
   function wordsOf(item: SoundItem): string[] {
     const words = [String(item.entry.group), String(item.entry.sample)];
-    if (item.states.length > 0) {
+    if (!statesKnown) {
+      // Nothing to search by before the states are read.
+    } else if (item.states.length > 0) {
       words.push(...wordsOfText(t("soundBrowser.stateWord", "state")));
       words.push(...item.states.map(String));
     } else {
@@ -604,7 +626,8 @@ export function renderSoundBrowser(
     } else if (selected.inspection.ok) {
       format.textContent = formatText(selected.inspection.format);
     }
-    paintPlayedBy(selected.states);
+    if (statesKnown) paintPlayedBy(selected.states);
+    else playedBy.textContent = "";
   }
 
   /** "Played by states 200, 400.", each state a link to the Commands section when a file defines it. */
@@ -1001,6 +1024,7 @@ export function renderSoundBrowser(
     const named = data.soundFile.trim();
     if (named === "") {
       loadFailure = { kind: "none", text: "" };
+      settleListing({ status: "unavailable" });
       return;
     }
     sndFileName =
@@ -1014,10 +1038,12 @@ export function renderSoundBrowser(
         kind: "ambiguous",
         text: `${resolution.candidates.length}|${resolution.candidates.map((c) => c.relativePath).join(", ")}`,
       };
+      settleListing({ status: "unavailable" });
       return;
     }
     if (resolution.status !== "success") {
       loadFailure = { kind: "missing", text: "" };
+      settleListing({ status: "unavailable" });
       return;
     }
     isReading = true;
@@ -1039,6 +1065,7 @@ export function renderSoundBrowser(
         kind: "unreadable",
         text: err instanceof Error ? err.message : String(err),
       };
+      settleListing({ status: "unavailable" });
       return;
     }
     isReading = false;
@@ -1046,14 +1073,20 @@ export function renderSoundBrowser(
     const table = parseSndTable(fileBytes);
     if (!table.ok) {
       loadFailure = { kind: "invalid", text: table.error };
+      settleListing({ status: "unavailable" });
       return;
     }
     if (table.entries.length === 0) {
       loadFailure = { kind: "empty", text: "" };
+      settleListing({ status: "unavailable" });
       return;
     }
     bytes = fileBytes;
     buildList(table.entries, table.version, fileBytes);
+    settleListing({
+      status: "listed",
+      reasons: new Map(items.map((item) => [item.key, item.reason ?? null])),
+    });
     options.onListed?.();
     if (pendingShow !== null) {
       const { group, sample } = pendingShow;
@@ -1133,6 +1166,15 @@ export function renderSoundBrowser(
     prepare() {
       warmUpWanted = true;
       warmUpIfWanted();
+    },
+    listing: () => listing,
+    statesRead() {
+      statesKnown = true;
+      references = soundReferences(data.stateDefs);
+      for (const item of items) {
+        item.states = references.playedBy.get(item.key) ?? [];
+      }
+      paintAll();
     },
   };
 }

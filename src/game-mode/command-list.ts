@@ -55,6 +55,7 @@ import {
   type StagePlacement,
   defaultDrawStagePixels,
 } from "../viewer/stage-draw.ts";
+import type { StateMark } from "../viewer/state-source.ts";
 import { createViewportFit } from "../viewer/viewport-fit.ts";
 import {
   type SpritePixelResult,
@@ -76,7 +77,7 @@ export interface CommandListOptions {
   /** Draws a 3D frame's pose into the stage canvas. Defaults to the real three.js renderer (loaded on first use); injectable for testing: jsdom has no WebGL. */
   renderModelFrame?: RenderModelFrame;
   /** Shows the source of the states named (the shell's popup); absent, there is no "See the source" button. */
-  showStateSource?: (states: number[]) => void;
+  showStateSource?: (states: number[], mark?: StateMark) => void;
   /** Draws the hit boxes over the stage canvas. Defaults to the real canvas 2D draw; injectable for testing. */
   drawClsnOverlay?: (
     canvas: HTMLCanvasElement,
@@ -454,7 +455,7 @@ export function renderCommandList(
   sourceNow.addEventListener("click", () => {
     const state = Number(sourceNow.dataset.state);
     if (!Number.isNaN(state) && sourceNow.dataset.state !== "") {
-      options.showStateSource?.([state]);
+      options.showStateSource?.([state], { kind: "hitDef" });
     }
   });
   const playingRow = document.createElement("div");
@@ -1248,7 +1249,9 @@ export function renderCommandList(
         source.className = "command-list__source";
         source.setAttribute("variant", "ghost");
         source.textContent = t("stateSource.button", "See the source");
-        source.addEventListener("click", () => show(states));
+        source.addEventListener("click", () =>
+          show(states, { kind: "hitDef" }),
+        );
         leads.appendChild(source);
       }
     }

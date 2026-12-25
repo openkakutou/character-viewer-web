@@ -218,7 +218,12 @@ flowchart LR
   `resolveSpritePixels(...)` wrapper around `OpenKakutouCharacter.resolveSprites`
   for decoding a specific sprite's actual on-screen pixels on demand — never
   part of `loadCharacter`'s own JSON contract, which only ever carries
-  sprite metadata. `types.ts` is the TypeScript mirror of the module's JSON
+  sprite metadata. `loadCharacter` asks the module for a character without
+  the controllers of its states (`StateDef.controllerCount` says how many
+  there are, `controllers` is empty); `loadControllers(character)` reads them,
+  once, when a section that needs them is first opened (decision 036), and
+  `resolveSpritePixels` sends the calls of one tick that name the same sheet
+  and palette as one. `types.ts` is the TypeScript mirror of the module's JSON
   contract (`CharacterData` and its nested shapes) — pure data types, no
   parsing logic.
 - **`scripts`** (`scripts/download-wasm.mjs`) — dev-only tooling, not part
@@ -277,6 +282,10 @@ and under the test suite's jsdom environment (`.vibe/decisions/002-wasm-bridge-l
    `game-mode`'s sections (In-game preview, Commands), all mounted at
    once inside their `<wuik-tab-panel>`.
    Only Characteristics starts visible; the rest wait behind the sidebar.
+   A section that reads the controllers of the states (Animation, In-game
+   preview, Commands, Checks) first has them read by `wasm.loadControllers`
+   (one more `load`, with the controllers), and shows "Reading the states…"
+   meanwhile; the Sounds list says which states play a sound once they are read.
    Reloading the page starts over from step 1 — session state (loaded
    character, active section) is not persisted across a reload.
 6. Selecting a sprite in the sprite browser is a separate, later

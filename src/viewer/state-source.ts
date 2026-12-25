@@ -37,7 +37,11 @@ export type StateMark =
   /** The line that says which animation the state plays (`anim = 191`). */
   | { kind: "anim" }
   /** The line of the `ChangeState` that leads to this state. */
-  | { kind: "changeState"; target: number };
+  | { kind: "changeState"; target: number }
+  /** The line that names a sound of the character's own `.snd` (a PlaySnd `value`, a HitDef's `hitsound` or `guardsound`). */
+  | { kind: "sound"; group: number; sample: number }
+  /** The `damage` line of the state's first HitDef (its `type = HitDef` line when it sets none). */
+  | { kind: "hitDef" };
 
 export interface StateSourceReader {
   read(state: number, mark?: StateMark): Promise<StateSource[]>;
@@ -54,6 +58,8 @@ export interface StateSourceReaderOptions {
   /** The library's `actionSpans`; injectable for testing. */
   actionSpansOf?: (bytes: Uint8Array) => Promise<ActionSpansResult>;
   bridgeOptions?: WasmBridgeOptions;
+  /** Reads the states the character was loaded without (the text of a `.zss` block); awaited before a state is read. */
+  readStates?: () => Promise<unknown>;
 }
 
 function baseName(path: string): string {
@@ -77,6 +83,12 @@ export function markedLineOf(
     const at = lines.findIndex((line) => pattern.test(line));
     return at < 0 ? null : firstLine + at;
   }
+  if (mark.kind === "hitDef") return hitDefLine(lines, firstLine, kind);
+  if (mark.kind === "sound") {
+    const named = `\\b(?:value|hitsound|guardsound)\\s*[=:]\\s*[sS]?\\s*${mark.group}\\s*,\\s*${mark.sample}\\b`;
+    const at = lines.findIndex((line) => new RegExp(named, "i").test(line));
+    return at < 0 ? null : firstLine + at;
+  }
   const target = String(mark.target);
   if (kind === "zss") {
     const at = lines.findIndex(
@@ -96,6 +108,37 @@ export function markedLineOf(
         new RegExp(`^\\s*value\\s*=\\s*${target}\\b`, "i").test(line),
       );
       if (valueAt >= 0) return firstLine + blockStart + valueAt;
+    }
+    blockStart = at;
+  }
+  return null;
+}
+
+/** The line of the first HitDef that says what it does: its `damage`, else its `type = HitDef`. */
+function hitDefLine(
+  lines: readonly string[],
+  firstLine: number,
+  kind: SourceKind,
+): number | null {
+  if (kind === "zss") {
+    const opening = lines.findIndex((line) => /\bhitdef\b/i.test(line));
+    if (opening < 0) return null;
+    const damage = lines.findIndex(
+      (line, at) => at >= opening && /\bdamage\s*:/i.test(line),
+    );
+    return firstLine + (damage < 0 ? opening : damage);
+  }
+  let blockStart = 0;
+  for (let at = 0; at <= lines.length; at += 1) {
+    const endOfBlock = at === lines.length || /^\s*\[/.test(lines[at] ?? "");
+    if (!endOfBlock) continue;
+    const block = lines.slice(blockStart, at);
+    const typeAt = block.findIndex((line) =>
+      /^\s*type\s*=\s*hitdef\b/i.test(line),
+    );
+    if (typeAt >= 0) {
+      const damageAt = block.findIndex((line) => /^\s*damage\s*=/i.test(line));
+      return firstLine + blockStart + (damageAt < 0 ? typeAt : damageAt);
     }
     blockStart = at;
   }
@@ -202,6 +245,7 @@ export function createStateSourceReader(
   }
 
   async function read(state: number, mark?: StateMark): Promise<StateSource[]> {
+    await options.readStates?.();
     const merged = options.character.states?.find((s) => s.number === state);
     const zssParts = (merged?.parts ?? []).filter((part) => part.zss);
     const zssFiles = new Set(zssParts.map((part) => part.file));

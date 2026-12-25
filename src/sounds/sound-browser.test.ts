@@ -420,6 +420,80 @@ describe("renderSoundBrowser: the list", () => {
   });
 });
 
+describe("renderSoundBrowser: states not read yet", () => {
+  async function openUnread() {
+    const root = document.createElement("div");
+    document.body.append(root);
+    const data = character({ stateDefs: [state(200), state(210)] });
+    const handle = renderSoundBrowser(
+      root,
+      data,
+      [gathered("test.snd", SOUNDS)],
+      {
+        readFileBytes: readFileAsBytes,
+        decode: okDecode(),
+        createPlayer: () => fakePlayer().player,
+        warmUp: () => undefined,
+        statesRead: false,
+      },
+    );
+    await vi.waitFor(() => {
+      expect(
+        root.querySelector<HTMLElement>(".sound-browser__reading")?.hidden,
+      ).toBe(true);
+    });
+    return { root, handle, data };
+  }
+
+  it("does not claim that no state plays a sound before the states are read", async () => {
+    const { root } = await openUnread();
+    expect(rowOf(root, 0, 1).textContent).not.toContain("No state plays it");
+    expect(rowOf(root, 0, 0).textContent).not.toContain("States");
+  });
+
+  it("names the states that play each sound once they are read", async () => {
+    const { root, handle, data } = await openUnread();
+    data.stateDefs = [
+      state(200, [playSnd("0, 0")]),
+      state(210, [playSnd("0, 0")]),
+    ];
+    handle.statesRead();
+    expect(rowOf(root, 0, 0).textContent).toContain("States 200, 210");
+    expect(rowOf(root, 0, 1).textContent).toContain("No state plays it");
+  });
+});
+
+describe("renderSoundBrowser: listing", () => {
+  function render(files: GatheredFile[], data = character()) {
+    const root = document.createElement("div");
+    document.body.append(root);
+    return renderSoundBrowser(root, data, files, {
+      readFileBytes: readFileAsBytes,
+      decode: okDecode(),
+      createPlayer: () => fakePlayer().player,
+      warmUp: () => undefined,
+    });
+  }
+
+  it("says, once the sounds are listed, which of them cannot be decoded and why", async () => {
+    const listing = await render([gathered("test.snd", SOUNDS)]).listing();
+    expect(listing.status).toBe("listed");
+    if (listing.status !== "listed") throw new Error("expected a listing");
+    expect(listing.reasons.get("0,0")).toBeNull();
+    expect(listing.reasons.has("9,9")).toBe(false);
+    expect(
+      [...listing.reasons.values()].filter((reason) => reason !== null),
+    ).toHaveLength(1);
+  });
+
+  it("says there is nothing to look in when the .snd is not in the folder, or none is named", async () => {
+    expect(await render([]).listing()).toEqual({ status: "unavailable" });
+    expect(await render([], character({ soundFile: "" })).listing()).toEqual({
+      status: "unavailable",
+    });
+  });
+});
+
 describe("renderSoundBrowser: loading the decoder", () => {
   it("does not load the decoder when the sounds are listed: only when the section is opened or a sound plays", async () => {
     const root = document.createElement("div");

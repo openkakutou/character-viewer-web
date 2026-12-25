@@ -1229,3 +1229,10 @@ canvas[data-model="3d"] {
 .state-source__body {
   width: min(48rem, calc(100vw - 6rem));
 }
+
+/* The line a section shows while the states it reads are being read (decision 036). */
+.workspace-shell__reading {
+  margin: 0;
+  padding: var(--wuik-space-4) var(--wuik-space-5);
+  color: var(--wuik-color-text-muted);
+}

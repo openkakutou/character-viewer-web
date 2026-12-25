@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
+import type { SoundListing } from "../sounds/snd-file.ts";
 import type { CharacterData, Frame, StateDef } from "../wasm/types.ts";
-import { REQUIRED_ANIMATIONS, checkCharacter, isNote } from "./checks.ts";
+import {
+  REQUIRED_ANIMATIONS,
+  checkCharacter,
+  checkSounds,
+  isNote,
+} from "./checks.ts";
 
 function frame(group: number, image: number): Frame {
   return {
@@ -223,5 +229,92 @@ describe("checkCharacter", () => {
       state: 0,
       from: [200],
     });
+  });
+});
+
+describe("checkSounds", () => {
+  const play = (value: string) => ({
+    type: "PlaySnd",
+    triggers: [],
+    parameters: { value },
+  });
+  const hit = (parameters: Record<string, string>) => ({
+    type: "HitDef",
+    triggers: [],
+    parameters,
+  });
+  function listed(entries: Record<string, string | null>): SoundListing {
+    return { status: "listed", reasons: new Map(Object.entries(entries)) };
+  }
+
+  it("finds nothing when every sound a state plays is in the .snd and decodes", () => {
+    const states = [state(200, 0, [play("0, 0"), hit({ hitsound: "S5, 1" })])];
+    expect(checkSounds(states, listed({ "0,0": null, "5,1": null }))).toEqual(
+      [],
+    );
+  });
+
+  it("groups the sounds the .snd lacks by sound group, with the states that play them", () => {
+    const states = [
+      state(200, 0, [play("5, 0"), play("5, 2")]),
+      state(210, 0, [play("5, 2"), play("6, 0")]),
+    ];
+    const found = checkSounds(states, listed({ "6,0": null }));
+    expect(found).toEqual([
+      {
+        kind: "missing-sounds",
+        group: 5,
+        samples: [0, 2],
+        states: [200, 210],
+        plays: [
+          { state: 200, group: 5, sample: 0, via: "PlaySnd" },
+          { state: 200, group: 5, sample: 2, via: "PlaySnd" },
+          { state: 210, group: 5, sample: 2, via: "PlaySnd" },
+        ],
+      },
+    ]);
+  });
+
+  it("groups the sounds that cannot be decoded by the reason, with the states that play them", () => {
+    const states = [
+      state(700, 0, [play("0, 0")]),
+      state(710, 0, [play("0, 1")]),
+    ];
+    const found = checkSounds(
+      states,
+      listed({ "0,0": "missing data chunk", "0,1": "missing data chunk" }),
+    );
+    expect(found).toEqual([
+      {
+        kind: "undecodable-sounds",
+        reason: "missing data chunk",
+        sounds: [
+          [0, 0],
+          [0, 1],
+        ],
+        states: [700, 710],
+        plays: [
+          { state: 700, group: 0, sample: 0, via: "PlaySnd" },
+          { state: 710, group: 0, sample: 1, via: "PlaySnd" },
+        ],
+      },
+    ]);
+  });
+
+  it("says nothing of the engine's common sounds, of an expression, or of a negative group", () => {
+    const states = [
+      state(200, 0, [
+        play("F5, 0"),
+        play("ifelse(a, 1, 2), 0"),
+        play("-1, 0"),
+        hit({ hitsound: "5, 0", guardsound: "F6, 0" }),
+      ]),
+    ];
+    expect(checkSounds(states, listed({}))).toEqual([]);
+  });
+
+  it("says nothing when there is no .snd to look in: the Sounds section says why", () => {
+    const states = [state(200, 0, [play("5, 0")])];
+    expect(checkSounds(states, { status: "unavailable" })).toEqual([]);
   });
 });

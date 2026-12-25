@@ -131,6 +131,8 @@ export interface StateDef {
    */
   headerExprs: Record<string, string>;
   controllers: Controller[];
+  /** How many controllers the state has; `controllers` is empty until `loadControllers` has read them. */
+  controllerCount?: number;
 }
 
 /** One top-level block of a `.zss` script, as the library gives it (`zss.Block`). Only Statedef blocks matter here. */

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SectionNavigation } from "../shell/navigation.ts";
 import { MS_PER_TICK } from "../viewer/animation-player.ts";
+import type { StateMark } from "../viewer/state-source.ts";
 import type { SpritePixelResult } from "../wasm/bridge.ts";
 import type {
   Animation,
@@ -1730,7 +1731,9 @@ describe("renderCommandList: the commands", () => {
       expect(counter()).toBe("Frame 2 / 3");
     });
     describe("see the source of a state", () => {
-      function open(showStateSource?: (states: number[]) => void) {
+      function open(
+        showStateSource?: (states: number[], mark?: StateMark) => void,
+      ) {
         const root = document.createElement("div");
         renderCommandList(root, striker(), sffBytes, {
           resolveSpritePixels: vi.fn(async () => [okResult(20, 20)]),
@@ -1750,14 +1753,14 @@ describe("renderCommandList: the commands", () => {
             ".command-list__detail .command-list__source",
           )
           ?.click();
-        expect(show).toHaveBeenLastCalledWith([1000]);
+        expect(show).toHaveBeenLastCalledWith([1000], { kind: "hitDef" });
 
         const now = root.querySelector<HTMLElement>(
           ".command-list__source--now",
         );
         expect(now?.hidden).toBe(false);
         now?.click();
-        expect(show).toHaveBeenLastCalledWith([1000]);
+        expect(show).toHaveBeenLastCalledWith([1000], { kind: "hitDef" });
       });
 
       it("has no such button when the shell offers no way to show it, and none before a state is shown", () => {

@@ -10,8 +10,14 @@
 // missing from no more than a sixth of the twenty characters of the collection
 // the viewer was checked on (`.vibe/decisions/033`), so that a good character
 // is rarely told it lacks one.
+import type { SoundListing } from "../sounds/snd-file.ts";
+import {
+  type PlayedSound,
+  ownSoundsPlayed,
+  soundKey,
+} from "../sounds/sound-references.ts";
 import { statesByAnimation } from "../viewer/animation-states.ts";
-import type { CharacterData } from "../wasm/types.ts";
+import type { CharacterData, StateDef } from "../wasm/types.ts";
 
 /** The animations the engine's common states play, that a character is told it lacks. */
 export const REQUIRED_ANIMATIONS: readonly number[] = [
@@ -46,7 +52,21 @@ export type Finding =
       selectScreen: boolean;
     }
   | { kind: "unused-sprite"; group: number; image: number }
-  | { kind: "missing-state"; state: number; from: number[] };
+  | { kind: "missing-state"; state: number; from: number[] }
+  | {
+      kind: "missing-sounds";
+      group: number;
+      samples: number[];
+      states: number[];
+      plays: PlayedSound[];
+    }
+  | {
+      kind: "undecodable-sounds";
+      reason: string;
+      sounds: [number, number][];
+      states: number[];
+      plays: PlayedSound[];
+    };
 
 /** Problems are what a creator is told to fix; notes are said once and kept out of the way (most characters have many). */
 export function isNote(finding: Finding): boolean {
@@ -204,4 +224,81 @@ export function checkCharacter(character: CharacterData): Checked {
       states: character.stateDefs.length,
     },
   };
+}
+
+function sortedStates(plays: readonly PlayedSound[]): number[] {
+  return [...new Set(plays.map((play) => play.state))].sort((a, b) => a - b);
+}
+
+/**
+ * The sounds a state plays that the `.snd` lacks (one line per sound group) or
+ * that cannot be decoded (one line per reason). Only the sounds of the
+ * character's own `.snd` are looked at: the engine's (`F`), an expression, and
+ * a negative group are not (`ownSoundsPlayed`), so a missing `common.snd` or a
+ * sound chosen by a script never gives a line.
+ */
+export function checkSounds(
+  stateDefs: readonly StateDef[],
+  listing: SoundListing,
+): Finding[] {
+  if (listing.status === "unavailable") return [];
+  const missing = new Map<number, PlayedSound[]>();
+  const undecodable = new Map<string, PlayedSound[]>();
+  for (const play of ownSoundsPlayed(stateDefs)) {
+    const key = soundKey(play.group, play.sample);
+    if (!listing.reasons.has(key)) {
+      const plays = missing.get(play.group) ?? [];
+      plays.push(play);
+      missing.set(play.group, plays);
+      continue;
+    }
+    const reason = listing.reasons.get(key);
+    if (reason === null || reason === undefined) continue;
+    const plays = undecodable.get(reason) ?? [];
+    plays.push(play);
+    undecodable.set(reason, plays);
+  }
+
+  const findings: Finding[] = [];
+  const groups = [...missing.keys()].sort((a, b) => a - b);
+  for (const group of groups) {
+    const plays = uniquePlays(missing.get(group) ?? []);
+    findings.push({
+      kind: "missing-sounds",
+      group,
+      samples: [...new Set(plays.map((play) => play.sample))].sort(
+        (a, b) => a - b,
+      ),
+      states: sortedStates(plays),
+      plays,
+    });
+  }
+  for (const [reason, all] of undecodable) {
+    const plays = uniquePlays(all);
+    const sounds = new Map<string, [number, number]>();
+    for (const play of plays) {
+      sounds.set(soundKey(play.group, play.sample), [play.group, play.sample]);
+    }
+    findings.push({
+      kind: "undecodable-sounds",
+      reason,
+      sounds: [...sounds.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1]),
+      states: sortedStates(plays),
+      plays,
+    });
+  }
+  return findings;
+}
+
+/** One play per state, sound and parameter: a state that names a sound twice is told once. */
+function uniquePlays(plays: readonly PlayedSound[]): PlayedSound[] {
+  const seen = new Set<string>();
+  const unique: PlayedSound[] = [];
+  for (const play of plays) {
+    const key = `${play.state}:${play.group},${play.sample}:${play.via}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(play);
+  }
+  return unique;
 }

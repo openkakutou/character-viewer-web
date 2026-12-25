@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SectionNavigation } from "../shell/navigation.ts";
+import type { SoundListing } from "../sounds/snd-file.ts";
 import type { CharacterData, Frame, StateDef } from "../wasm/types.ts";
 import { renderChecksSection } from "./checks-section.ts";
 import { REQUIRED_ANIMATIONS } from "./checks.ts";
@@ -200,5 +201,78 @@ describe("renderChecksSection", () => {
     const root = document.createElement("div");
     renderChecksSection(root, null, {});
     expect(root.children).toHaveLength(0);
+  });
+});
+
+describe("renderChecksSection: the sounds", () => {
+  const play = (value: string) => ({
+    type: "PlaySnd",
+    triggers: [],
+    parameters: { value },
+  });
+  function withSounds(listing: Promise<SoundListing>) {
+    const character = complete();
+    character.stateDefs = [
+      state(200, 0, [play("5, 0"), play("5, 3")]),
+      state(700, 0, [play("0, 0")]),
+    ];
+    const showSource = vi.fn();
+    const root = document.createElement("div");
+    renderChecksSection(root, character, {
+      navigation: everything,
+      showSource,
+      soundListing: () => listing,
+    });
+    return { root, showSource };
+  }
+  const listed: SoundListing = {
+    status: "listed",
+    reasons: new Map([["0,0", "missing data chunk"]]),
+  };
+
+  it("does not say that nothing is missing while the .snd is being read", () => {
+    const { root } = withSounds(new Promise(() => undefined));
+    expect(root.querySelector(".checks__summary")?.textContent).toBe(
+      "Reading the sounds…",
+    );
+  });
+
+  it("tells a sound that cannot be decoded and one the .snd lacks, each with its states and the lines to open", async () => {
+    const { root, showSource } = withSounds(Promise.resolve(listed));
+    await vi.waitFor(() => {
+      expect(root.querySelector(".checks__summary")?.textContent).toBe(
+        "2 problems found.",
+      );
+    });
+    const lines = [...root.querySelectorAll(".checks__problems li")];
+    expect(
+      lines.map((li) => li.textContent?.replace(/See the source$/, "")),
+    ).toEqual([
+      "Group 5: 2 sounds are not in the .snd (samples 0, 3). Played by state 200. ",
+      "Sound 0, 0 in the .snd cannot be decoded (missing data chunk). Played by state 700. ",
+    ]);
+    const hrefs = [...(lines[1]?.querySelectorAll("a") ?? [])].map((a) =>
+      a.getAttribute("href"),
+    );
+    expect(hrefs).toEqual(["#sounds/0,0", "#commands/700"]);
+    lines[1]?.querySelector<HTMLElement>(".checks__source")?.click();
+    expect(showSource).toHaveBeenLastCalledWith([
+      { state: 700, mark: { kind: "sound", group: 0, sample: 0 } },
+    ]);
+    lines[0]?.querySelector<HTMLElement>(".checks__source")?.click();
+    expect(showSource).toHaveBeenLastCalledWith([
+      { state: 200, mark: { kind: "sound", group: 5, sample: 0 } },
+      { state: 200, mark: { kind: "sound", group: 5, sample: 3 } },
+    ]);
+  });
+
+  it("says nothing of the sounds when there is no .snd to look in, and then that nothing is missing", async () => {
+    const { root } = withSounds(Promise.resolve({ status: "unavailable" }));
+    await vi.waitFor(() => {
+      expect(root.querySelector(".checks__summary")?.textContent).toContain(
+        "Nothing missing",
+      );
+    });
+    expect(root.querySelector(".checks__problems")).toBeNull();
   });
 });

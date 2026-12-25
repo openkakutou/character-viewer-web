@@ -26,12 +26,22 @@ export function soundKey(group: number, sample: number): string {
 
 const PLAYSND_VALUE = /^([A-Za-z]*)\s*(-?\d+)\s*,\s*(-?\d+)$/;
 
-/** The sound a `PlaySnd` `value` names, or `null` when it is not two plain numbers. */
-export function parsePlaySndValue(value: string): SoundRef | null {
+/**
+ * The sound a `PlaySnd` `value` names, or `null` when it is not two plain
+ * numbers. `unprefixed` is whose sound a value with no `S` or `F` is: the
+ * character's for a `PlaySnd`, the engine's for a HitDef's `hitsound` and
+ * `guardsound` (compiler_functions.go, `paramPrefixValue`, ref 54d4148a).
+ */
+export function parsePlaySndValue(
+  value: string,
+  unprefixed: SoundRef["source"] = "own",
+): SoundRef | null {
   const match = value.trim().match(PLAYSND_VALUE);
   if (match === null) return null;
   const prefix = (match[1] ?? "").toLowerCase();
-  const source = prefix === "" || prefix === "s" ? "own" : "common";
+  let source: SoundRef["source"] = "common";
+  if (prefix === "s") source = "own";
+  if (prefix === "") source = unprefixed;
   return { group: Number(match[2]), sample: Number(match[3]), source };
 }
 
@@ -67,4 +77,54 @@ export function soundReferences(
   }
   for (const states of playedBy.values()) states.sort((a, b) => a - b);
   return { byState, playedBy };
+}
+
+export interface PlayedSound {
+  state: number;
+  group: number;
+  sample: number;
+  /** The controller parameter that names it. */
+  via: "PlaySnd" | "hitsound" | "guardsound";
+}
+
+/**
+ * The sounds of the character's own `.snd` that a state plays, each by the
+ * parameter that names it: a `PlaySnd`, or a HitDef's `hitsound` and
+ * `guardsound` (the engine's own sounds, `F` or nothing, are not in the `.snd`).
+ * A sound named by an expression is not here, nor is a negative group, which
+ * plays nothing (char.go `playSound`, ref 54d4148a).
+ */
+export function ownSoundsPlayed(stateDefs: readonly StateDef[]): PlayedSound[] {
+  const played: PlayedSound[] = [];
+  for (const stateDef of stateDefs) {
+    for (const controller of stateDef.controllers) {
+      const type = controller.type.toLowerCase();
+      if (type === "playsnd") {
+        const ref = parsePlaySndValue(controller.parameters.value ?? "");
+        if (ref !== null && isOwnSound(ref)) {
+          played.push({ state: stateDef.number, ...pick(ref), via: "PlaySnd" });
+        }
+      }
+      if (type === "hitdef") {
+        for (const via of ["hitsound", "guardsound"] as const) {
+          const ref = parsePlaySndValue(
+            controller.parameters[via] ?? "",
+            "common",
+          );
+          if (ref !== null && isOwnSound(ref)) {
+            played.push({ state: stateDef.number, ...pick(ref), via });
+          }
+        }
+      }
+    }
+  }
+  return played;
+}
+
+function isOwnSound(ref: SoundRef): boolean {
+  return ref.source === "own" && ref.group >= 0;
+}
+
+function pick(ref: SoundRef): { group: number; sample: number } {
+  return { group: ref.group, sample: ref.sample };
 }

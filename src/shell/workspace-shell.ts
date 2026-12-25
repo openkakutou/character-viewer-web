@@ -47,6 +47,12 @@ import { renderPalettePicker } from "../viewer/palette-picker.ts";
 import { renderSpriteBrowser } from "../viewer/sprite-browser.ts";
 import type { SpriteBrowserHandle } from "../viewer/sprite-browser.ts";
 import { createStateSourceReader } from "../viewer/state-source.ts";
+import type { StateMark } from "../viewer/state-source.ts";
+import {
+  type ControllersResult,
+  controllersPending,
+  loadControllers,
+} from "../wasm/bridge.ts";
 import type { CharacterData } from "../wasm/types.ts";
 import { createLocaleSwitcher, createThemeSwitch } from "./chrome-controls.ts";
 import { type NavTarget, SECTION_IDS, type SectionId } from "./navigation.ts";
@@ -57,6 +63,25 @@ import type { SourceRequest } from "./state-source-dialog.ts";
 // The app's own brand name -- a proper noun, deliberately never translated
 // (see .vibe/decisions/019-i18n-integration-approach.md).
 const APP_TITLE = "Character Viewer";
+
+/** The sections that read the controllers of the states: the others (characteristics, palette, sprites) never do. */
+const NEEDS_STATES: ReadonlySet<SectionId> = new Set([
+  "animation",
+  "inGamePreview",
+  "commands",
+  "checks",
+]);
+
+/** Resolves after the browser has drawn what was asked of it, so that a long task right after does not hold a line back. */
+function afterPaint(): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof requestAnimationFrame !== "function") {
+      setTimeout(resolve, 0);
+      return;
+    }
+    requestAnimationFrame(() => setTimeout(resolve, 0));
+  });
+}
 
 // The kit's own `<wuik-app-shell>` restacks at this width; the section list
 // turns into a horizontal strip at the same point (it is a media query for
@@ -334,18 +359,34 @@ export function renderWorkspaceShell(
     character,
     files: options.folderFiles ?? [],
     bridgeOptions: options.bridgeOptions,
+    readStates: () => readStatesOf(character),
   });
   const stateSourceDialog = createStateSourceDialog(() => stateSourceReader);
   shell.appendChild(stateSourceDialog.element);
   const showSource = (requests: SourceRequest[]): void => {
     void stateSourceDialog.show(requests);
   };
-  const showStateSource = (states: number[]): void => {
-    showSource(states.map((state) => ({ state })));
+  const showStateSource = (states: number[], mark?: StateMark): void => {
+    showSource(states.map((state) => ({ state, mark })));
   };
   const showAnimationSource = (animation: number, frame: number): void => {
     showSource([{ animation, frame }]);
   };
+
+  /**
+   * The controllers of the states are read when a section that needs them is
+   * first wanted (the library's load leaves them out: decision 036). The
+   * Sounds list, built at once, is told when they are there.
+   */
+  async function readStatesOf(
+    character: CharacterData,
+  ): Promise<ControllersResult> {
+    const result = await loadControllers(character, options.bridgeOptions);
+    if (result.ok && character === currentCharacter) {
+      handles.soundBrowser?.statesRead();
+    }
+    return result;
+  }
 
   const tabs = document.createElement("wuik-tabs");
   tabs.setAttribute("orientation", "vertical");
@@ -468,21 +509,22 @@ export function renderWorkspaceShell(
   }
 
   function showTarget(target: NavTarget): void {
-    buildSection(target.section);
-    switch (target.section) {
-      case "animation":
-        handles.animationPlayer?.showAnimation(target.number);
-        return;
-      case "sounds":
-        handles.soundBrowser?.showSound(target.group, target.sample);
-        return;
-      case "commands":
-        handles.commandList?.showState(target.state);
-        return;
-      case "sprites":
-        handles.spriteBrowser?.showSprite(target.group, target.image);
-        return;
-    }
+    buildSection(target.section, () => {
+      switch (target.section) {
+        case "animation":
+          handles.animationPlayer?.showAnimation(target.number);
+          return;
+        case "sounds":
+          handles.soundBrowser?.showSound(target.group, target.sample);
+          return;
+        case "commands":
+          handles.commandList?.showState(target.state);
+          return;
+        case "sprites":
+          handles.spriteBrowser?.showSprite(target.group, target.image);
+          return;
+      }
+    });
   }
 
   const router = createSectionRouter({
@@ -530,9 +572,45 @@ export function renderWorkspaceShell(
    * by a link. Building eight sections at once made the first screen wait for
    * seven that nobody was looking at (measured, decision 034).
    */
-  function buildSection(id: SectionId): void {
-    if (built.has(id)) return;
+  function buildSection(id: SectionId, whenBuilt?: () => void): void {
+    if (built.has(id)) {
+      whenBuilt?.();
+      return;
+    }
     built.add(id);
+    const character = currentCharacter;
+    if (!NEEDS_STATES.has(id) || !controllersPending(character)) {
+      buildSectionNow(id);
+      whenBuilt?.();
+      return;
+    }
+    // The states are read first, in one task that cannot be cut: the line
+    // that says so is drawn before it starts.
+    const container = containers[id];
+    const waiting = document.createElement("p");
+    waiting.className = "workspace-shell__reading";
+    waiting.setAttribute("role", "status");
+    waiting.textContent = t("shell.readingStates", "Reading the states…");
+    container.replaceChildren(waiting);
+    void afterPaint()
+      .then(() => readStatesOf(character))
+      .then((result) => {
+        if (character !== currentCharacter) return;
+        if (!result.ok) {
+          waiting.textContent = t(
+            "shell.readingStatesError",
+            "The states could not be read: {{error}}",
+            { error: result.error },
+          );
+          return;
+        }
+        container.replaceChildren();
+        buildSectionNow(id);
+        whenBuilt?.();
+      });
+  }
+
+  function buildSectionNow(id: SectionId): void {
     const character = currentCharacter;
     const sff = currentSffBytes;
     switch (id) {
@@ -595,6 +673,7 @@ export function renderWorkspaceShell(
           currentFolderFiles,
           {
             soundDecoderOptions: options.soundDecoderOptions,
+            statesRead: !controllersPending(character),
             navigation,
             onListed: () => router.changed(),
           },
@@ -604,6 +683,9 @@ export function renderWorkspaceShell(
         renderChecksSection(checks.container, character, {
           navigation,
           showSource,
+          soundListing: () =>
+            handles.soundBrowser?.listing() ??
+            Promise.resolve({ status: "unavailable" }),
         });
         return;
       case "palette":
@@ -651,6 +733,7 @@ export function renderWorkspaceShell(
       character: nextCharacter,
       files: nextFolderFiles,
       bridgeOptions: options.bridgeOptions,
+      readStates: () => readStatesOf(nextCharacter),
     });
     handles.animationPlayer?.pause();
     handles.animationTriggers?.pause();
@@ -760,7 +843,13 @@ export function renderWorkspaceShell(
     const detail = (event as CustomEvent<TabChangeDetail>).detail;
     const opened = SECTION_IDS[detail.index];
     if (opened !== undefined) buildSection(opened);
-    if (opened === "sounds") handles.soundBrowser?.prepare();
+    if (opened === "sounds") {
+      handles.soundBrowser?.prepare();
+      const character = currentCharacter;
+      if (controllersPending(character)) {
+        void afterPaint().then(() => readStatesOf(character));
+      }
+    }
     if (detail.trigger === "activation") focusSectionHeading(detail.panel);
     // A section chosen by hand is the address; one opened by a link has its own entry.
     const id = SECTION_IDS[detail.index];
